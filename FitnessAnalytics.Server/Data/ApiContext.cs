@@ -28,6 +28,8 @@ namespace FitnessAnalytics.Server.Data
             // ---------- Usuário ----------
             modelBuilder.Entity<User>(e =>
             {
+                e.ToTable("users", "public");
+
                 e.Property(x => x.Name).HasMaxLength(120).IsRequired();
                 e.Property(x => x.Email).HasMaxLength(200).IsRequired();
                 e.HasIndex(x => x.Email).IsUnique();
@@ -46,6 +48,8 @@ namespace FitnessAnalytics.Server.Data
 
                 // Consultas do histórico/gráficos: por usuário, ordenadas por data
                 e.HasIndex(x => new { x.UserId, x.Date });
+                e.Property(x => x.Date)
+                    .HasColumnName("evaluated_on");
             });
 
             // ---------- Dieta ----------
@@ -57,6 +61,7 @@ namespace FitnessAnalytics.Server.Data
             modelBuilder.Entity<Meal>(e =>
             {
                 e.Property(x => x.Name).HasMaxLength(80).IsRequired();
+                e.Property(m => m.Time).HasColumnName("meal_time");
             });
 
             modelBuilder.Entity<MealFood>(e =>
@@ -68,6 +73,7 @@ namespace FitnessAnalytics.Server.Data
             {
                 // Uma refeição só pode ser concluída uma vez por dia
                 e.HasIndex(x => new { x.MealId, x.Date }).IsUnique();
+                e.Property(m => m.Date).HasColumnName("logged_on");
             });
 
             // ---------- Treino ----------

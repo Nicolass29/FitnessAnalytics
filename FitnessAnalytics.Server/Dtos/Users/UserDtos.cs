@@ -1,0 +1,36 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace FitnessAnalytics.Server.Dtos.Users;
+
+// Dados que o usuário pode editar no próprio perfil.
+// O e-mail não entra aqui: trocar e-mail é um fluxo de autenticação.
+public class UpdateProfileRequest
+{
+    [Required(ErrorMessage = "O nome é obrigatório.")]
+    [StringLength(120, ErrorMessage = "O nome pode ter no máximo 120 caracteres.")]
+    public string Name { get; set; } = string.Empty;
+
+    public DateOnly? BirthDate { get; set; }
+
+    // Valores aceitos: male, female, other
+    [RegularExpression("^(?i)(male|female|other)$",
+        ErrorMessage = "Sexo deve ser 'male', 'female' ou 'other'.")]
+    public string? Sex { get; set; }
+
+    // Altura em metros (ex.: 1.87)
+    [Range(0.5, 2.8, ErrorMessage = "A altura deve estar entre 0,50 m e 2,80 m.")]
+    public decimal? HeightM { get; set; }
+}
+
+// Dados devolvidos pela API
+public class UserResponse
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public DateOnly? BirthDate { get; set; }
+    public int? Age { get; set; }
+    public string? Sex { get; set; }
+    public decimal? HeightM { get; set; }
+    public DateTime CreatedAt { get; set; }
+}

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace FitnessAnalytics.Server.Models;
 
 public enum Sex
@@ -12,6 +14,8 @@ public enum Sex
 // Nesta fase não guarda senha. Quando entrar a autenticação,
 // este usuário passa a estender o ASP.NET Core Identity.
 // ---------------------------------------------------------------
+
+[Table("users")]
 public class User
 {
     public int Id { get; set; }
