@@ -67,7 +67,10 @@ public class Diet
     public string Goal { get; set; } = string.Empty;
     public int DailyCalories { get; set; }
     public int ProteinGoalG { get; set; }
+
     public bool IsActive { get; set; } = true;
+
+    public DateTime? ArchivedAt { get; set; }
 
     public List<Meal> Meals { get; set; } = new();
 }
@@ -121,20 +124,26 @@ public class Exercise
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? MuscleGroup { get; set; }
+    public string Type { get; set; } = "Strength";
 }
 
 // Treino A, B, C...
 public class Workout
 {
     public int Id { get; set; }
+
     public int UserId { get; set; }
     public User User { get; set; } = null!;
 
     public string Name { get; set; } = string.Empty;
     public string? Focus { get; set; }
+
     public bool IsActive { get; set; } = true;
 
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
     public List<WorkoutExercise> Exercises { get; set; } = new();
+    public List<WorkoutVersion> Versions { get; set; } = new();
 }
 
 // O que está planejado em cada treino (meta, não o realizado)
@@ -150,6 +159,13 @@ public class WorkoutExercise
     public string TargetReps { get; set; } = string.Empty; // "8-10"
     public int RestSeconds { get; set; }
     public int SortOrder { get; set; }
+    public int? TargetDurationSeconds { get; set; }
+
+    public decimal? TargetDistanceKm { get; set; }
+
+    public decimal? TargetSpeedKmh { get; set; }
+
+    public decimal? TargetInclinePercent { get; set; }
 }
 
 // Um treino realizado em determinado dia
@@ -165,18 +181,74 @@ public class WorkoutSession
     public DateTime? FinishedAt { get; set; }
 
     public List<SetLog> Sets { get; set; } = new();
+    public int? WorkoutVersionId { get; set; }
+    public WorkoutVersion? WorkoutVersion { get; set; }
 }
 
 // Série registrada: "série 1, 10 kg, 10 reps"
 public class SetLog
 {
     public int Id { get; set; }
+
     public int SessionId { get; set; }
     public WorkoutSession Session { get; set; } = null!;
+
     public int ExerciseId { get; set; }
     public Exercise Exercise { get; set; } = null!;
 
-    public int SetNumber { get; set; }
-    public decimal WeightKg { get; set; }
-    public int Reps { get; set; }
+    // Musculação
+    public int? SetNumber { get; set; }
+    public decimal? WeightKg { get; set; }
+    public int? Reps { get; set; }
+
+    // Cardio
+    public int? DurationSeconds { get; set; }
+    public decimal? DistanceKm { get; set; }
+    public decimal? AverageSpeedKmh { get; set; }
+    public decimal? InclinePercent { get; set; }
+}
+
+public class WorkoutVersion
+{
+    public int Id { get; set; }
+
+    public int WorkoutId { get; set; }
+    public Workout Workout { get; set; } = null!;
+
+    public int VersionNumber { get; set; }
+
+    public bool IsCurrent { get; set; } = true;
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public List<WorkoutVersionExercise> Exercises { get; set; } = new();
+}
+
+public class WorkoutVersionExercise
+{
+    public int Id { get; set; }
+
+    public int WorkoutVersionId { get; set; }
+    public WorkoutVersion WorkoutVersion { get; set; } = null!;
+
+    public int ExerciseId { get; set; }
+    public Exercise Exercise { get; set; } = null!;
+
+    // Musculação
+    public int TargetSets { get; set; }
+
+    public string TargetReps { get; set; } = string.Empty;
+
+    public int RestSeconds { get; set; }
+
+    public int SortOrder { get; set; }
+
+    // Cardio
+    public int? TargetDurationSeconds { get; set; }
+
+    public decimal? TargetDistanceKm { get; set; }
+
+    public decimal? TargetSpeedKmh { get; set; }
+
+    public decimal? TargetInclinePercent { get; set; }
 }

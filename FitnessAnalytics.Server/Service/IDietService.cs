@@ -1,5 +1,6 @@
 ﻿
 using FitnessAnalytics.Server.Dtos.Diet;
+using FitnessAnalytics.Server.Dtos.DietImport;
 namespace FitnessAnalytics.Server.Service;
 
 public interface IDietService
@@ -17,4 +18,8 @@ public interface IDietService
 
     //// Lança NotFoundException
     //Task DeleteAsync(int id, CancellationToken ct);
+
+    Task<DietResponse> ImportAsync(
+        DietImportPreviewResponse preview,
+        CancellationToken ct);
 }

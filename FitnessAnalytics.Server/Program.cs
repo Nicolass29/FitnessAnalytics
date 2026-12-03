@@ -22,6 +22,13 @@ namespace FitnessAnalytics.Server
                 builder.Services.AddScoped<IEvaluationService, EvaluationService>();
                 builder.Services.AddScoped<IDietService, DietService>();
                 builder.Services.AddScoped<IBodyAnalysisService, BodyAnalysisService>();
+                builder.Services.AddScoped<IMealLogService, MealLogService>();
+                builder.Services.AddScoped<IDietSpreadsheetService, DietSpreadsheetService>();
+                builder.Services.AddScoped<IWorkoutService, WorkoutService>();
+                builder.Services.AddScoped<IWorkoutSessionService,WorkoutSessionService>();
+                builder.Services.AddScoped<IWorkoutSpreadsheetService, WorkoutSpreadsheetService>();
+                builder.Services.AddScoped<IWorkoutImportService, WorkoutImportService>();
+
 
             }
             builder.Services.AddScoped<ICurrentUserService, DevCurrentUserService>();

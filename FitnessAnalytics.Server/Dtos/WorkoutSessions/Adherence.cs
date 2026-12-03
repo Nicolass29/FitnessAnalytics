@@ -1,0 +1,13 @@
+﻿
+namespace FitnessAnalytics.Server.Dtos.WorkoutSessions.Adherence;
+
+public class WorkoutAdherenceDayResponse
+{
+    public DateOnly Date { get; set; }
+
+    public int PlannedSets { get; set; }
+
+    public int CompletedSets { get; set; }
+
+    public decimal AdherencePercentage { get; set; }
+}

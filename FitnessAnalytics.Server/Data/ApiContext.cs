@@ -22,6 +22,8 @@ namespace FitnessAnalytics.Server.Data
         public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
         public DbSet<WorkoutSession> WorkoutSessions => Set<WorkoutSession>();
         public DbSet<SetLog> SetLogs => Set<SetLog>();
+        public DbSet<WorkoutVersion> WorkoutVersions => Set<WorkoutVersion>();
+        public DbSet<WorkoutVersionExercise> WorkoutVersionExercises => Set<WorkoutVersionExercise>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -88,6 +90,10 @@ namespace FitnessAnalytics.Server.Data
             {
                 e.Property(x => x.Name).HasMaxLength(60).IsRequired();
                 e.Property(x => x.Focus).HasMaxLength(120);
+                e.Property(w => w.CreatedAt)
+                .HasColumnName("created_at")
+                .HasColumnType("timestamp without time zone")
+                .HasDefaultValueSql("NOW()");
             });
 
             modelBuilder.Entity<WorkoutExercise>(e =>
@@ -99,22 +105,38 @@ namespace FitnessAnalytics.Server.Data
                     .WithMany()
                     .HasForeignKey(x => x.ExerciseId)
                     .OnDelete(DeleteBehavior.Restrict);
+                e.Property(x => x.TargetDurationSeconds)
+                    .HasColumnName("target_duration_seconds");
+
+                e.Property(x => x.TargetDistanceKm)
+                    .HasColumnName("target_distance_km");
+
+                e.Property(x => x.TargetSpeedKmh)
+                    .HasColumnName("target_speed_kmh");
+
+                e.Property(x => x.TargetInclinePercent)
+                    .HasColumnName("target_incline_percent");
             });
 
             modelBuilder.Entity<WorkoutSession>(e =>
             {
                 e.HasIndex(x => new { x.UserId, x.Date });
 
-                // Apagar um treino do plano não pode apagar o histórico já realizado
+                e.Property(x => x.Date)
+                    .HasColumnName("performed_on");
+
                 e.HasOne(x => x.Workout)
                     .WithMany()
                     .HasForeignKey(x => x.WorkoutId)
                     .OnDelete(DeleteBehavior.Restrict);
 
-                // Evita caminhos de exclusão em cascata múltiplos (SQL Server)
                 e.HasOne(x => x.User)
                     .WithMany(u => u.WorkoutSessions)
                     .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.WorkoutVersion)
+                    .WithMany()
+                    .HasForeignKey(x => x.WorkoutVersionId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
@@ -124,6 +146,85 @@ namespace FitnessAnalytics.Server.Data
 
                 // Histórico de carga por exercício ao longo do tempo
                 e.HasIndex(x => new { x.ExerciseId, x.SessionId });
+
+                e.HasOne(x => x.Exercise)
+                    .WithMany()
+                    .HasForeignKey(x => x.ExerciseId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity<WorkoutVersion>(e =>
+            {
+                e.ToTable("workout_versions");
+
+                e.Property(x => x.VersionNumber)
+                    .HasColumnName("version_number");
+
+                e.Property(x => x.IsCurrent)
+                    .HasColumnName("is_current");
+
+                e.Property(x => x.CreatedAt)
+                    .HasColumnName("created_at")
+                    .HasColumnType("timestamp with time zone");
+
+                e.HasIndex(x => new { x.WorkoutId, x.VersionNumber })
+                    .IsUnique();
+
+                e.HasIndex(x => x.WorkoutId)
+                    .IsUnique()
+                    .HasFilter("is_current = TRUE");
+
+                e.HasOne(x => x.Workout)
+                    .WithMany(x => x.Versions)
+                    .HasForeignKey(x => x.WorkoutId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<WorkoutVersionExercise>(e =>
+            {
+                e.ToTable("workout_version_exercises");
+
+                e.Property(x => x.WorkoutVersionId)
+                    .HasColumnName("workout_version_id");
+
+                e.Property(x => x.ExerciseId)
+                    .HasColumnName("exercise_id");
+
+                e.Property(x => x.TargetSets)
+                    .HasColumnName("target_sets");
+
+                e.Property(x => x.TargetReps)
+                    .HasColumnName("target_reps")
+                    .HasMaxLength(20)
+                    .IsRequired();
+
+                e.Property(x => x.RestSeconds)
+                    .HasColumnName("rest_seconds");
+
+                e.Property(x => x.SortOrder)
+                    .HasColumnName("sort_order");
+
+                e.Property(x => x.TargetDurationSeconds)
+                    .HasColumnName("target_duration_seconds");
+
+                e.Property(x => x.TargetDistanceKm)
+                    .HasColumnName("target_distance_km")
+                    .HasPrecision(10, 2);
+
+                e.Property(x => x.TargetSpeedKmh)
+                    .HasColumnName("target_speed_kmh")
+                    .HasPrecision(10, 2);
+
+                e.Property(x => x.TargetInclinePercent)
+                    .HasColumnName("target_incline_percent")
+                    .HasPrecision(10, 2);
+
+                e.HasIndex(x => new { x.WorkoutVersionId, x.ExerciseId })
+                    .IsUnique();
+
+                e.HasOne(x => x.WorkoutVersion)
+                    .WithMany(x => x.Exercises)
+                    .HasForeignKey(x => x.WorkoutVersionId)
+                    .OnDelete(DeleteBehavior.Cascade);
 
                 e.HasOne(x => x.Exercise)
                     .WithMany()
