@@ -1,91 +1,45 @@
+﻿import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { formatEvaluationDate, formatMeasurement } from './format';
 
-import {
-    LineChart,
-    Line,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    ResponsiveContainer
-} from 'recharts';
-
-export default function BodyEvolutionChart({
-    title,
-    data,
-    dataKey,
-    color = '#10b981',
-    unit
-}) {
+export default function BodyEvolutionChart({ title, data, color, unit }) {
     return (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-
-            <h3 className="mb-1 text-base font-semibold text-white">
-                {title}
-            </h3>
-
-            <p className="mb-5 text-xs text-slate-400">
-                Histórico de evolução
-            </p>
-
-            <div className="h-64 w-full">
-
-                <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={data}>
-
-                        <CartesianGrid
-                            stroke="#334155"
-                            strokeDasharray="3 3"
-                            vertical={false}
-                        />
-
-                        <XAxis
-                            dataKey="month"
-                            stroke="#94a3b8"
-                            tickLine={false}
-                            axisLine={false}
-                            tick={{ fontSize: 12 }}
-                        />
-
-                        <YAxis
-                            stroke="#94a3b8"
-                            tickLine={false}
-                            axisLine={false}
-                            tick={{ fontSize: 12 }}
-                            domain={['auto', 'auto']}
-                            width={45}
-                        />
-
-                        <Tooltip
-                            contentStyle={{
-                                backgroundColor: '#0f172a',
-                                border: '1px solid #334155',
-                                borderRadius: '12px',
-                                color: '#fff'
-                            }}
-                            formatter={(value) => [
-                                `${value} ${unit}`,
-                                title
-                            ]}
-                        />
-
-                        <Line
-                            type="monotone"
-                            dataKey={dataKey}
-                            stroke={color}
-                            strokeWidth={3}
-                            dot={{
-                                fill: color,
-                                strokeWidth: 2,
-                                r: 4
-                            }}
-                            activeDot={{ r: 7 }}
-                        />
-
-                    </LineChart>
-                </ResponsiveContainer>
-
-            </div>
-
+        <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <h3 className="mb-5 text-base font-semibold text-white">{title}</h3>
+            {data.length === 0 ? (
+                <p className="rounded-lg bg-slate-800/40 p-4 text-sm text-slate-400">Nenhuma medição neste período.</p>
+            ) : (
+                <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={data}>
+                            <CartesianGrid stroke="#334155" strokeDasharray="3 3" vertical={false} />
+                            <XAxis
+                                dataKey="date"
+                                stroke="#94a3b8"
+                                tickLine={false}
+                                axisLine={false}
+                                tick={{ fontSize: 12 }}
+                                tickFormatter={date => formatEvaluationDate(date).slice(0, 5)}
+                            />
+                            <YAxis
+                                stroke="#94a3b8"
+                                tickLine={false}
+                                axisLine={false}
+                                tick={{ fontSize: 12 }}
+                                tickFormatter={value => formatMeasurement(value)}
+                                domain={['auto', 'auto']}
+                                width={45}
+                            />
+                            <Tooltip
+                                contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '12px' }}
+                                labelStyle={{ color: '#cbd5e1' }}
+                                labelFormatter={formatEvaluationDate}
+                                formatter={value => [formatMeasurement(value, unit), title]}
+                            />
+                            <Line dataKey="value" stroke={color} strokeWidth={3} dot={{ fill: color, r: 4 }} />
+                        </LineChart>
+                    </ResponsiveContainer>
+                </div>
+            )}
         </div>
     );
 }

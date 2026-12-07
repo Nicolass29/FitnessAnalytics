@@ -1,456 +1,348 @@
-import { useState } from 'react';
-import {
-    Dumbbell,
-    CheckCircle2,
-    Plus,
-    Trash2,
-    Timer,
-    Weight,
-    Send
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Dumbbell, Plus, Send, Timer, Trash2 } from 'lucide-react';
+import { getApiError } from '../../service/Api';
+import { toLocalDate } from '../../service/dates';
+import { createWorkoutSession, getWorkouts } from '../../service/workouts';
 
-// Dados fictícios do plano de treino
-const initialWorkouts = [
-    {
-        id: 'A',
-        name: 'Treino A',
-        focus: 'Peito e tríceps',
-        exercises: [
-            { id: 'a1', name: 'Supino reto', targetSets: 4, targetReps: '8-10', rest: '90s' },
-            { id: 'a2', name: 'Supino inclinado com halteres', targetSets: 3, targetReps: '10-12', rest: '90s' },
-            { id: 'a3', name: 'Crucifixo na máquina', targetSets: 3, targetReps: '12', rest: '60s' },
-            { id: 'a4', name: 'Tríceps na polia', targetSets: 3, targetReps: '12', rest: '60s' }
-        ]
-    },
-    {
-        id: 'B',
-        name: 'Treino B',
-        focus: 'Costas e bíceps',
-        exercises: [
-            { id: 'b1', name: 'Puxada frontal', targetSets: 4, targetReps: '10', rest: '90s' },
-            { id: 'b2', name: 'Remada curvada', targetSets: 4, targetReps: '8-10', rest: '90s' },
-            { id: 'b3', name: 'Rosca direta', targetSets: 3, targetReps: '12', rest: '60s' }
-        ]
-    },
-    {
-        id: 'C',
-        name: 'Treino C',
-        focus: 'Pernas e ombros',
-        exercises: [
-            { id: 'c1', name: 'Agachamento livre', targetSets: 4, targetReps: '8', rest: '120s' },
-            { id: 'c2', name: 'Leg press', targetSets: 3, targetReps: '10-12', rest: '90s' },
-            { id: 'c3', name: 'Desenvolvimento com halteres', targetSets: 3, targetReps: '10', rest: '90s' },
-            { id: 'c4', name: 'Elevação lateral', targetSets: 3, targetReps: '15', rest: '45s' }
-        ]
-    }
+const strengthFields = [
+    { name: 'weightKg', label: 'Carga (kg)', limit: 9999.99 },
+    { name: 'reps', label: 'Repetições', positiveInteger: true },
 ];
 
-// Cria as séries iniciais de um exercício (vazias, prontas para preencher)
-function createSets(count) {
-    return Array.from({ length: count }, () => ({
-        weight: '',
-        reps: '',
-        done: false
-    }));
+const cardioFields = [
+    { name: 'durationSeconds', label: 'Duração (s)', positiveInteger: true },
+    { name: 'distanceKm', label: 'Distância (km)', optional: true },
+    { name: 'averageSpeedKmh', label: 'Velocidade média (km/h)', optional: true },
+    { name: 'inclinePercent', label: 'Inclinação (%)', optional: true },
+];
+
+const numberFormat = new Intl.NumberFormat('pt-BR');
+const buttonClass = 'inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-40';
+const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
+
+function isCardio(exercise) {
+    return exercise.type?.toLowerCase() === 'cardio';
 }
 
-// Monta o estado inicial com todas as séries de todos os exercícios
-function buildInitialLogs(workouts) {
-    const logs = {};
-
-    workouts.forEach((workout) => {
-        workout.exercises.forEach((exercise) => {
-            logs[exercise.id] = createSets(exercise.targetSets);
-        });
-    });
-
-    return logs;
+function initialLogs(exercises) {
+    return Object.fromEntries(exercises.map((exercise) => [
+        exercise.id,
+        Array.from({ length: isCardio(exercise) ? 1 : Math.max(1, exercise.targetSets) }, () => ({ done: false })),
+    ]));
 }
 
-export default function CurrentWorkout() {
-    const [workouts] = useState(initialWorkouts);
-    const [activeWorkoutId, setActiveWorkoutId] = useState(initialWorkouts[0].id);
+function readActivity(exercise, row, index) {
+    const cardio = isCardio(exercise);
+    const data = { exerciseId: exercise.exerciseId };
 
-    // Registro de séries: { [exerciseId]: [{ weight, reps, done }] }
-    const [logs, setLogs] = useState(() => buildInitialLogs(initialWorkouts));
+    for (const field of cardio ? cardioFields : strengthFields) {
+        const raw = row[field.name]?.trim() ?? '';
+        if (!raw && field.optional) continue;
 
-    const [message, setMessage] = useState('');
-
-    const activeWorkout = workouts.find((w) => w.id === activeWorkoutId);
-
-    // Atualiza carga ou repetições de uma série
-    function handleChangeSet(exerciseId, setIndex, field, value) {
-        // Aceita apenas números (e vírgula/ponto para cargas fracionadas)
-        if (!/^\d*[.,]?\d*$/.test(value)) {
-            return;
+        const value = Number(raw.replace(',', '.'));
+        const numberPattern = field.positiveInteger ? /^\d+$/ : /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
+        const validRange = field.positiveInteger
+            ? value > 0 && value <= 2147483647
+            : Number.isFinite(value) && value <= (field.limit ?? Infinity);
+        if (!numberPattern.test(raw) || !validRange) {
+            throw new Error(`Informe um valor válido para ${field.label.toLowerCase()}.`);
+        }
+        if (field.name === 'weightKg' && (raw.split(/[,.]/)[1]?.length ?? 0) > 2) {
+            throw new Error('Informe uma carga com até duas casas decimais.');
         }
 
-        setLogs((current) => ({
-            ...current,
-            [exerciseId]: current[exerciseId].map((set, index) =>
-                index === setIndex ? { ...set, [field]: value } : set
-            )
-        }));
-
-        setMessage('');
+        data[field.name] = value;
     }
 
-    // Registra (ou desfaz) uma série
-    function handleToggleSet(exerciseId, setIndex) {
-        const set = logs[exerciseId][setIndex];
+    if (!cardio) data.setNumber = index + 1;
+    return data;
+}
 
-        // Só registra se tiver carga e repetições preenchidas
-        if (!set.done && (!set.weight || !set.reps)) {
-            setMessage('Preencha a carga e as repetições antes de registrar a série.');
-            return;
-        }
+function ExerciseLog({ exercise, rows, onEdit, onToggle, onUpdate }) {
+    const cardio = isCardio(exercise);
+    const fields = cardio ? cardioFields : strengthFields;
+    const target = cardio
+        ? [
+            [exercise.targetDurationSeconds, 's'],
+            [exercise.targetDistanceKm, ' km'],
+            [exercise.targetSpeedKmh, ' km/h'],
+            [exercise.targetInclinePercent, '%'],
+        ].filter(([value]) => value != null)
+            .map(([value, unit]) => `${numberFormat.format(value)}${unit}`).join(' · ')
+        : `${exercise.targetSets} × ${exercise.targetReps}`;
 
-        setLogs((current) => ({
-            ...current,
-            [exerciseId]: current[exerciseId].map((s, index) =>
-                index === setIndex ? { ...s, done: !s.done } : s
-            )
-        }));
+    return (
+        <div className="rounded-lg border border-slate-800">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 px-4 py-3">
+                <div>
+                    <h3 className="font-medium text-white">{exercise.name}</h3>
+                    <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-slate-400">
+                        {target && <span>Meta de {cardio ? 'cardio' : 'musculação'} · {target}</span>}
+                        {exercise.restSeconds > 0 && (
+                            <span className="inline-flex items-center gap-1.5"><Timer size={13} /> Descanso {exercise.restSeconds}s</span>
+                        )}
+                    </div>
+                    {exercise.lastSets?.length > 0 && (
+                        <p className="mt-2 text-xs text-slate-400">
+                            Última sessão · {exercise.lastSets.map((set) =>
+                                `${numberFormat.format(set.weightKg)} kg × ${set.reps}`).join(' / ')}
+                        </p>
+                    )}
+                </div>
+                {rows.every((row) => row.done) && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">
+                        <CheckCircle2 size={13} /> Concluído
+                    </span>
+                )}
+            </div>
 
-        setMessage(set.done ? '' : `Série ${setIndex + 1} registrada!`);
-    }
+            <div className="overflow-x-auto">
+                <table className="w-full min-w-[420px] text-left">
+                    <thead>
+                        <tr className="border-b border-slate-800 text-xs text-slate-400">
+                            {!cardio && <th scope="col" className="px-4 py-3 font-medium">Série</th>}
+                            {fields.map((field) => (
+                                <th key={field.name} scope="col" className="px-4 py-3 font-medium">
+                                    {field.label} {field.optional && '(opcional)'}
+                                </th>
+                            ))}
+                            <th scope="col" className="px-4 py-3 text-center font-medium">Registro</th>
+                            {!cardio && <th scope="col"><span className="sr-only">Remover</span></th>}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map((row, index) => (
+                            <tr key={index} className="border-b border-slate-800/70 last:border-b-0">
+                                {!cardio && <th scope="row" className="px-4 py-3 text-sm font-medium text-white">{index + 1}</th>}
+                                {fields.map((field) => (
+                                    <td key={field.name} className="px-4 py-3">
+                                        <input
+                                            type="text"
+                                            inputMode={field.positiveInteger ? 'numeric' : 'decimal'}
+                                            aria-label={cardio ? `${field.label} de ${exercise.name}` : `${field.label} da série ${index + 1} de ${exercise.name}`}
+                                            value={row[field.name] ?? ''}
+                                            disabled={row.done}
+                                            onChange={(event) => onEdit(index, { [field.name]: event.target.value })}
+                                            className="w-24 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:text-slate-400"
+                                        />
+                                    </td>
+                                ))}
+                                <td className="px-4 py-3 text-center">
+                                    <button
+                                        type="button"
+                                        aria-label={`${row.done ? 'Desfazer registro' : 'Registrar'} ${cardio ? exercise.name : `série ${index + 1} de ${exercise.name}`}`}
+                                        onClick={() => onToggle(index)}
+                                        className={row.done ? buttonClass : primaryClass}
+                                    >
+                                        <CheckCircle2 size={13} /> {row.done ? 'Desfazer' : 'Registrar'}
+                                    </button>
+                                </td>
+                                {!cardio && (
+                                    <td className="px-4 py-3">
+                                        <button
+                                            type="button"
+                                            disabled={rows.length <= 1}
+                                            aria-label={`Remover série ${index + 1} de ${exercise.name}`}
+                                            onClick={() => onUpdate((entries) => entries.filter((_, rowIndex) => rowIndex !== index))}
+                                            className="rounded-lg p-2 text-slate-500 hover:bg-slate-800 hover:text-red-400 disabled:opacity-30"
+                                        >
+                                            <Trash2 size={15} />
+                                        </button>
+                                    </td>
+                                )}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
 
-    // Adiciona uma série extra
-    function handleAddSet(exerciseId) {
-        setLogs((current) => ({
-            ...current,
-            [exerciseId]: [...current[exerciseId], { weight: '', reps: '', done: false }]
-        }));
-    }
+            {!cardio && (
+                <div className="border-t border-slate-800 px-4 py-3">
+                    <button type="button" onClick={() => onUpdate((entries) => [...entries, { done: false }])} className={buttonClass}>
+                        <Plus size={13} /> Adicionar série
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
 
-    // Remove uma série (mantém pelo menos uma)
-    function handleRemoveSet(exerciseId, setIndex) {
-        setLogs((current) => {
-            if (current[exerciseId].length <= 1) {
-                return current;
-            }
+export default function CurrentWorkout({ revision, onSessionSaved }) {
+    const [workouts, setWorkouts] = useState(null);
+    const [activeId, setActiveId] = useState(null);
+    const [drafts, setDrafts] = useState({});
+    const [attempt, setAttempt] = useState(0);
+    const [loadError, setLoadError] = useState('');
+    const [feedback, setFeedback] = useState(null);
+    const [saving, setSaving] = useState(false);
 
+    useEffect(() => {
+        const controller = new AbortController();
+        getWorkouts(controller.signal)
+            .then((items) => {
+                if (controller.signal.aborted) return;
+                setWorkouts(items);
+                setLoadError('');
+                setDrafts((current) => Object.fromEntries(items
+                    .filter((item) => current[item.versionId])
+                    .map((item) => [item.versionId, current[item.versionId]])));
+            })
+            .catch((error) => {
+                if (!controller.signal.aborted) {
+                    setLoadError(getApiError(error, 'Não foi possível carregar os treinos.'));
+                }
+            });
+        return () => controller.abort();
+    }, [revision, attempt]);
+
+    const workout = workouts?.find((item) => item.id === activeId) ?? workouts?.[0];
+    const logs = workout && (drafts[workout.versionId] ?? initialLogs(workout.exercises));
+    const rows = workout ? workout.exercises.flatMap((exercise) => logs[exercise.id]) : [];
+    const completedRows = rows.filter((row) => row.done);
+    const completedExercises = workout?.exercises.filter((exercise) =>
+        logs[exercise.id].every((row) => row.done)).length;
+    const volume = completedRows
+        .filter((row) => row.weightKg != null)
+        .reduce((sum, row) => sum + Number(row.weightKg.replace(',', '.')) * Number(row.reps), 0);
+
+    function updateRows(exerciseId, update) {
+        setDrafts((current) => {
+            const byExercise = current[workout.versionId] ?? initialLogs(workout.exercises);
             return {
                 ...current,
-                [exerciseId]: current[exerciseId].filter((_, index) => index !== setIndex)
+                [workout.versionId]: {
+                    ...byExercise,
+                    [exerciseId]: update(byExercise[exerciseId]),
+                },
             };
         });
+        setFeedback(null);
     }
 
-    // Simula o envio do treino completo (aqui entra a chamada ao back depois)
-    function handleFinishWorkout() {
-        const payload = activeWorkout.exercises.map((exercise) => ({
-            exerciseId: exercise.id,
-            sets: logs[exercise.id]
-                .filter((set) => set.done)
-                .map((set, index) => ({
-                    set: index + 1,
-                    weight: Number(String(set.weight).replace(',', '.')),
-                    reps: Number(set.reps)
-                }))
-        }));
-
-        console.log('Treino finalizado:', { workoutId: activeWorkout.id, exercises: payload });
-
-        setMessage('Treino registrado com sucesso!');
+    function editRow(exerciseId, index, values) {
+        updateRows(exerciseId, (entries) => entries.map((row, rowIndex) =>
+            rowIndex === index ? { ...row, ...values } : row));
     }
 
-    // Cálculos do resumo do treino ativo
-    const activeSets = activeWorkout.exercises.flatMap((exercise) => logs[exercise.id]);
-    const doneSets = activeSets.filter((set) => set.done);
+    function toggleRow(exercise, index) {
+        const row = logs[exercise.id][index];
+        if (!row.done) {
+            try {
+                readActivity(exercise, row, index);
+            } catch (error) {
+                setFeedback({ error: true, text: error.message });
+                return;
+            }
+        }
+        editRow(exercise.id, index, { done: !row.done });
+    }
 
-    const totalVolume = doneSets.reduce((total, set) => {
-        const weight = Number(String(set.weight).replace(',', '.'));
-        return total + weight * Number(set.reps);
-    }, 0);
+    async function finishWorkout() {
+        if (!workout || saving || !completedRows.length) return;
+        setSaving(true);
+        setFeedback(null);
+        try {
+            const sets = workout.exercises.flatMap((exercise) =>
+                logs[exercise.id].flatMap((row, index) =>
+                    row.done ? [readActivity(exercise, row, index)] : []));
+            const now = new Date();
+            const result = await createWorkoutSession({
+                workoutId: workout.id,
+                workoutVersionId: workout.versionId,
+                date: toLocalDate(now),
+                finishedAt: now.toISOString(),
+                sets,
+            });
 
-    const completedExercises = activeWorkout.exercises.filter((exercise) =>
-        logs[exercise.id].every((set) => set.done)
-    ).length;
+            setDrafts((current) => {
+                const remaining = { ...current };
+                delete remaining[workout.versionId];
+                return remaining;
+            });
+            setFeedback({ text: `Treino salvo com ${result.totalSets} atividades registradas.` });
+            onSessionSaved();
+        } catch (error) {
+            setFeedback({ error: true, text: getApiError(error, 'Não foi possível salvar o treino.') });
+        } finally {
+            setSaving(false);
+        }
+    }
 
     return (
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-
-            {/* Cabeçalho */}
-            <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-
-                <div>
-                    <div className="flex items-center gap-2">
-                        <Dumbbell size={20} className="text-emerald-400" />
-
-                        <h2 className="text-xl font-bold text-white">
-                            Treino atual
-                        </h2>
-                    </div>
-
-                    <p className="mt-1 text-sm text-slate-400">
-                        Registre a carga de cada série.
-                    </p>
-                </div>
-
-                <span className="w-fit rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-400">
-                    Treino ativo
-                </span>
-
+            <div className="mb-5 flex items-center gap-2">
+                <Dumbbell size={20} className="text-emerald-400" />
+                <h2 className="text-xl font-bold text-white">Treino atual</h2>
             </div>
-
-            {/* Seleção do treino (A, B, C...) */}
-            <div className="mb-5 flex flex-wrap gap-2">
-                {workouts.map((workout) => {
-                    const isActive = workout.id === activeWorkoutId;
-
-                    return (
-                        <button
-                            key={workout.id}
-                            onClick={() => {
-                                setActiveWorkoutId(workout.id);
-                                setMessage('');
-                            }}
-                            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${isActive
-                                    ? 'bg-emerald-500 text-white'
-                                    : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white'
-                                }`}
-                        >
-                            {workout.name}
-                        </button>
-                    );
-                })}
-            </div>
-
-            {/* Informações do treino */}
-            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-4">
-
-                <div className="rounded-lg bg-slate-800/70 p-3">
-                    <p className="text-xs text-slate-400">Foco</p>
-                    <p className="mt-1 font-medium text-white">
-                        {activeWorkout.focus}
-                    </p>
-                </div>
-
-                <div className="rounded-lg bg-slate-800/70 p-3">
-                    <p className="text-xs text-slate-400">Exercícios concluídos</p>
-                    <p className="mt-1 font-medium text-white">
-                        {completedExercises} de {activeWorkout.exercises.length}
-                    </p>
-                </div>
-
-                <div className="rounded-lg bg-slate-800/70 p-3">
-                    <p className="text-xs text-slate-400">Séries registradas</p>
-                    <p className="mt-1 font-medium text-white">
-                        {doneSets.length} de {activeSets.length}
-                    </p>
-                </div>
-
-                <div className="rounded-lg bg-slate-800/70 p-3">
-                    <p className="text-xs text-slate-400">Volume total</p>
-                    <p className="mt-1 font-medium text-white">
-                        {totalVolume.toLocaleString('pt-BR')} kg
-                    </p>
-                </div>
-
-            </div>
-
-            {/* Lista de exercícios */}
-            <div className="space-y-4">
-                {activeWorkout.exercises.map((exercise) => {
-                    const sets = logs[exercise.id];
-                    const isExerciseDone = sets.every((set) => set.done);
-
-                    return (
-                        <div
-                            key={exercise.id}
-                            className="rounded-lg border border-slate-800 bg-slate-900"
-                        >
-
-                            {/* Cabeçalho do exercício */}
-                            <div className="flex flex-col justify-between gap-2 border-b border-slate-800 px-4 py-3 sm:flex-row sm:items-center">
-
-                                <div>
-                                    <p className="font-medium text-white">
-                                        {exercise.name}
-                                    </p>
-
-                                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                                        <span>
-                                            Meta: {exercise.targetSets} x {exercise.targetReps}
-                                        </span>
-
-                                        <span className="inline-flex items-center gap-1.5">
-                                            <Timer size={13} />
-                                            Descanso {exercise.rest}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {isExerciseDone ? (
-                                    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">
-                                        <CheckCircle2 size={13} />
-                                        Concluído
-                                    </span>
-                                ) : (
-                                    <span className="w-fit rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-400">
-                                        Em andamento
-                                    </span>
-                                )}
-
-                            </div>
-
-                            {/* Tabela de séries */}
-                            <div className="overflow-x-auto">
-
-                                <table className="w-full min-w-[480px] text-left">
-
-                                    <thead>
-                                        <tr className="border-b border-slate-800 text-xs uppercase text-slate-500">
-                                            <th className="px-4 py-3 font-medium">
-                                                Série
-                                            </th>
-
-                                            <th className="px-4 py-3 font-medium">
-                                                Carga (kg)
-                                            </th>
-
-                                            <th className="px-4 py-3 font-medium">
-                                                Reps
-                                            </th>
-
-                                            <th className="px-4 py-3 text-center font-medium">
-                                                Registrar
-                                            </th>
-
-                                            <th className="px-4 py-3 text-center font-medium">
-                                                <span className="sr-only">Remover</span>
-                                            </th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-                                        {sets.map((set, index) => (
-                                            <tr
-                                                key={index}
-                                                className="border-b border-slate-800/70 last:border-b-0 transition-colors hover:bg-slate-800/30"
-                                            >
-
-                                                {/* Número da série */}
-                                                <td className="px-4 py-3">
-                                                    <span className="text-sm font-medium text-white">
-                                                        Série {index + 1}
-                                                    </span>
-                                                </td>
-
-                                                {/* Carga */}
-                                                <td className="px-4 py-3">
-                                                    <div className="relative w-28">
-                                                        <Weight
-                                                            size={14}
-                                                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
-                                                        />
-
-                                                        <input
-                                                            type="text"
-                                                            inputMode="decimal"
-                                                            value={set.weight}
-                                                            disabled={set.done}
-                                                            placeholder="0"
-                                                            aria-label={`Carga da série ${index + 1} de ${exercise.name}`}
-                                                            onChange={(e) =>
-                                                                handleChangeSet(exercise.id, index, 'weight', e.target.value)
-                                                            }
-                                                            className="w-full rounded-lg border border-slate-700 bg-slate-800 py-2 pl-8 pr-2 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:border-slate-800 disabled:text-slate-400"
-                                                        />
-                                                    </div>
-                                                </td>
-
-                                                {/* Repetições */}
-                                                <td className="px-4 py-3">
-                                                    <input
-                                                        type="text"
-                                                        inputMode="numeric"
-                                                        value={set.reps}
-                                                        disabled={set.done}
-                                                        placeholder={exercise.targetReps}
-                                                        aria-label={`Repetições da série ${index + 1} de ${exercise.name}`}
-                                                        onChange={(e) =>
-                                                            handleChangeSet(exercise.id, index, 'reps', e.target.value)
-                                                        }
-                                                        className="w-20 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:border-slate-800 disabled:text-slate-400"
-                                                    />
-                                                </td>
-
-                                                {/* Registrar / desfazer */}
-                                                <td className="px-4 py-3 text-center">
-                                                    <button
-                                                        onClick={() => handleToggleSet(exercise.id, index)}
-                                                        className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${set.done
-                                                                ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
-                                                                : 'bg-emerald-500 text-white hover:bg-emerald-600'
-                                                            }`}
-                                                    >
-                                                        <CheckCircle2 size={13} />
-                                                        {set.done ? 'Desfazer' : 'Registrar'}
-                                                    </button>
-                                                </td>
-
-                                                {/* Remover série */}
-                                                <td className="px-4 py-3 text-center">
-                                                    <button
-                                                        onClick={() => handleRemoveSet(exercise.id, index)}
-                                                        disabled={sets.length <= 1}
-                                                        aria-label={`Remover série ${index + 1}`}
-                                                        className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-800 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-500"
-                                                    >
-                                                        <Trash2 size={15} />
-                                                    </button>
-                                                </td>
-
-                                            </tr>
-                                        ))}
-                                    </tbody>
-
-                                </table>
-
-                            </div>
-
-                            {/* Adicionar série */}
-                            <div className="border-t border-slate-800 px-4 py-3">
-                                <button
-                                    onClick={() => handleAddSet(exercise.id)}
-                                    className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
-                                >
-                                    <Plus size={13} />
-                                    Adicionar série
-                                </button>
-                            </div>
-
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* Mensagem de confirmação */}
-            {message && (
-                <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-400">
-                    <CheckCircle2 size={17} />
-                    {message}
+            {loadError && (
+                <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-red-400" role="alert">
+                    {loadError}
+                    <button type="button" onClick={() => setAttempt((value) => value + 1)} className={buttonClass}>Tentar novamente</button>
                 </div>
             )}
+            {!workouts && !loadError && <p role="status" className="text-sm text-slate-400">Carregando treinos…</p>}
+            {workouts?.length === 0 && <p className="text-sm text-slate-400">Importe uma planilha de treino para começar.</p>}
 
-            {/* Rodapé */}
-            <div className="mt-4 flex flex-col justify-between gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center">
-                <p className="text-xs text-slate-500">
-                    Preencha carga e repetições, registre cada série e finalize o treino.
-                </p>
+            {workout && (
+                <fieldset disabled={saving} className="min-w-0">
+                    <div className="mb-5 flex flex-wrap gap-2">
+                        {workouts.map((item) => (
+                            <button
+                                type="button"
+                                key={item.id}
+                                aria-pressed={item.id === workout.id}
+                                onClick={() => {
+                                    setActiveId(item.id);
+                                    setFeedback(null);
+                                }}
+                                className={item.id === workout.id ? primaryClass : buttonClass}
+                            >
+                                {item.name}
+                            </button>
+                        ))}
+                    </div>
 
-                <button
-                    onClick={handleFinishWorkout}
-                    disabled={doneSets.length === 0}
-                    className="inline-flex w-fit items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
-                >
-                    <Send size={14} />
-                    Finalizar treino
-                </button>
-            </div>
+                    <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {[
+                            ['Foco', workout.focus ?? '—'],
+                            ['Exercícios concluídos', `${completedExercises} de ${workout.exercises.length}`],
+                            ['Atividades registradas', `${completedRows.length} de ${rows.length}`],
+                            ['Volume total', `${numberFormat.format(volume)} kg`],
+                        ].map(([label, value]) => (
+                            <div key={label} className="rounded-lg bg-slate-800/70 p-3">
+                                <dt className="text-xs text-slate-400">{label}</dt>
+                                <dd className="mt-1 font-medium text-white">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
 
+                    <div className="space-y-4">
+                        {workout.exercises.map((exercise) => (
+                            <ExerciseLog
+                                key={exercise.id}
+                                exercise={exercise}
+                                rows={logs[exercise.id]}
+                                onEdit={(index, values) => editRow(exercise.id, index, values)}
+                                onToggle={(index) => toggleRow(exercise, index)}
+                                onUpdate={(update) => updateRows(exercise.id, update)}
+                            />
+                        ))}
+                    </div>
+
+                    {feedback && (
+                        <p role={feedback.error ? 'alert' : 'status'} className={`mt-4 text-sm ${feedback.error ? 'text-red-400' : 'text-emerald-400'}`}>
+                            {feedback.text}
+                        </p>
+                    )}
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
+                        <p className="text-xs text-slate-400">Registre as atividades concluídas e finalize para salvar a sessão.</p>
+                        <button type="button" onClick={finishWorkout} disabled={saving || !completedRows.length} className={primaryClass}>
+                            <Send size={14} /> {saving ? 'Salvando…' : 'Finalizar treino'}
+                        </button>
+                    </div>
+                </fieldset>
+            )}
         </section>
     );
 }

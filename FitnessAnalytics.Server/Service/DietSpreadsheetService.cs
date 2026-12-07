@@ -2,7 +2,6 @@
 using FitnessAnalytics.Server.Spreadsheets;
 using FitnessAnalytics.Server.Dtos.Diet;
 namespace FitnessAnalytics.Server.Services;
-using ClosedXML.Excel;
 using FitnessAnalytics.Server.Dtos.DietImport;
 using System.Globalization;
 public class DietSpreadsheetService : IDietSpreadsheetService
@@ -330,10 +329,10 @@ public class DietSpreadsheetService : IDietSpreadsheetService
         sheet.Cell(DietSheetLayout.ProteinRow, 1)
             .SetValue(DietSheetLayout.ProteinLabel);
 
-        if (diet.ProteinGoalG.HasValue)
+        if (diet.ProteinGoalG is int proteinGoal && proteinGoal > 0)
         {
             sheet.Cell(DietSheetLayout.ProteinRow, 2)
-                .SetValue(diet.ProteinGoalG.Value);
+                .SetValue(proteinGoal);
         }
 
         StyleHeader(

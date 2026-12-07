@@ -1,5 +1,6 @@
 ﻿using FitnessAnalytics.Server.Dtos.Evaluations;
 using FitnessAnalytics.Server.Services;
+using FitnessAnalytics.Server.Spreadsheets;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 namespace FitnessAnalytics.Server.Controllers;
@@ -90,5 +91,70 @@ public class EvaluationsController : ControllerBase
     {
         var evolution = await _evaluationService.GetEvolutionAsync(months, ct);
         return Ok(evolution);
+    }
+
+    [HttpGet("import/template")]
+    public IActionResult DownloadImportTemplate() => File(
+        EvaluationSpreadsheet.BuildTemplate(),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Modelo_Avaliacoes.xlsx");
+
+    [HttpPost("import/preview")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<ActionResult<EvaluationImportPreview>> PreviewImport(IFormFile file, CancellationToken ct)
+    {
+        var preview = ReadSpreadsheet(file, ct);
+        if (preview.Items.Count > 0)
+        {
+            var history = await _evaluationService.GetAllAsync(ct);
+            var dates = history.Select(evaluation => evaluation.Date).ToHashSet();
+            foreach (var item in preview.Items)
+            {
+                if (dates.Contains(item.Evaluation.Date!.Value))
+                {
+                    preview.Errors.Add(new(item.Row, "Já existe uma avaliação registrada nesta data."));
+                }
+            }
+        }
+        return Ok(preview);
+    }
+
+    [HttpPost("import")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<ActionResult> Import(IFormFile file, CancellationToken ct)
+    {
+        var preview = ReadSpreadsheet(file, ct);
+        if (!preview.IsValid) return BadRequest(preview);
+
+        var imported = await _evaluationService.ImportAsync(preview.Items, ct);
+        return Created("/api/evaluations", new { imported });
+    }
+
+    private static EvaluationImportPreview ReadSpreadsheet(IFormFile file, CancellationToken ct)
+    {
+        if (file.Length > 0 && file.Length <= 5 * 1024 * 1024
+            && Path.GetExtension(file.FileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var stream = file.OpenReadStream();
+                return EvaluationSpreadsheet.Preview(stream, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException)
+            {
+                return SpreadsheetError("Não foi possível ler a planilha. Verifique o arquivo e use o modelo de avaliações.");
+            }
+        }
+
+        return SpreadsheetError("Envie um arquivo .xlsx de até 5 MB.");
+    }
+
+    private static EvaluationImportPreview SpreadsheetError(string message)
+    {
+        var result = new EvaluationImportPreview();
+        result.Errors.Add(new(0, message));
+        return result;
     }
 }

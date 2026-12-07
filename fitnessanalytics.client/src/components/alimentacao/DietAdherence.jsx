@@ -10,37 +10,41 @@ import {
     Tooltip,
 } from 'recharts';
 
-// Dados fictícios de adesão semanal
-const weeklyData = [
-    { day: 'Seg', planned: 5, completed: 4 },
-    { day: 'Ter', planned: 5, completed: 5 },
-    { day: 'Qua', planned: 5, completed: 4 },
-    { day: 'Qui', planned: 5, completed: 5 },
-    { day: 'Sex', planned: 5, completed: 3 },
-    { day: 'Sáb', planned: 5, completed: 5 },
-    { day: 'Dom', planned: 5, completed: 4 },
-];
+const dateLabel = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
 
-export default function DietAdherence() {
-    // Calcula os indicadores com base nos dados fictícios
-    const totalPlanned = weeklyData.reduce(
-        (total, day) => total + day.planned,
-        0
-    );
+function formatDate(date) {
+    return dateLabel.format(new Date(`${date}T00:00:00`));
+}
 
-    const totalCompleted = weeklyData.reduce(
-        (total, day) => total + day.completed,
-        0
-    );
+export default function DietAdherence({ adherence, error, loading, disabled, onRetry }) {
+    if (!adherence) {
+        return (
+            <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-white">
+                    <TrendingUp size={21} className="text-emerald-400" aria-hidden="true" />
+                    Adesão à dieta
+                </h2>
+                {loading && <p role="status" className="mt-4 text-sm text-slate-400">Carregando adesão…</p>}
+                {!loading && error && (
+                    <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+                        <p role="alert" className="text-red-400">{error}</p>
+                        <button type="button" onClick={onRetry} disabled={disabled} className="text-emerald-400 underline disabled:opacity-50">
+                            Tentar novamente
+                        </button>
+                    </div>
+                )}
+                {!loading && !error && (
+                    <p className="mt-4 text-sm text-slate-400">
+                        Os indicadores aparecem quando a dieta ativa tem refeições planejadas.
+                    </p>
+                )}
+            </section>
+        );
+    }
 
-    const adherence = Math.round(
-        (totalCompleted / totalPlanned) * 100
-    );
-
-    const totalPending = totalPlanned - totalCompleted;
-
+    const { planned, completed, pending, percent } = adherence.summary;
     return (
-        <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
 
             {/* Cabeçalho */}
             <div className="mb-6">
@@ -53,7 +57,7 @@ export default function DietAdherence() {
                 </div>
 
                 <p className="mt-1 text-sm text-slate-400">
-                    Acompanhe a frequência com que você está seguindo sua dieta.
+                    Os indicadores consideram os dias encerrados. O gráfico inclui as refeições de hoje.
                 </p>
             </div>
 
@@ -71,13 +75,13 @@ export default function DietAdherence() {
                     </div>
 
                     <p className="mt-3 text-3xl font-bold text-emerald-400">
-                        {adherence}%
+                        {percent === null ? '—' : `${percent}%`}
                     </p>
 
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-700">
                         <div
                             className="h-full rounded-full bg-emerald-500 transition-all"
-                            style={{ width: `${adherence}%` }}
+                            style={{ width: `${percent ?? 0}%` }}
                         />
                     </div>
                 </div>
@@ -93,9 +97,9 @@ export default function DietAdherence() {
                     </div>
 
                     <p className="mt-3 text-3xl font-bold text-white">
-                        {totalCompleted}
+                        {completed}
                         <span className="ml-1 text-base font-normal text-slate-500">
-                            / {totalPlanned}
+                            / {planned}
                         </span>
                     </p>
 
@@ -115,7 +119,7 @@ export default function DietAdherence() {
                     </div>
 
                     <p className="mt-3 text-3xl font-bold text-white">
-                        {totalPending}
+                        {pending}
                     </p>
 
                     <p className="mt-2 text-xs text-slate-500">
@@ -155,7 +159,7 @@ export default function DietAdherence() {
                 <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart
-                            data={weeklyData}
+                            data={adherence.daily}
                             margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                             barGap={8}
                         >
@@ -166,7 +170,8 @@ export default function DietAdherence() {
                             />
 
                             <XAxis
-                                dataKey="day"
+                                dataKey="date"
+                                tickFormatter={formatDate}
                                 stroke="#64748b"
                                 tickLine={false}
                                 axisLine={false}
@@ -182,6 +187,7 @@ export default function DietAdherence() {
                             />
 
                             <Tooltip
+                                labelFormatter={(date) => date === adherence.to ? `Hoje (${formatDate(date)})` : formatDate(date)}
                                 cursor={{ fill: '#334155', opacity: 0.2 }}
                                 contentStyle={{
                                     backgroundColor: '#0f172a',
@@ -214,7 +220,7 @@ export default function DietAdherence() {
             {/* Período */}
             <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
                 <CalendarDays size={15} />
-                <span>Período demonstrativo: últimos 7 dias</span>
+                <span>{formatDate(adherence.from)} a {formatDate(adherence.to)}</span>
             </div>
 
         </section>

@@ -4,8 +4,6 @@ using FitnessAnalytics.Server.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using Microsoft.EntityFrameworkCore;
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]

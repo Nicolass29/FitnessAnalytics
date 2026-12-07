@@ -1,0 +1,145 @@
+using ClosedXML.Excel;
+using FitnessAnalytics.Server.Dtos.Evaluations;
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+
+namespace FitnessAnalytics.Server.Spreadsheets;
+
+internal static class EvaluationSpreadsheet
+{
+    private const string SheetName = "Avaliações";
+    private const int MaxRows = 1000;
+    private static readonly CultureInfo Brazilian = CultureInfo.GetCultureInfo("pt-BR");
+    private static readonly string[] Headers =
+    [
+        "Data", "Peso (kg)", "Gordura corporal (%)", "Massa muscular (kg)",
+        "Cintura (cm)", "IMC", "Metabolismo basal (kcal)"
+    ];
+
+    public static byte[] BuildTemplate()
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add(SheetName);
+        for (var index = 0; index < Headers.Length; index++)
+        {
+            sheet.Cell(1, index + 1).Value = Headers[index];
+        }
+
+        var header = sheet.Range(1, 1, 1, Headers.Length);
+        header.Style.Fill.BackgroundColor = XLColor.FromHtml("#10B981");
+        header.Style.Font.Bold = true;
+        sheet.SheetView.FreezeRows(1);
+        sheet.Column(1).Style.DateFormat.Format = "dd/mm/yyyy";
+        sheet.Columns(1, Headers.Length).AdjustToContents();
+        sheet.Column(1).Width = 15;
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    public static EvaluationImportPreview Preview(Stream stream, CancellationToken ct)
+    {
+        using var workbook = new XLWorkbook(stream);
+        var result = new EvaluationImportPreview();
+        if (!workbook.Worksheets.TryGetWorksheet(SheetName, out var sheet)
+            || !Headers.Select((header, index) => header.Equals(
+                sheet.Cell(1, index + 1).GetString().Trim(),
+                StringComparison.OrdinalIgnoreCase)).All(matches => matches))
+        {
+            result.Errors.Add(new(0, "Use a aba e os cabeçalhos do modelo de avaliações."));
+            return result;
+        }
+
+        var rows = sheet.RowsUsed().Where(row => row.RowNumber() > 1).Take(MaxRows + 1).ToList();
+        if (rows.Count > MaxRows)
+        {
+            result.Errors.Add(new(0, $"A planilha pode conter até {MaxRows} linhas de avaliações."));
+            return result;
+        }
+
+        var dates = new HashSet<DateOnly>();
+        foreach (var row in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            var number = row.RowNumber();
+            try
+            {
+                var metabolism = ReadNumber(row.Cell(7));
+                if (metabolism is not null && metabolism != decimal.Truncate(metabolism.Value))
+                {
+                    throw new FormatException("O metabolismo basal deve ser um número inteiro.");
+                }
+
+                var evaluation = new SaveEvaluationRequest
+                {
+                    Date = ReadDate(row.Cell(1)),
+                    WeightKg = ReadNumber(row.Cell(2)),
+                    BodyFatPct = ReadNumber(row.Cell(3)),
+                    MuscleMassKg = ReadNumber(row.Cell(4)),
+                    WaistCm = ReadNumber(row.Cell(5)),
+                    Bmi = ReadNumber(row.Cell(6)),
+                    BasalMetabolism = (int?)metabolism
+                };
+
+                var errors = new List<ValidationResult>();
+                if (!Validator.TryValidateObject(evaluation, new ValidationContext(evaluation), errors, true))
+                {
+                    result.Errors.AddRange(errors.Select(error => new EvaluationImportError(number, error.ErrorMessage!)));
+                }
+                else if (!dates.Add(evaluation.Date!.Value))
+                {
+                    result.Errors.Add(new(number, "Esta data está repetida na planilha."));
+                }
+                else
+                {
+                    result.Items.Add(new(number, evaluation));
+                }
+            }
+            catch (FormatException ex)
+            {
+                result.Errors.Add(new(number, ex.Message));
+            }
+            catch (OverflowException)
+            {
+                result.Errors.Add(new(number, "A linha contém um número fora do intervalo aceito."));
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            result.Errors.Add(new(0, "Preencha pelo menos uma avaliação na planilha."));
+        }
+
+        return result;
+    }
+
+    private static DateOnly? ReadDate(IXLCell cell)
+    {
+        if (cell.IsEmpty()) return null;
+        if (cell.DataType == XLDataType.DateTime) return DateOnly.FromDateTime(cell.GetDateTime());
+        if (DateOnly.TryParseExact(cell.GetString().Trim(), ["d/M/yyyy", "yyyy-MM-dd"],
+                Brazilian, DateTimeStyles.None, out var date))
+        {
+            return date;
+        }
+
+        throw new FormatException("Informe a data no formato dia/mês/ano.");
+    }
+
+    private static decimal? ReadNumber(IXLCell cell)
+    {
+        if (cell.IsEmpty()) return null;
+        if (cell.DataType == XLDataType.Number) return (decimal)cell.GetDouble();
+
+        var value = cell.GetString().Trim();
+        const NumberStyles styles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+        if (decimal.TryParse(value, styles, Brazilian, out var number)
+            || decimal.TryParse(value, styles, CultureInfo.InvariantCulture, out number))
+        {
+            return number;
+        }
+
+        throw new FormatException($"Informe um número na coluna {Headers[cell.Address.ColumnNumber - 1]}.");
+    }
+}

@@ -1,181 +1,205 @@
+import { useId, useRef, useState } from 'react';
+import { Download, FileSpreadsheet, UploadCloud, X } from 'lucide-react';
+import { getApiError } from '../../service/Api';
+import { downloadWorkoutTemplate, importWorkouts, previewWorkoutImport } from '../../service/workouts';
 
-import { useState } from 'react';
-import {
-    UploadCloud,
-    FileSpreadsheet,
-    X,
-    CheckCircle2,
-    AlertCircle,
-} from 'lucide-react';
+const actions = {
+    Create: 'Novo treino',
+    NewVersion: 'Nova versão',
+    NoChanges: 'Sem alterações',
+};
 
-export default function ImportTraining() {
-    const [selectedFile, setSelectedFile] = useState(null);
-    const [message, setMessage] = useState('');
+const controlClass = 'inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-700 disabled:opacity-40';
+const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
 
-    // Seleciona o arquivo
-    function handleFileChange(event) {
-        const file = event.target.files[0];
+export default function ImportTraining({ onImported }) {
+    const inputId = useId();
+    const inputRef = useRef(null);
+    const [file, setFile] = useState(null);
+    const [preview, setPreview] = useState(null);
+    const [feedback, setFeedback] = useState('');
+    const [error, setError] = useState('');
+    const [rowErrors, setRowErrors] = useState([]);
+    const [busy, setBusy] = useState(null);
 
-        if (!file) return;
+    function selectFile(selected) {
+        setFile(null);
+        setPreview(null);
+        setError('');
+        setFeedback('');
+        setRowErrors([]);
 
-        const allowedExtensions = ['.xlsx', '.xls'];
-        const extension = file.name
-            .substring(file.name.lastIndexOf('.'))
-            .toLowerCase();
-
-        if (!allowedExtensions.includes(extension)) {
-            setMessage('Formato inválido. Selecione um arquivo Excel.');
-            setSelectedFile(null);
-            event.target.value = '';
+        if (!selected) {
+            inputRef.current.value = '';
             return;
         }
-
-        setSelectedFile(file);
-        setMessage('');
+        if (!/\.xlsx$/i.test(selected.name) || !selected.size || selected.size > 10 * 1024 * 1024) {
+            setError('Selecione um arquivo .xlsx válido de até 10 MB.');
+            inputRef.current.value = '';
+            return;
+        }
+        setFile(selected);
     }
 
-    // Remove o arquivo selecionado
-    function handleRemoveFile() {
-        setSelectedFile(null);
-        setMessage('');
-
-        const input = document.getElementById('diet-file');
-
-        if (input) {
-            input.value = '';
+    async function downloadTemplate() {
+        setBusy('download');
+        setError('');
+        try {
+            await downloadWorkoutTemplate();
+        } catch (downloadError) {
+            setError(getApiError(downloadError, 'Não foi possível baixar o modelo de treino.'));
+        } finally {
+            setBusy(null);
         }
     }
 
-    // Simula a preparação da importação
-    function handleImport() {
-        if (!selectedFile) return;
-
-        setMessage('Arquivo selecionado! A integração da importação será implementada posteriormente.');
+    async function validateFile() {
+        if (!file || busy) return;
+        setBusy('preview');
+        setPreview(null);
+        setError('');
+        setRowErrors([]);
+        try {
+            const result = await previewWorkoutImport(file);
+            setPreview(result);
+            setRowErrors(result.errors ?? []);
+        } catch (previewError) {
+            setError(getApiError(previewError, 'Não foi possível validar a planilha.'));
+        } finally {
+            setBusy(null);
+        }
     }
 
-    // Converte bytes para KB ou MB
-    function formatFileSize(size) {
-        if (size < 1024 * 1024) {
-            return `${(size / 1024).toFixed(1)} KB`;
+    async function confirmImport() {
+        if (!file || !preview?.isValid || busy) return;
+        setBusy('import');
+        setError('');
+        setRowErrors([]);
+        try {
+            const result = await importWorkouts(file);
+            selectFile(null);
+            setFeedback(result.message || 'Importação concluída.');
+            onImported();
+        } catch (importError) {
+            setRowErrors(importError.response?.data?.errors ?? []);
+            setError(getApiError(importError, 'Não foi possível importar a planilha.'));
+        } finally {
+            setBusy(null);
         }
-
-        return `${(size / (1024 * 1024)).toFixed(2)} MB`;
     }
 
     return (
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-
-            {/* Cabeçalho */}
-            <div className="mb-5 flex items-center gap-2">
-                <FileSpreadsheet size={21} className="text-emerald-400" />
-
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <h2 className="text-xl font-bold text-white">
-                        Importar novo treino
-                    </h2>
-
-                    <p className="mt-1 text-sm text-slate-400">
-                        Atualize seu planejamento de treinamento através de uma planilha.
-                    </p>
-                </div>
-            </div>
-
-            {/* Área de upload */}
-            <label
-                htmlFor="diet-file"
-                className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-10 text-center transition-colors hover:border-emerald-500/50 hover:bg-slate-800/60"
-            >
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10">
-                    <UploadCloud size={28} className="text-emerald-400" />
-                </div>
-
-                <p className="font-medium text-white">
-                    Clique para selecionar seu treino
-                </p>
-
-                <p className="mt-2 text-sm text-slate-400">
-                    Ou arraste seu arquivo até aqui
-                </p>
-
-                <span className="mt-4 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-300">
-                    Selecionar arquivo
-                </span>
-
-                <p className="mt-3 text-xs text-slate-500">
-                    Formatos aceitos: XLS e XLSX
-                </p>
-
-                <input
-                    id="diet-file"
-                    type="file"
-                    accept=".xlsx,.xls"
-                    onChange={handleFileChange}
-                    className="hidden"
-                />
-            </label>
-
-            {/* Arquivo selecionado */}
-            {selectedFile && (
-                <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/50 p-4">
-
-                    <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10">
-                            <FileSpreadsheet
-                                size={20}
-                                className="text-emerald-400"
-                            />
-                        </div>
-
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-white">
-                                {selectedFile.name}
-                            </p>
-
-                            <p className="mt-1 text-xs text-slate-500">
-                                {formatFileSize(selectedFile.size)}
-                            </p>
-                        </div>
+                    <div className="flex items-center gap-2">
+                        <FileSpreadsheet size={21} className="text-emerald-400" />
+                        <h2 className="text-xl font-bold text-white">Importar novo treino</h2>
                     </div>
-
-                    <button
-                        onClick={handleRemoveFile}
-                        className="shrink-0 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-700 hover:text-red-400"
-                        title="Remover arquivo"
-                    >
-                        <X size={18} />
-                    </button>
-
+                    <p className="mt-1 text-sm text-slate-400">Atualize seu plano de treino com uma planilha.</p>
                 </div>
-            )}
-
-            {/* Mensagem */}
-            {message && (
-                <div className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-400">
-                    <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
-                    <p>{message}</p>
-                </div>
-            )}
-
-            {/* Erro de formato */}
-            {!selectedFile && message && message.includes('inválido') && (
-                <div className="mt-4 flex items-center gap-2 text-sm text-red-400">
-                    <AlertCircle size={16} />
-                    {message}
-                </div>
-            )}
-
-            {/* Botão */}
-            <div className="mt-5 flex justify-end">
-                <button
-                    onClick={handleImport}
-                    disabled={!selectedFile}
-                    className="flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
-                >
-                    <UploadCloud size={17} />
-                    Preparar importação
+                <button type="button" disabled={!!busy} onClick={downloadTemplate} className={controlClass}>
+                    <Download size={16} /> {busy === 'download' ? 'Baixando…' : 'Baixar modelo'}
                 </button>
             </div>
 
+            <div
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                    event.preventDefault();
+                    if (!busy && event.dataTransfer.files.length) {
+                        inputRef.current.value = '';
+                        selectFile(event.dataTransfer.files[0]);
+                    }
+                }}
+            >
+                <input
+                    ref={inputRef}
+                    id={inputId}
+                    type="file"
+                    accept=".xlsx"
+                    onChange={(event) => selectFile(event.target.files[0])}
+                    disabled={!!busy}
+                    className="peer sr-only"
+                />
+                <label
+                    htmlFor={inputId}
+                    className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-8 text-center hover:border-emerald-500/50 hover:bg-slate-800/60 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 peer-disabled:cursor-wait"
+                >
+                    <UploadCloud size={28} className="mb-2 text-emerald-400" />
+                    <span className="font-medium text-white">Selecione ou arraste sua planilha</span>
+                    <span className="text-xs text-slate-400">Arquivo .xlsx de até 10 MB</span>
+                </label>
+            </div>
+
+            {file && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2">
+                    <p className="min-w-0 break-all text-sm font-medium text-white">{file.name}</p>
+                    <button
+                        type="button"
+                        onClick={() => selectFile(null)}
+                        disabled={!!busy}
+                        aria-label="Remover planilha de treino"
+                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-700 hover:text-red-400 disabled:opacity-40"
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+            )}
+
+            {preview && (
+                <div className="mt-4 rounded-lg border border-slate-700 bg-slate-800/40 p-4">
+                    <h3 className="font-medium text-white">Prévia da importação</h3>
+                    <p className="mt-1 text-sm text-slate-400">
+                        {preview.totalWorkouts} treinos · {preview.totalExercises} exercícios
+                    </p>
+                    {preview.workouts.map((workout) => (
+                        <details key={workout.name} className="mt-3 text-sm text-slate-300">
+                            <summary className="cursor-pointer text-white">
+                                {workout.name} · {actions[workout.action] ?? 'Revisar'} · {workout.exerciseCount} exercícios
+                            </summary>
+                            {workout.focus && <p className="ml-4 mt-1">{workout.focus}</p>}
+                            <ul className="ml-4 mt-2 list-disc space-y-1 pl-4">
+                                {workout.exercises.map((exercise) => (
+                                    <li key={exercise.excelRow}>{exercise.exerciseName} · {exercise.type === 'Cardio'
+                                        ? `${exercise.targetDurationSeconds}s`
+                                        : `${exercise.targetSets} × ${exercise.targetReps}`}</li>
+                                ))}
+                            </ul>
+                        </details>
+                    ))}
+                </div>
+            )}
+
+            {(error || rowErrors.length > 0) && (
+                <div role="alert" className="mt-4 space-y-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+                    {error && <p>{error}</p>}
+                    {rowErrors.length > 0 && (
+                        <ul className="list-disc space-y-1 pl-5">
+                            {rowErrors.map((item, index) => (
+                                <li key={index}>
+                                    {[item.sheet, item.row > 0 && `linha ${item.row}`, item.column].filter(Boolean).join(' · ')}
+                                    {' — '}{item.message}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+
+            {feedback && <p role="status" className="mt-4 text-sm text-emerald-400">{feedback}</p>}
+
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
+                {preview?.isValid ? (
+                    <button type="button" onClick={confirmImport} disabled={!!busy} className={primaryClass}>
+                        <UploadCloud size={17} /> {busy === 'import' ? 'Importando…' : 'Confirmar importação'}
+                    </button>
+                ) : (
+                    <button type="button" onClick={validateFile} disabled={!file || !!busy} className={primaryClass}>
+                        <FileSpreadsheet size={17} /> {busy === 'preview' ? 'Validando…' : 'Validar planilha'}
+                    </button>
+                )}
+            </div>
         </section>
     );
 }

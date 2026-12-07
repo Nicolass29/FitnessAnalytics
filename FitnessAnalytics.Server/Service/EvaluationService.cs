@@ -50,26 +50,30 @@ public class EvaluationService : IEvaluationService
 
         // [Required] no DTO garante que estes dois valores existem
         var date = request.Date!.Value;
-        var weight = request.WeightKg!.Value;
-
         await EnsureDateIsAvailableAsync(userId, date, ignoreEvaluationId: null, ct);
 
-        var evaluation = new BodyEvaluation
-        {
-            UserId = userId,
-            Date = date,
-            WeightKg = weight,
-            BodyFatPct = request.BodyFatPct,
-            MuscleMassKg = request.MuscleMassKg,
-            WaistCm = request.WaistCm,
-            Bmi = request.Bmi ?? await CalculateBmiAsync(userId, weight, ct),
-            BasalMetabolism = request.BasalMetabolism
-        };
+        var heightM = request.Bmi is null ? await GetHeightAsync(userId, ct) : null;
+        var evaluation = ToEntity(request, userId, heightM);
 
         _db.BodyEvaluations.Add(evaluation);
         await SaveChangesAsync(ct);
 
         return ToResponse(evaluation);
+    }
+
+    public async Task<int> ImportAsync(IReadOnlyList<EvaluationImportItem> items, CancellationToken ct)
+    {
+        var userId = await _currentUser.GetUserIdAsync(ct);
+        var dates = items.Select(item => item.Evaluation.Date!.Value).ToArray();
+        if (await _db.BodyEvaluations.AnyAsync(e => e.UserId == userId && dates.Contains(e.Date), ct))
+        {
+            throw new ConflictException("Uma das datas da planilha já contém uma avaliação registrada. Revise a planilha novamente.");
+        }
+
+        var heightM = await GetHeightAsync(userId, ct);
+        _db.BodyEvaluations.AddRange(items.Select(item => ToEntity(item.Evaluation, userId, heightM)));
+        await SaveChangesAsync(ct);
+        return items.Count;
     }
 
     public async Task<EvaluationSummaryResponse> GetSummaryAsync(CancellationToken ct)
@@ -152,7 +156,7 @@ public class EvaluationService : IEvaluationService
         evaluation.BodyFatPct = request.BodyFatPct;
         evaluation.MuscleMassKg = request.MuscleMassKg;
         evaluation.WaistCm = request.WaistCm;
-        evaluation.Bmi = request.Bmi ?? await CalculateBmiAsync(userId, weight, ct);
+        evaluation.Bmi = request.Bmi ?? CalculateBmi(weight, await GetHeightAsync(userId, ct));
         evaluation.BasalMetabolism = request.BasalMetabolism;
 
         await SaveChangesAsync(ct);
@@ -197,20 +201,34 @@ public class EvaluationService : IEvaluationService
 
     // IMC = peso / altura². Usa a altura do perfil do usuário.
     // Sem altura cadastrada, não dá para calcular e o IMC fica vazio.
-    private async Task<decimal?> CalculateBmiAsync(int userId, decimal weightKg, CancellationToken ct)
-    {
-        var heightM = await _db.Users
+    private Task<decimal?> GetHeightAsync(int userId, CancellationToken ct) =>
+        _db.Users
             .Where(u => u.Id == userId)
             .Select(u => u.HeightM)
             .FirstOrDefaultAsync(ct);
 
+    private static decimal? CalculateBmi(decimal weightKg, decimal? heightM)
+    {
         if (heightM is null or <= 0)
         {
             return null;
         }
 
-        return Math.Round(weightKg / (heightM.Value * heightM.Value), 2);
+        var bmi = Math.Round(weightKg / (heightM.Value * heightM.Value), 2);
+        return bmi < 100 ? bmi : null;
     }
+
+    private static BodyEvaluation ToEntity(SaveEvaluationRequest request, int userId, decimal? heightM) => new()
+    {
+        UserId = userId,
+        Date = request.Date!.Value,
+        WeightKg = request.WeightKg!.Value,
+        BodyFatPct = request.BodyFatPct,
+        MuscleMassKg = request.MuscleMassKg,
+        WaistCm = request.WaistCm,
+        Bmi = request.Bmi ?? CalculateBmi(request.WeightKg.Value, heightM),
+        BasalMetabolism = request.BasalMetabolism
+    };
 
     // Trata o caso de duas requisições simultâneas na mesma data
     private async Task SaveChangesAsync(CancellationToken ct)

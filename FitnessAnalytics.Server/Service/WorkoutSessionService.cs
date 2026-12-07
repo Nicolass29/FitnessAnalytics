@@ -1,6 +1,7 @@
 ﻿using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.WorkoutSessions;
 using FitnessAnalytics.Server.Dtos.WorkoutSessions.Adherence;
+using FitnessAnalytics.Server.Exceptions;
 using FitnessAnalytics.Server.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,16 +38,15 @@ public class WorkoutSessionService : IWorkoutSessionService
           && v.Workout.IsActive,
         ct);
 
-        if (workoutVersion == null)
-            throw new InvalidOperationException(
-                "Versão do treino não encontrada ou não pertence ao usuário.");
+        if (workoutVersion == null || (request.WorkoutId != 0 && request.WorkoutId != workoutVersion.WorkoutId))
+            throw new NotFoundException("Versão do treino não encontrada.");
 
         if (workoutVersion.Exercises.Count == 0)
-            throw new InvalidOperationException(
+            throw new ArgumentException(
                 "Esta versão do treino não possui exercícios cadastrados.");
 
         if (request.Sets == null || request.Sets.Count == 0)
-            throw new InvalidOperationException(
+            throw new ArgumentException(
                 "Registre pelo menos uma atividade para finalizar o treino.");
 
         // Organiza os exercícios do treino pelo ID.
@@ -59,7 +59,7 @@ public class WorkoutSessionService : IWorkoutSessionService
             if (!workoutExercises.TryGetValue(
                 set.ExerciseId, out var workoutExercise))
             {
-                throw new InvalidOperationException(
+                throw new ArgumentException(
                     $"O exercício {set.ExerciseId} não pertence a este treino.");
             }
 
@@ -70,15 +70,15 @@ public class WorkoutSessionService : IWorkoutSessionService
             {
                 // Validações de musculação.
                 if (!set.SetNumber.HasValue || set.SetNumber <= 0)
-                    throw new InvalidOperationException(
+                    throw new ArgumentException(
                         "O número da série deve ser maior que zero.");
 
                 if (!set.WeightKg.HasValue || set.WeightKg < 0)
-                    throw new InvalidOperationException(
+                    throw new ArgumentException(
                         "Informe uma carga válida. Ela não pode ser negativa.");
 
                 if (!set.Reps.HasValue || set.Reps <= 0)
-                    throw new InvalidOperationException(
+                    throw new ArgumentException(
                         "O número de repetições deve ser maior que zero.");
 
                 // Impede o envio de dados de cardio em exercícios de musculação.
@@ -87,7 +87,7 @@ public class WorkoutSessionService : IWorkoutSessionService
                     set.AverageSpeedKmh.HasValue ||
                     set.InclinePercent.HasValue)
                 {
-                    throw new InvalidOperationException(
+                    throw new ArgumentException(
                         "Exercícios de musculação não devem receber dados de cardio.");
                 }
             }
@@ -98,7 +98,7 @@ public class WorkoutSessionService : IWorkoutSessionService
                 if (!set.DurationSeconds.HasValue ||
                     set.DurationSeconds <= 0)
                 {
-                    throw new InvalidOperationException(
+                    throw new ArgumentException(
                         "A duração do cardio deve ser maior que zero.");
                 }
 
@@ -106,7 +106,7 @@ public class WorkoutSessionService : IWorkoutSessionService
                     set.AverageSpeedKmh < 0 ||
                     set.InclinePercent < 0)
                 {
-                    throw new InvalidOperationException(
+                    throw new ArgumentException(
                         "Os valores de distância, velocidade e inclinação não podem ser negativos.");
                 }
 
@@ -115,13 +115,13 @@ public class WorkoutSessionService : IWorkoutSessionService
                     set.WeightKg.HasValue ||
                     set.Reps.HasValue)
                 {
-                    throw new InvalidOperationException(
+                    throw new ArgumentException(
                         "Exercícios de cardio não devem receber dados de musculação.");
                 }
             }
             else
             {
-                throw new InvalidOperationException(
+                throw new ArgumentException(
                     $"Tipo de exercício inválido: {exerciseType}.");
             }
         }
@@ -133,7 +133,7 @@ public class WorkoutSessionService : IWorkoutSessionService
             .Any(g => g.Count() > 1);
 
         if (duplicatedSets)
-            throw new InvalidOperationException(
+            throw new ArgumentException(
                 "Existem números de séries duplicados para o mesmo exercício.");
 
         // Permite apenas um registro de cardio por exercício na sessão.
@@ -143,7 +143,7 @@ public class WorkoutSessionService : IWorkoutSessionService
             .Any(g => g.Count() > 1);
 
         if (duplicatedCardio)
-            throw new InvalidOperationException(
+            throw new ArgumentException(
                 "Existe mais de um registro de cardio para o mesmo exercício.");
 
         // Cria a sessão.
@@ -228,14 +228,12 @@ public class WorkoutSessionService : IWorkoutSessionService
             .Include(s => s.WorkoutVersion)
                 .ThenInclude(v => v!.Exercises)
                     .ThenInclude(e => e.Exercise)
+            .Include(s => s.Workout)
+                .ThenInclude(w => w.Exercises)
+                    .ThenInclude(e => e.Exercise)
             .Include(s => s.Sets)
+            .AsSplitQuery()
             .ToListAsync(ct);
-
-        // Garante que todas as sessões tenham uma versão vinculada.
-        if (sessions.Any(s => s.WorkoutVersion == null))
-            throw new InvalidOperationException(
-                "Existem sessões sem versão de treino vinculada. " +
-                "Atualize o histórico antes de calcular a adesão.");
 
         // Calcula as atividades planejadas e concluídas por sessão.
         var dailyData = sessions
@@ -245,10 +243,9 @@ public class WorkoutSessionService : IWorkoutSessionService
 
                 // Musculação conta pelas séries planejadas.
                 // Cardio conta como uma atividade planejada.
-                PlannedSets = s.WorkoutVersion!.Exercises.Sum(e =>
-                    e.Exercise.Type == "Cardio"
-                        ? 1
-                        : e.TargetSets),
+                PlannedSets = s.WorkoutVersion is { } version
+                    ? version.Exercises.Sum(e => CountPlannedActivities(e.Exercise.Type, e.TargetSets))
+                    : s.Workout.Exercises.Sum(e => CountPlannedActivities(e.Exercise.Type, e.TargetSets)),
 
                 // Cada registro concluído representa uma unidade.
                 CompletedSets = s.Sets.Count
@@ -294,5 +291,6 @@ public class WorkoutSessionService : IWorkoutSessionService
         };
     }
 
-
+    private static int CountPlannedActivities(string type, int sets) =>
+        type.Equals("Cardio", StringComparison.OrdinalIgnoreCase) ? 1 : sets;
 }

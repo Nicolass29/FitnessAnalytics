@@ -26,6 +26,7 @@ public class WorkoutExerciseResponse
 
     public string Name { get; set; } = string.Empty;
     public string? MuscleGroup { get; set; }
+    public string Type { get; set; } = string.Empty;
 
     public int TargetSets { get; set; }
 

@@ -13,6 +13,8 @@ public interface IEvaluationService
     // Lança ConflictException se já houver avaliação nesta data
     Task<EvaluationResponse> CreateAsync(SaveEvaluationRequest request, CancellationToken ct);
 
+    Task<int> ImportAsync(IReadOnlyList<EvaluationImportItem> items, CancellationToken ct);
+
     // Lança NotFoundException ou ConflictException
     Task<EvaluationResponse> UpdateAsync(int id, SaveEvaluationRequest request, CancellationToken ct);
 

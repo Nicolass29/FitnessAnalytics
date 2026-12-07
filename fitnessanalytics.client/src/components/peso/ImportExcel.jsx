@@ -1,88 +1,141 @@
+import { useRef, useState } from 'react';
+import { Download, FileSpreadsheet } from 'lucide-react';
+import { getApiError } from '../../service/Api';
+import { downloadEvaluationTemplate, uploadEvaluationSpreadsheet } from '../../service/body';
+import { formatEvaluationDate, formatMeasurement } from './format';
 
-import { useState } from 'react';
-import { FileSpreadsheet, Upload, X, CheckCircle2 } from 'lucide-react';
+export default function ImportExcel({ onImported }) {
+    const input = useRef(null);
+    const [file, setFile] = useState(null);
+    const [preview, setPreview] = useState(null);
+    const [action, setAction] = useState('');
+    const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
 
-export default function ImportExcel() {
-    const [selectedFile, setSelectedFile] = useState(null);
-
-    const handleFileChange = (event) => {
-        const file = event.target.files[0];
-
-        if (file) {
-            setSelectedFile(file);
+    async function handleDownload() {
+        setAction('download');
+        setError('');
+        try {
+            await downloadEvaluationTemplate();
+        } catch (error) {
+            setError(getApiError(error, 'Não foi possível baixar o modelo.'));
+        } finally {
+            setAction('');
         }
-    };
+    }
 
-    const handleRemoveFile = () => {
-        setSelectedFile(null);
-    };
+    async function handleUpload(previewOnly) {
+        setAction(previewOnly ? 'preview' : 'import');
+        setError('');
+        setNotice('');
+        try {
+            const result = await uploadEvaluationSpreadsheet(file, previewOnly);
+            if (previewOnly) {
+                setPreview(result);
+            } else {
+                const message = result.imported === 1 ? '1 avaliação importada.' : `${result.imported} avaliações importadas.`;
+                setFile(null);
+                setPreview(null);
+                input.current.value = '';
+                setNotice(message);
+                onImported(message);
+            }
+        } catch (error) {
+            setPreview(null);
+            setError(getApiError(error, 'Não foi possível processar a planilha de avaliações.'));
+        } finally {
+            setAction('');
+        }
+    }
 
     return (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+        <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <div className="mb-4 flex items-center gap-3">
                 <div className="rounded-lg bg-emerald-500/10 p-2">
                     <FileSpreadsheet className="text-emerald-400" size={22} />
                 </div>
-
                 <div>
-                    <h3 className="font-semibold text-white">
-                        Importar Excel
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                        Importe suas avaliações corporais.
-                    </p>
+                    <h3 className="font-semibold text-white">Importar avaliações</h3>
+                    <p className="text-xs text-slate-400">Preencha o modelo .xlsx e revise antes de importar.</p>
                 </div>
             </div>
 
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-slate-800/40 px-4 py-8 text-center transition hover:border-emerald-500/60 hover:bg-slate-800">
-                <Upload size={28} className="mb-3 text-emerald-400" />
+            <button type="button" onClick={handleDownload} disabled={Boolean(action)} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-emerald-400 hover:text-emerald-300 disabled:opacity-60">
+                <Download size={16} /> {action === 'download' ? 'Baixando…' : 'Baixar modelo de avaliações'}
+            </button>
 
-                <p className="text-sm font-medium text-white">
-                    Clique para selecionar uma planilha
-                </p>
-
-                <p className="mt-1 text-xs text-slate-400">
-                    Formatos aceitos: .xlsx e .xls
-                </p>
-
+            <label className="block text-sm text-slate-300">
+                Planilha de avaliações (.xlsx, até 5 MB)
                 <input
+                    ref={input}
                     type="file"
-                    accept=".xlsx,.xls"
-                    onChange={handleFileChange}
-                    className="hidden"
+                    accept=".xlsx"
+                    disabled={Boolean(action)}
+                    onChange={event => {
+                        setFile(event.target.files[0] ?? null);
+                        setError('');
+                        setPreview(null);
+                        setNotice('');
+                    }}
+                    className="mt-2 block w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-slate-200 disabled:opacity-50"
                 />
             </label>
 
-            {selectedFile && (
-                <div className="mt-4 flex items-center justify-between rounded-lg border border-slate-700 bg-slate-800 p-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                        <CheckCircle2 size={20} className="shrink-0 text-emerald-400" />
-
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-white">
-                                {selectedFile.name}
-                            </p>
-
-                            <p className="text-xs text-slate-400">
-                                {(selectedFile.size / 1024).toFixed(1)} KB
-                            </p>
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={handleRemoveFile}
-                        className="ml-2 rounded-md p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
-                        aria-label="Remover arquivo"
-                    >
-                        <X size={18} />
-                    </button>
+            {error && <p role="alert" className="mt-4 text-sm text-rose-400">{error}</p>}
+            {notice && <p role="status" className="mt-4 text-sm text-emerald-400">{notice}</p>}
+            {preview && (
+                <div className="mt-4">
+                    {preview.errors.length > 0 && (
+                        <ul role="alert" className="mb-4 max-h-40 list-disc space-y-1 overflow-auto rounded-lg bg-rose-500/10 py-3 pl-8 pr-3 text-sm text-rose-300">
+                            {preview.errors.map(({ row, message }, index) => (
+                                <li key={`${row}-${index}`}>{row > 0 ? `Linha ${row} — ` : ''}{message}</li>
+                            ))}
+                        </ul>
+                    )}
+                    {preview.items.length > 0 && <EvaluationPreview items={preview.items} />}
                 </div>
             )}
 
-            <p className="mt-4 text-xs text-slate-500">
-                Os dados da planilha poderão ser revisados antes de serem adicionados ao histórico.
-            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+                <button type="button" onClick={() => handleUpload(true)} disabled={!file || Boolean(action)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+                    {action === 'preview' ? 'Revisando…' : 'Revisar planilha'}
+                </button>
+                {preview?.isValid && (
+                    <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
+                        {action === 'import' ? 'Importando…' : 'Confirmar importação'}
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function EvaluationPreview({ items }) {
+    return (
+        <div className="max-h-64 overflow-auto rounded-lg border border-slate-700">
+            <table className="w-full text-left text-xs text-slate-300">
+                <caption className="p-2 text-left">Avaliações na planilha</caption>
+                <thead className="bg-slate-800 text-slate-300">
+                    <tr>
+                        {['Data', 'Peso', 'Gordura', 'Músculo', 'Cintura', 'IMC', 'Metabolismo basal'].map(label => (
+                            <th scope="col" key={label} className="whitespace-nowrap p-2">{label}</th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {items.map(({ row, evaluation }) => (
+                        <tr key={row} className="whitespace-nowrap border-t border-slate-800">
+                            <td className="p-2">{formatEvaluationDate(evaluation.date)}</td>
+                            <td className="p-2">{formatMeasurement(evaluation.weightKg, 'kg')}</td>
+                            <td className="p-2">{formatMeasurement(evaluation.bodyFatPct, '%')}</td>
+                            <td className="p-2">{formatMeasurement(evaluation.muscleMassKg, 'kg')}</td>
+                            <td className="p-2">{formatMeasurement(evaluation.waistCm, 'cm')}</td>
+                            <td className="p-2">{formatMeasurement(evaluation.bmi)}</td>
+                            <td className="p-2">{formatMeasurement(evaluation.basalMetabolism, 'kcal')}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
         </div>
     );
 }

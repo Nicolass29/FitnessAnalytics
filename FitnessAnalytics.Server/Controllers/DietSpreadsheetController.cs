@@ -4,7 +4,7 @@ using FitnessAnalytics.Server.Dtos.DietImport;
 using FitnessAnalytics.Server.Service;
 using FitnessAnalytics.Server.Services;
 using Microsoft.AspNetCore.Mvc;
-using FitnessAnalytics.Server.Dtos.Diet;
+
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]

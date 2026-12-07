@@ -32,7 +32,7 @@ public class DevCurrentUserService : ICurrentUserService
             ?? throw new InvalidOperationException(
                 "Configuração 'DevUser:Email' não encontrada no appsettings.");
 
-        var lowered = email.ToLower();
+        var lowered = email.Trim().ToLowerInvariant();
 
         var userId = await _db.Users
             .Where(u => u.Email.ToLower() == lowered)
@@ -42,7 +42,7 @@ public class DevCurrentUserService : ICurrentUserService
         _cachedUserId = userId
             ?? throw new InvalidOperationException(
                 $"Usuário de desenvolvimento '{email}' não existe no banco. " +
-                "Rode o script 002_seed_dev_data.sql.");
+                "Execute a aplicação com --init-dev-db.");
 
         return _cachedUserId.Value;
     }

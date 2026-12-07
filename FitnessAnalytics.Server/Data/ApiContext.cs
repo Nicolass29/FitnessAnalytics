@@ -49,7 +49,7 @@ namespace FitnessAnalytics.Server.Data
                 e.Property(x => x.Bmi).HasPrecision(4, 2);
 
                 // Consultas do histórico/gráficos: por usuário, ordenadas por data
-                e.HasIndex(x => new { x.UserId, x.Date });
+                e.HasIndex(x => new { x.UserId, x.Date }).IsUnique();
                 e.Property(x => x.Date)
                     .HasColumnName("evaluated_on");
             });

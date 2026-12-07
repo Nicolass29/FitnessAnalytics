@@ -1,181 +1,201 @@
+import { useRef, useState } from 'react';
+import { Download, FileSpreadsheet, UploadCloud, X } from 'lucide-react';
+import { getApiError } from '../../service/Api';
+import { downloadDietTemplate, previewDietImport } from '../../service/nutrition';
 
-import { useState } from 'react';
-import {
-    UploadCloud,
-    FileSpreadsheet,
-    X,
-    CheckCircle2,
-    AlertCircle,
-} from 'lucide-react';
+export default function ImportDiet({ onImport, disabled }) {
+    const inputRef = useRef(null);
+    const [file, setFile] = useState(null);
+    const [preview, setPreview] = useState(null);
+    const [operation, setOperation] = useState(null);
+    const [error, setError] = useState(null);
+    const [success, setSuccess] = useState(null);
 
-export default function ImportDiet() {
-    const [selectedFile, setSelectedFile] = useState(null);
-    const [message, setMessage] = useState('');
+    function clearFile() {
+        inputRef.current.value = '';
+        setFile(null);
+        setPreview(null);
+        setError(null);
+        setSuccess(null);
+    }
 
-    // Seleciona o arquivo
-    function handleFileChange(event) {
-        const file = event.target.files[0];
+    function selectFile(selected) {
+        if (!selected) return;
 
-        if (!file) return;
+        setPreview(null);
+        setError(null);
+        setSuccess(null);
 
-        const allowedExtensions = ['.xlsx', '.xls'];
-        const extension = file.name
-            .substring(file.name.lastIndexOf('.'))
-            .toLowerCase();
-
-        if (!allowedExtensions.includes(extension)) {
-            setMessage('Formato inválido. Selecione um arquivo Excel.');
-            setSelectedFile(null);
-            event.target.value = '';
+        if (!selected.name.toLowerCase().endsWith('.xlsx') || selected.size === 0 || selected.size > 5 * 1024 * 1024) {
+            clearFile();
+            setError('Selecione uma planilha .xlsx de até 5 MB com conteúdo.');
             return;
         }
 
-        setSelectedFile(file);
-        setMessage('');
+        setFile(selected);
     }
 
-    // Remove o arquivo selecionado
-    function handleRemoveFile() {
-        setSelectedFile(null);
-        setMessage('');
-
-        const input = document.getElementById('diet-file');
-
-        if (input) {
-            input.value = '';
+    async function handleDownload() {
+        setOperation('download');
+        setError(null);
+        try {
+            await downloadDietTemplate();
+        } catch (error) {
+            setError(getApiError(error, 'Não foi possível baixar o modelo.'));
+        } finally {
+            setOperation(null);
         }
     }
 
-    // Simula a preparação da importação
-    function handleImport() {
-        if (!selectedFile) return;
-
-        setMessage('Arquivo selecionado! A integração da importação será implementada posteriormente.');
+    async function handlePreview() {
+        setOperation('preview');
+        setError(null);
+        setPreview(null);
+        try {
+            setPreview(await previewDietImport(file));
+        } catch (error) {
+            setError(getApiError(error, 'Não foi possível validar a planilha.'));
+        } finally {
+            setOperation(null);
+        }
     }
 
-    // Converte bytes para KB ou MB
-    function formatFileSize(size) {
-        if (size < 1024 * 1024) {
-            return `${(size / 1024).toFixed(1)} KB`;
+    async function handleImport() {
+        setOperation('import');
+        setError(null);
+        try {
+            await onImport(file);
+            clearFile();
+            setSuccess('Dieta importada com sucesso.');
+        } catch (error) {
+            const validation = error.response?.data;
+            if (Array.isArray(validation?.errors)) {
+                setPreview(validation);
+            } else {
+                setError(getApiError(error, 'Não foi possível importar a dieta.'));
+            }
+        } finally {
+            setOperation(null);
         }
-
-        return `${(size / (1024 * 1024)).toFixed(2)} MB`;
     }
 
     return (
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-
-            {/* Cabeçalho */}
-            <div className="mb-5 flex items-center gap-2">
-                <FileSpreadsheet size={21} className="text-emerald-400" />
-
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 className="text-xl font-bold text-white">
+                    <h2 className="flex items-center gap-2 text-xl font-bold text-white">
+                        <FileSpreadsheet size={21} className="text-emerald-400" aria-hidden="true" />
                         Importar nova dieta
                     </h2>
-
                     <p className="mt-1 text-sm text-slate-400">
-                        Atualize seu planejamento alimentar através de uma planilha.
+                        Preencha o modelo e confira a prévia antes de salvar.
                     </p>
                 </div>
-            </div>
-
-            {/* Área de upload */}
-            <label
-                htmlFor="diet-file"
-                className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-10 text-center transition-colors hover:border-emerald-500/50 hover:bg-slate-800/60"
-            >
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10">
-                    <UploadCloud size={28} className="text-emerald-400" />
-                </div>
-
-                <p className="font-medium text-white">
-                    Clique para selecionar sua dieta
-                </p>
-
-                <p className="mt-2 text-sm text-slate-400">
-                    Ou arraste seu arquivo até aqui
-                </p>
-
-                <span className="mt-4 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-300">
-                    Selecionar arquivo
-                </span>
-
-                <p className="mt-3 text-xs text-slate-500">
-                    Formatos aceitos: XLS e XLSX
-                </p>
-
-                <input
-                    id="diet-file"
-                    type="file"
-                    accept=".xlsx,.xls"
-                    onChange={handleFileChange}
-                    className="hidden"
-                />
-            </label>
-
-            {/* Arquivo selecionado */}
-            {selectedFile && (
-                <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/50 p-4">
-
-                    <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10">
-                            <FileSpreadsheet
-                                size={20}
-                                className="text-emerald-400"
-                            />
-                        </div>
-
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-white">
-                                {selectedFile.name}
-                            </p>
-
-                            <p className="mt-1 text-xs text-slate-500">
-                                {formatFileSize(selectedFile.size)}
-                            </p>
-                        </div>
-                    </div>
-
-                    <button
-                        onClick={handleRemoveFile}
-                        className="shrink-0 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-700 hover:text-red-400"
-                        title="Remover arquivo"
-                    >
-                        <X size={18} />
-                    </button>
-
-                </div>
-            )}
-
-            {/* Mensagem */}
-            {message && (
-                <div className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-400">
-                    <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
-                    <p>{message}</p>
-                </div>
-            )}
-
-            {/* Erro de formato */}
-            {!selectedFile && message && message.includes('inválido') && (
-                <div className="mt-4 flex items-center gap-2 text-sm text-red-400">
-                    <AlertCircle size={16} />
-                    {message}
-                </div>
-            )}
-
-            {/* Botão */}
-            <div className="mt-5 flex justify-end">
                 <button
-                    onClick={handleImport}
-                    disabled={!selectedFile}
-                    className="flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                    type="button"
+                    onClick={handleDownload}
+                    disabled={operation !== null}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                    <UploadCloud size={17} />
-                    Preparar importação
+                    <Download size={16} aria-hidden="true" />
+                    {operation === 'download' ? 'Baixando…' : 'Baixar modelo'}
                 </button>
             </div>
 
+            <label
+                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-8 text-center hover:border-emerald-500/50 focus-within:ring-2 focus-within:ring-emerald-400"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                    event.preventDefault();
+                    if (!operation) {
+                        inputRef.current.value = '';
+                        selectFile(event.dataTransfer.files[0]);
+                    }
+                }}
+            >
+                <UploadCloud size={27} className="text-emerald-400" aria-hidden="true" />
+                <span className="font-medium text-white">Selecione ou arraste sua planilha</span>
+                <span className="text-sm text-slate-400">Arquivo .xlsx de até 5 MB</span>
+                <input
+                    ref={inputRef}
+                    type="file"
+                    accept=".xlsx"
+                    disabled={operation !== null}
+                    onChange={(event) => selectFile(event.target.files[0])}
+                    className="sr-only"
+                />
+            </label>
+
+            {file && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/50 p-3">
+                    <p className="truncate text-sm font-medium text-white">{file.name}</p>
+                    <button
+                        type="button"
+                        onClick={clearFile}
+                        disabled={operation !== null}
+                        aria-label="Remover arquivo"
+                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-700 hover:text-red-400 disabled:opacity-50"
+                    >
+                        <X size={18} aria-hidden="true" />
+                    </button>
+                </div>
+            )}
+
+            {preview?.isValid && (
+                <div className="mt-4 rounded-xl border border-slate-700 p-4">
+                    <h3 className="font-semibold text-white">Prévia da dieta</h3>
+                    <p className="mt-2 text-sm text-slate-400">
+                        {preview.goal} · {preview.dailyCalories.toLocaleString('pt-BR')} kcal por dia
+                        {preview.proteinGoalG > 0 && ` · ${preview.proteinGoalG} g de proteína`}
+                    </p>
+                    <ul className="mt-3 divide-y divide-slate-800">
+                        {preview.meals.map((meal, index) => (
+                            <li key={index} className="py-2 text-sm text-slate-400">
+                                <span className="font-medium text-white">{meal.time} · {meal.name}</span>
+                                {meal.foods.length > 0 && <p className="mt-1">{meal.foods.join(' · ')}</p>}
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="mt-3 text-sm text-amber-300">Ao confirmar, a dieta anterior será arquivada.</p>
+                </div>
+            )}
+
+            {preview && !preview.isValid && (
+                <div role="alert" className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+                    <p className="font-semibold">Corrija a planilha antes de importar.</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-5">
+                        {preview.errors.map((item, index) => (
+                            <li key={index}>
+                                {item.row > 0 && `Linha ${item.row} · `}{item.column} — {item.message}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            {error && <p role="alert" className="mt-4 text-sm text-red-400">{error}</p>}
+            {success && <p role="status" className="mt-4 text-sm text-emerald-400">{success}</p>}
+
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
+                <button
+                    type="button"
+                    onClick={handlePreview}
+                    disabled={!file || preview?.isValid || operation !== null}
+                    className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                    {operation === 'preview' ? 'Validando…' : 'Conferir planilha'}
+                </button>
+                {preview?.isValid && (
+                    <button
+                        type="button"
+                        onClick={handleImport}
+                        disabled={disabled || operation !== null}
+                        className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                        {operation === 'import' ? 'Importando…' : 'Confirmar importação'}
+                    </button>
+                )}
+            </div>
         </section>
     );
 }

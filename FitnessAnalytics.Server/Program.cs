@@ -1,5 +1,6 @@
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Middleware;
+using FitnessAnalytics.Server.Models;
 using FitnessAnalytics.Server.Service;
 using FitnessAnalytics.Server.Services;
 using Microsoft.EntityFrameworkCore;
@@ -7,9 +8,11 @@ namespace FitnessAnalytics.Server
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
-            var builder = WebApplication.CreateBuilder(args);
+            const string initDbOption = "--init-dev-db";
+            var initDevDatabase = args.Contains(initDbOption);
+            var builder = WebApplication.CreateBuilder(args.Where(arg => arg != initDbOption).ToArray());
             builder.Services.AddProblemDetails();
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -25,14 +28,10 @@ namespace FitnessAnalytics.Server
                 builder.Services.AddScoped<IMealLogService, MealLogService>();
                 builder.Services.AddScoped<IDietSpreadsheetService, DietSpreadsheetService>();
                 builder.Services.AddScoped<IWorkoutService, WorkoutService>();
-                builder.Services.AddScoped<IWorkoutSessionService,WorkoutSessionService>();
+                builder.Services.AddScoped<IWorkoutSessionService, WorkoutSessionService>();
                 builder.Services.AddScoped<IWorkoutSpreadsheetService, WorkoutSpreadsheetService>();
                 builder.Services.AddScoped<IWorkoutImportService, WorkoutImportService>();
-
-
             }
-            builder.Services.AddScoped<ICurrentUserService, DevCurrentUserService>();
-
 
             // add Services to the container.
             AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -55,6 +54,17 @@ namespace FitnessAnalytics.Server
             builder.Services.AddSwaggerGen();
 
             var app = builder.Build();
+            if (initDevDatabase)
+            {
+                if (!app.Environment.IsDevelopment())
+                {
+                    throw new InvalidOperationException("Use --init-dev-db somente em Development.");
+                }
+
+                await InitializeDevDatabaseAsync(app.Services, app.Configuration);
+                return;
+            }
+
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();
@@ -67,7 +77,32 @@ namespace FitnessAnalytics.Server
             app.UseExceptionHandler();
             app.MapControllers();
             app.MapFallbackToFile("/index.html");
-            app.Run();
+            await app.RunAsync();
+        }
+
+        private static async Task InitializeDevDatabaseAsync(IServiceProvider services, IConfiguration configuration)
+        {
+            if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection")))
+            {
+                throw new InvalidOperationException("Configure ConnectionStrings:DefaultConnection antes de inicializar o banco.");
+            }
+
+            var email = configuration["DevUser:Email"]?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(email))
+            {
+                throw new InvalidOperationException("Configure DevUser:Email antes de inicializar o banco.");
+            }
+
+            await using var scope = services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
+            await db.Database.EnsureCreatedAsync();
+            if (!await db.Users.AnyAsync(user => user.Email.ToLower() == email))
+            {
+                db.Users.Add(new User { Name = "Usuário demo", Email = email });
+                await db.SaveChangesAsync();
+            }
+
+            Console.WriteLine("Banco de desenvolvimento pronto.");
         }
     }
 }

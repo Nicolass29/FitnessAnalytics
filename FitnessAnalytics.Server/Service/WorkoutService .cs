@@ -49,6 +49,7 @@ public class WorkoutService : IWorkoutService
                 ExerciseId = we.ExerciseId,
                 Name = we.Exercise.Name,
                 MuscleGroup = we.Exercise.MuscleGroup,
+                Type = we.Exercise.Type,
                 TargetSets = we.TargetSets,
                 TargetReps = we.TargetReps,
                 RestSeconds = we.RestSeconds,

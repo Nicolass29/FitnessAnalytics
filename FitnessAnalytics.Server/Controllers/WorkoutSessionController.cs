@@ -27,9 +27,15 @@ public class WorkoutSessionController : ControllerBase
         [FromBody] WorkoutSessionRequest request,
         CancellationToken ct)
     {
-        var result = await _service.CreateAsync(request, ct);
-
-        return StatusCode(StatusCodes.Status201Created, result);
+        try
+        {
+            var result = await _service.CreateAsync(request, ct);
+            return StatusCode(StatusCodes.Status201Created, result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
 
@@ -42,11 +48,10 @@ public class WorkoutSessionController : ControllerBase
         [FromQuery] DateOnly endDate,
         CancellationToken ct)
     {
-        var result = await _service.GetAdherenceAsync(
-            startDate,
-            endDate,
-            ct);
+        if (startDate == default || endDate == default || startDate > endDate)
+            return BadRequest("Informe um período válido para consultar a adesão.");
 
+        var result = await _service.GetAdherenceAsync(startDate, endDate, ct);
         return Ok(result);
     }
 

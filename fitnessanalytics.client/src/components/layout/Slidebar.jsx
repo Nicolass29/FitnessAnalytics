@@ -3,7 +3,7 @@ import {
     Scale,
     Utensils,
     Dumbbell,
-    ChartNoAxesCombined,
+    UserRound,
     Activity,
 } from 'lucide-react'
 
@@ -14,31 +14,31 @@ const menuItems = [
     { label: 'Peso e medidas', path: '/peso', icon: Scale },
     { label: 'Alimentação', path: '/alimentacao', icon: Utensils },
     { label: 'Treinos', path: '/treinos', icon: Dumbbell },
-    // { label: 'Análises', path: '/analises', icon: ChartNoAxesCombined },
+    { label: 'Meu perfil', path: '/perfil', icon: UserRound },
 ]
 
 export default function Slidebar() {
     return (
-        <aside className="fixed flex h-full w-64 flex-col border-r border-slate-800 bg-slate-950 p-5 text-white">
+        <aside className="flex flex-col border-b border-slate-800 bg-slate-950 p-4 text-white md:fixed md:h-full md:w-64 md:border-r md:p-5">
 
-            <div className="mb-10 flex items-center gap-3">
+            <div className="mb-4 flex items-center gap-3 md:mb-10">
                 <div className="rounded-xl bg-emerald-500 p-2 text-slate-950">
                     <Activity size={24} />
                 </div>
 
                 <div>
-                    <h1 className="text-xl font-bold">Fitness Analytics</h1>
+                    <p className="whitespace-nowrap text-lg font-bold">Fitness Analytics</p>
                     <p className="text-sm text-slate-400">
                         Gerencie seu treino e nutrição
                     </p>
                 </div>
             </div>
 
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <p className="mb-3 hidden text-xs font-semibold uppercase tracking-wider text-slate-500 md:block">
                 Menu
             </p>
 
-            <nav className="flex flex-col gap-2">
+            <nav aria-label="Navegação principal" className="flex flex-wrap gap-2 md:flex-col">
                 {menuItems.map(({ label, path, icon: Icon }) => (
                     <NavLink
                         key={path}

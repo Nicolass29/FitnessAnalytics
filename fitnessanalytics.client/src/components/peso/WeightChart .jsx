@@ -1,144 +1,74 @@
-
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getApiError } from '../../service/Api';
+import { getEvaluationEvolution } from '../../service/body';
 import BodyEvolutionChart from './BodyEvolutionChart';
 
-const evolutionData = {
-    weight: [
-        { month: 'Dez/25', value: 101 },
-        { month: 'Jan/26', value: 100 },
-        { month: 'Fev/26', value: 99 },
-        { month: 'Mar/26', value: 98.5 },
-        { month: 'Abr/26', value: 98 },
-        { month: 'Mai/26', value: 97.5 },
-        { month: 'Jun/26', value: 97 },
-        { month: 'Jul/26', value: 96.8 },
-        { month: 'Ago/26', value: 96.5 },
-        { month: 'Set/26', value: 96.3 },
-        { month: 'Out/26', value: 96.1 },
-        { month: 'Nov/26', value: 96 }
-    ],
+const periods = [{ label: '3M', months: 3 }, { label: '6M', months: 6 }, { label: '1A', months: 12 }];
+const charts = [
+    { key: 'weight', title: 'Peso corporal', unit: 'kg', color: '#10b981' },
+    { key: 'bodyFat', title: 'Gordura corporal', unit: '%', color: '#f59e0b' },
+    { key: 'muscleMass', title: 'Massa muscular', unit: 'kg', color: '#38bdf8' },
+    { key: 'waist', title: 'Circunferência da cintura', unit: 'cm', color: '#a78bfa' }
+];
 
-    fat: [
-        { month: 'Dez/25', value: 27 },
-        { month: 'Jan/26', value: 26.5 },
-        { month: 'Fev/26', value: 26 },
-        { month: 'Mar/26', value: 25.5 },
-        { month: 'Abr/26', value: 25 },
-        { month: 'Mai/26', value: 24.5 },
-        { month: 'Jun/26', value: 24 },
-        { month: 'Jul/26', value: 23.8 },
-        { month: 'Ago/26', value: 23.5 },
-        { month: 'Set/26', value: 23 },
-        { month: 'Out/26', value: 22.8 },
-        { month: 'Nov/26', value: 22.5 }
-    ],
+export default function WeightChart({ revision }) {
+    const [months, setMonths] = useState(6);
+    const [retry, setRetry] = useState(0);
+    const [result, setResult] = useState(null);
+    const request = `${months}-${revision}-${retry}`;
 
-    muscle: [
-        { month: 'Dez/25', value: 35 },
-        { month: 'Jan/26', value: 35.5 },
-        { month: 'Fev/26', value: 36 },
-        { month: 'Mar/26', value: 36.5 },
-        { month: 'Abr/26', value: 37 },
-        { month: 'Mai/26', value: 37.2 },
-        { month: 'Jun/26', value: 37.5 },
-        { month: 'Jul/26', value: 38 },
-        { month: 'Ago/26', value: 38.3 },
-        { month: 'Set/26', value: 38.5 },
-        { month: 'Out/26', value: 39 },
-        { month: 'Nov/26', value: 39.2 }
-    ],
+    useEffect(() => {
+        const controller = new AbortController();
+        getEvaluationEvolution(months, controller.signal)
+            .then(data => {
+                if (!controller.signal.aborted) setResult({ request, data });
+            })
+            .catch(error => {
+                if (!controller.signal.aborted) {
+                    setResult({ request, error: getApiError(error, 'Não foi possível carregar a evolução corporal.') });
+                }
+            });
+        return () => controller.abort();
+    }, [months, request]);
 
-    measurements: [
-        { month: 'Dez/25', value: 98 },
-        { month: 'Jan/26', value: 97 },
-        { month: 'Fev/26', value: 96 },
-        { month: 'Mar/26', value: 95 },
-        { month: 'Abr/26', value: 94 },
-        { month: 'Mai/26', value: 93 },
-        { month: 'Jun/26', value: 92 },
-        { month: 'Jul/26', value: 91.5 },
-        { month: 'Ago/26', value: 91 },
-        { month: 'Set/26', value: 90.5 },
-        { month: 'Out/26', value: 90 },
-        { month: 'Nov/26', value: 89 }
-    ]
-};
-
-const periods = {
-    '3M': 3,
-    '6M': 6,
-    '1A': 12
-};
-
-export default function WeightChart() {
-    const [selectedPeriod, setSelectedPeriod] = useState('6M');
-
-    const monthsToShow = periods[selectedPeriod];
-
-    const filterData = (data) => data.slice(-monthsToShow);
+    const current = result?.request === request ? result : null;
 
     return (
         <section>
             <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
-                    <h2 className="text-xl font-bold text-white">
-                        Evolução corporal
-                    </h2>
-
-                    <p className="mt-1 text-sm text-slate-400">
-                        Compare seus indicadores ao longo do tempo.
-                    </p>
+                    <h2 className="text-xl font-bold text-white">Evolução corporal</h2>
+                    <p className="mt-1 text-sm text-slate-400">Compare seus indicadores ao longo do tempo.</p>
                 </div>
-
-                <div className="flex w-fit rounded-lg border border-slate-700 bg-slate-900 p-1">
-                    {Object.keys(periods).map((period) => (
+                <div className="flex w-fit rounded-lg border border-slate-700 bg-slate-900 p-1" aria-label="Período">
+                    {periods.map(period => (
                         <button
-                            key={period}
-                            onClick={() => setSelectedPeriod(period)}
-                            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${selectedPeriod === period
-                                    ? 'bg-emerald-500 text-white'
-                                    : 'text-slate-400 hover:text-white'
-                                }`}
+                            type="button"
+                            key={period.months}
+                            aria-pressed={months === period.months}
+                            onClick={() => setMonths(period.months)}
+                            className={`rounded-md px-4 py-2 text-sm font-medium ${months === period.months
+                                ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
                         >
-                            {period}
+                            {period.label}
                         </button>
                     ))}
                 </div>
             </div>
-
-            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-                <BodyEvolutionChart
-                    title="Peso corporal"
-                    data={filterData(evolutionData.weight)}
-                    dataKey="value"
-                    color="#10b981"
-                    unit="kg"
-                />
-
-                <BodyEvolutionChart
-                    title="Gordura corporal"
-                    data={filterData(evolutionData.fat)}
-                    dataKey="value"
-                    color="#f59e0b"
-                    unit="%"
-                />
-
-                <BodyEvolutionChart
-                    title="Massa muscular"
-                    data={filterData(evolutionData.muscle)}
-                    dataKey="value"
-                    color="#38bdf8"
-                    unit="kg"
-                />
-
-                <BodyEvolutionChart
-                    title="Circunferência da cintura"
-                    data={filterData(evolutionData.measurements)}
-                    dataKey="value"
-                    color="#a78bfa"
-                    unit="cm"
-                />
-            </div>
+            {!current && <p role="status" className="text-sm text-slate-400">Carregando evolução…</p>}
+            {current?.error && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg bg-rose-500/10 p-3 text-sm text-rose-300">
+                    <p role="alert">{current.error}</p>
+                    <button type="button" onClick={() => setRetry(previous => previous + 1)} className="font-semibold underline">Tentar novamente</button>
+                </div>
+            )}
+            {current?.data && (
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                    {charts.map(({ key, title, unit, color }) => (
+                        <BodyEvolutionChart key={key} data={current.data[key]} title={title} unit={unit} color={color} />
+                    ))}
+                </div>
+            )}
         </section>
     );
 }
