@@ -190,7 +190,7 @@ export default function ImportDiet({ onImport, disabled }) {
                         type="button"
                         onClick={handleImport}
                         disabled={disabled || operation !== null}
-                        className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                        className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-on-accent hover:bg-emerald-400 disabled:opacity-50"
                     >
                         {operation === 'import' ? 'Importando…' : 'Confirmar importação'}
                     </button>

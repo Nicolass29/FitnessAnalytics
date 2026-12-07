@@ -145,7 +145,7 @@ export default function CurrentDiet({
                                                     aria-label={meal.completedToday ? `Desfazer registro de ${meal.name}` : `Registrar ${meal.name}`}
                                                     className={`rounded-lg px-3 py-2 text-xs font-medium disabled:opacity-50 ${meal.completedToday
                                                         ? 'border border-slate-700 text-slate-300 hover:bg-slate-800'
-                                                        : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'}`}
+                                                        : 'bg-emerald-500 text-on-accent hover:bg-emerald-400'}`}
                                                 >
                                                     {pendingMealId === meal.id ? 'Salvando…' : meal.completedToday ? 'Desfazer' : 'Registrar'}
                                                 </button>

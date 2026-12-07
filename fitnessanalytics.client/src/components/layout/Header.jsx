@@ -1,6 +1,4 @@
-import { CalendarDays } from 'lucide-react'
-
-export default function Header() {
+export default function Header({ theme, onThemeChange }) {
     return (
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-950 px-8 py-5">
             <div>
@@ -12,10 +10,17 @@ export default function Header() {
                 </p>
             </div>
 
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-                <CalendarDays size={18} />
-                <span>Seu acompanhamento</span>
-            </div>
+            <label className="flex items-center gap-2 text-sm text-slate-400">
+                Tema
+                <select
+                    value={theme}
+                    onChange={(event) => onThemeChange(event.target.value)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                >
+                    <option value="light">Claro</option>
+                    <option value="dark">Escuro</option>
+                </select>
+            </label>
         </header>
     );
 }

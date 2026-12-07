@@ -18,7 +18,7 @@ const cardioFields = [
 
 const numberFormat = new Intl.NumberFormat('pt-BR');
 const buttonClass = 'inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-40';
-const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
+const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
 
 function isCardio(exercise) {
     return exercise.type?.toLowerCase() === 'cardio';
@@ -89,7 +89,7 @@ function ExerciseLog({ exercise, rows, onEdit, onToggle, onUpdate }) {
                         </p>
                     )}
                 </div>
-                {rows.every((row) => row.done) && (
+                {rows.some((row) => row.done) && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">
                         <CheckCircle2 size={13} /> Concluído
                     </span>
@@ -200,7 +200,8 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
     const rows = workout ? workout.exercises.flatMap((exercise) => logs[exercise.id]) : [];
     const completedRows = rows.filter((row) => row.done);
     const completedExercises = workout?.exercises.filter((exercise) =>
-        logs[exercise.id].every((row) => row.done)).length;
+        logs[exercise.id].some((row) => row.done)).length ?? 0;
+    const canComplete = completedExercises > 0 && completedExercises === workout.exercises.length;
     const volume = completedRows
         .filter((row) => row.weightKg != null)
         .reduce((sum, row) => sum + Number(row.weightKg.replace(',', '.')) * Number(row.reps), 0);
@@ -259,7 +260,9 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                 delete remaining[workout.versionId];
                 return remaining;
             });
-            setFeedback({ text: `Treino salvo com ${result.totalSets} atividades registradas.` });
+            setFeedback({ text: canComplete
+                ? `Treino concluído com ${result.totalSets} atividades registradas.`
+                : `Treino parcial salvo com ${result.totalSets} atividades registradas.` });
             onSessionSaved();
         } catch (error) {
             setFeedback({ error: true, text: getApiError(error, 'Não foi possível salvar o treino.') });
@@ -336,9 +339,9 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                     )}
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
-                        <p className="text-xs text-slate-400">Registre as atividades concluídas e finalize para salvar a sessão.</p>
+                        <p className="text-xs text-slate-400">Registre pelo menos uma atividade de cada exercício para concluir o treino.</p>
                         <button type="button" onClick={finishWorkout} disabled={saving || !completedRows.length} className={primaryClass}>
-                            <Send size={14} /> {saving ? 'Salvando…' : 'Finalizar treino'}
+                            <Send size={14} /> {saving ? 'Salvando…' : canComplete ? 'Finalizar treino' : 'Salvar treino parcial'}
                         </button>
                     </div>
                 </fieldset>

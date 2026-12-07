@@ -235,7 +235,7 @@ public class WorkoutSessionService : IWorkoutSessionService
             .AsSplitQuery()
             .ToListAsync(ct);
 
-        // Calcula as atividades planejadas e concluídas por sessão.
+        // A adesão usa a versão registrada e aceita qualquer número de séries por exercício.
         var dailyData = sessions
             .Select(s => new
             {
@@ -248,47 +248,54 @@ public class WorkoutSessionService : IWorkoutSessionService
                     : s.Workout.Exercises.Sum(e => CountPlannedActivities(e.Exercise.Type, e.TargetSets)),
 
                 // Cada registro concluído representa uma unidade.
-                CompletedSets = s.Sets.Count
+                CompletedSets = s.Sets.Count,
+                IsCompleted = IsSessionCompleted(s)
             })
             .GroupBy(s => s.Date)
             .Select(g =>
             {
                 var planned = g.Sum(x => x.PlannedSets);
                 var completed = g.Sum(x => x.CompletedSets);
+                var isCompleted = g.Any(x => x.IsCompleted);
 
                 return new WorkoutAdherenceDayResponse
                 {
                     Date = g.Key,
                     PlannedSets = planned,
                     CompletedSets = completed,
-
-                    AdherencePercentage = planned > 0
-                        ? Math.Round(
-                            (decimal)completed / planned * 100, 2)
-                        : 0
+                    IsCompleted = isCompleted,
+                    AdherencePercentage = isCompleted ? 100 : 0
                 };
             })
             .OrderBy(d => d.Date)
             .ToList();
 
-        var totalPlanned = dailyData.Sum(d => d.PlannedSets);
-        var totalCompleted = dailyData.Sum(d => d.CompletedSets);
+        var totalDays = endDate.DayNumber - startDate.DayNumber + 1;
+        var completedDays = dailyData.Count(d => d.IsCompleted);
 
         return new WorkoutAdherenceResponse
         {
             StartDate = startDate,
             EndDate = endDate,
 
-            TotalPlannedSets = totalPlanned,
-            TotalCompletedSets = totalCompleted,
-
-            AdherencePercentage = totalPlanned > 0
-                ? Math.Round(
-                    (decimal)totalCompleted / totalPlanned * 100, 2)
-                : 0,
+            TotalPlannedSets = dailyData.Sum(d => d.PlannedSets),
+            TotalCompletedSets = dailyData.Sum(d => d.CompletedSets),
+            TotalDays = totalDays,
+            CompletedDays = completedDays,
+            AdherencePercentage = Math.Round((decimal)completedDays / totalDays * 100, 2),
 
             Days = dailyData
         };
+    }
+
+    private static bool IsSessionCompleted(WorkoutSession session)
+    {
+        if (session.FinishedAt is null || session.Sets.Count == 0) return false;
+
+        var completedExercises = session.Sets.Select(set => set.ExerciseId).ToHashSet();
+        return session.WorkoutVersion is { } version
+            ? version.Exercises.Count > 0 && version.Exercises.All(e => completedExercises.Contains(e.ExerciseId))
+            : session.Workout.Exercises.Count > 0 && session.Workout.Exercises.All(e => completedExercises.Contains(e.ExerciseId));
     }
 
     private static int CountPlannedActivities(string type, int sets) =>

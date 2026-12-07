@@ -11,6 +11,10 @@ public class WorkoutAdherenceResponse
 
     public int TotalCompletedSets { get; set; }
 
+    public int TotalDays { get; set; }
+
+    public int CompletedDays { get; set; }
+
     public decimal AdherencePercentage { get; set; }
 
     public List<WorkoutAdherenceDayResponse> Days { get; set; } = new();

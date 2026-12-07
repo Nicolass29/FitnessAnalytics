@@ -38,11 +38,16 @@ export default function ImportExcel({ onImported }) {
                 setPreview(null);
                 input.current.value = '';
                 setNotice(message);
-                onImported(message);
+                onImported();
             }
         } catch (error) {
-            setPreview(null);
-            setError(getApiError(error, 'Não foi possível processar a planilha de avaliações.'));
+            const result = error.response?.data;
+            if (Array.isArray(result?.items) && Array.isArray(result.errors)) {
+                setPreview(result);
+            } else {
+                setPreview(null);
+                setError(getApiError(error, 'Não foi possível processar a planilha de avaliações.'));
+            }
         } finally {
             setAction('');
         }
@@ -56,7 +61,7 @@ export default function ImportExcel({ onImported }) {
                 </div>
                 <div>
                     <h3 className="font-semibold text-white">Importar avaliações</h3>
-                    <p className="text-xs text-slate-400">Preencha o modelo .xlsx e revise antes de importar.</p>
+                    <p className="text-xs text-slate-400">Data e peso são obrigatórios. As demais medidas são opcionais.</p>
                 </div>
             </div>
 
@@ -72,8 +77,11 @@ export default function ImportExcel({ onImported }) {
                     accept=".xlsx"
                     disabled={Boolean(action)}
                     onChange={event => {
-                        setFile(event.target.files[0] ?? null);
-                        setError('');
+                        const selected = event.target.files[0];
+                        const invalid = selected && (!/\.xlsx$/i.test(selected.name) || !selected.size || selected.size > 5 * 1024 * 1024);
+                        if (invalid) event.target.value = '';
+                        setFile(invalid ? null : selected ?? null);
+                        setError(invalid ? 'Selecione uma planilha .xlsx de até 5 MB.' : '');
                         setPreview(null);
                         setNotice('');
                     }}
@@ -101,7 +109,7 @@ export default function ImportExcel({ onImported }) {
                     {action === 'preview' ? 'Revisando…' : 'Revisar planilha'}
                 </button>
                 {preview?.isValid && (
-                    <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
+                    <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-on-accent hover:bg-emerald-400 disabled:opacity-50">
                         {action === 'import' ? 'Importando…' : 'Confirmar importação'}
                     </button>
                 )}
@@ -114,10 +122,12 @@ function EvaluationPreview({ items }) {
     return (
         <div className="max-h-64 overflow-auto rounded-lg border border-slate-700">
             <table className="w-full text-left text-xs text-slate-300">
-                <caption className="p-2 text-left">Avaliações na planilha</caption>
+                <caption className="p-2 text-left">
+                    {items.length} {items.length === 1 ? 'avaliação' : 'avaliações'} na prévia
+                </caption>
                 <thead className="bg-slate-800 text-slate-300">
                     <tr>
-                        {['Data', 'Peso', 'Gordura', 'Músculo', 'Cintura', 'IMC', 'Metabolismo basal'].map(label => (
+                        {['Linha', 'Data', 'Peso', 'Gordura', 'Músculo', 'Cintura', 'IMC', 'Metabolismo basal'].map(label => (
                             <th scope="col" key={label} className="whitespace-nowrap p-2">{label}</th>
                         ))}
                     </tr>
@@ -125,6 +135,7 @@ function EvaluationPreview({ items }) {
                 <tbody>
                     {items.map(({ row, evaluation }) => (
                         <tr key={row} className="whitespace-nowrap border-t border-slate-800">
+                            <th scope="row" className="p-2 font-normal">{row}</th>
                             <td className="p-2">{formatEvaluationDate(evaluation.date)}</td>
                             <td className="p-2">{formatMeasurement(evaluation.weightKg, 'kg')}</td>
                             <td className="p-2">{formatMeasurement(evaluation.bodyFatPct, '%')}</td>

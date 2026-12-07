@@ -42,7 +42,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
         );
     }
 
-    const { planned, completed, pending, percent } = adherence.summary;
+    const { eligibleDays, completedDays, percent } = adherence.summary;
     return (
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
 
@@ -57,7 +57,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                 </div>
 
                 <p className="mt-1 text-sm text-slate-400">
-                    Os indicadores consideram os dias encerrados. O gráfico inclui as refeições de hoje.
+                    O dia conta quando todas as refeições da dieta são concluídas. Hoje entra no cálculo assim que você concluir a última refeição.
                 </p>
             </div>
 
@@ -90,41 +90,35 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                 <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
                     <div className="flex items-center justify-between">
                         <p className="text-sm text-slate-400">
-                            Refeições realizadas
+                            Dias com dieta concluída
                         </p>
 
                         <CheckCircle2 size={18} className="text-emerald-400" />
                     </div>
 
                     <p className="mt-3 text-3xl font-bold text-white">
-                        {completed}
+                        {completedDays}
                         <span className="ml-1 text-base font-normal text-slate-500">
-                            / {planned}
+                            / {eligibleDays}
                         </span>
                     </p>
 
-                    <p className="mt-2 text-xs text-slate-500">
-                        Refeições concluídas na semana
-                    </p>
                 </div>
 
                 {/* Pendentes */}
                 <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
                     <div className="flex items-center justify-between">
                         <p className="text-sm text-slate-400">
-                            Não concluídas
+                            Dias com dieta pendente
                         </p>
 
                         <Utensils size={18} className="text-amber-400" />
                     </div>
 
                     <p className="mt-3 text-3xl font-bold text-white">
-                        {pending}
+                        {eligibleDays - completedDays}
                     </p>
 
-                    <p className="mt-2 text-xs text-slate-500">
-                        Refeições sem registro de conclusão
-                    </p>
                 </div>
 
             </div>
@@ -165,21 +159,21 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                         >
                             <CartesianGrid
                                 strokeDasharray="3 3"
-                                stroke="#334155"
+                                stroke="var(--color-slate-700)"
                                 vertical={false}
                             />
 
                             <XAxis
                                 dataKey="date"
                                 tickFormatter={formatDate}
-                                stroke="#64748b"
+                                stroke="var(--color-slate-500)"
                                 tickLine={false}
                                 axisLine={false}
                                 tick={{ fontSize: 12 }}
                             />
 
                             <YAxis
-                                stroke="#64748b"
+                                stroke="var(--color-slate-500)"
                                 tickLine={false}
                                 axisLine={false}
                                 allowDecimals={false}
@@ -188,20 +182,20 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
 
                             <Tooltip
                                 labelFormatter={(date) => date === adherence.to ? `Hoje (${formatDate(date)})` : formatDate(date)}
-                                cursor={{ fill: '#334155', opacity: 0.2 }}
+                                cursor={{ fill: 'var(--color-slate-700)', opacity: 0.2 }}
                                 contentStyle={{
-                                    backgroundColor: '#0f172a',
-                                    border: '1px solid #334155',
+                                    backgroundColor: 'var(--color-slate-900)',
+                                    border: '1px solid var(--color-slate-700)',
                                     borderRadius: '8px',
-                                    color: '#fff',
+                                    color: 'var(--color-white)',
                                 }}
-                                labelStyle={{ color: '#cbd5e1' }}
+                                labelStyle={{ color: 'var(--color-slate-300)' }}
                             />
 
                             <Bar
                                 dataKey="planned"
                                 name="Planejadas"
-                                fill="#64748b"
+                                fill="var(--color-slate-500)"
                                 radius={[4, 4, 0, 0]}
                             />
 

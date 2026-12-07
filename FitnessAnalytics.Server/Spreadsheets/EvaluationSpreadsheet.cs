@@ -30,8 +30,21 @@ internal static class EvaluationSpreadsheet
         header.Style.Font.Bold = true;
         sheet.SheetView.FreezeRows(1);
         sheet.Column(1).Style.DateFormat.Format = "dd/mm/yyyy";
+        sheet.Columns(2, 6).Style.NumberFormat.Format = "0.00";
+        sheet.Column(7).Style.NumberFormat.Format = "0";
         sheet.Columns(1, Headers.Length).AdjustToContents();
         sheet.Column(1).Width = 15;
+
+        var instructions = workbook.Worksheets.Add("Instruções");
+        instructions.Cell("A1").Value = "Como preencher o modelo";
+        instructions.Cell("A1").Style.Font.Bold = true;
+        instructions.Cell("A2").Value = "Use uma linha por avaliação na aba Avaliações e preserve os cabeçalhos.";
+        instructions.Cell("A3").Value = "Data e peso são obrigatórios. Preencha a data no formato DD/MM/AAAA.";
+        instructions.Cell("A4").Value = "Informe as medidas como números. Para 24,5% de gordura, digite 24,5.";
+        instructions.Cell("A5").Value = "O metabolismo basal é opcional e deve ser um número inteiro em kcal.";
+        instructions.Cell("A6").Value = "Com a altura cadastrada no perfil, o IMC pode ser calculado automaticamente.";
+        instructions.Cell("A7").Value = "Salve como .xlsx e revise a planilha no app antes de confirmar a importação.";
+        instructions.Column(1).AdjustToContents();
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);

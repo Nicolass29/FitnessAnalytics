@@ -87,7 +87,7 @@ export default function Perfil() {
                             <span>Altura (m)</span>
                             <input className={fieldClass} type="number" name="heightM" value={profile.heightM ?? ''} onChange={handleChange} min="0.50" max="2.80" step="0.01" />
                         </label>
-                        <button className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60" type="submit">
+                        <button className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60" type="submit">
                             {saving ? 'Salvando…' : 'Salvar perfil'}
                         </button>
                     </fieldset>

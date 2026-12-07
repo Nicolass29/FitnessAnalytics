@@ -79,7 +79,7 @@ export default function Peso() {
             </div>
 
             <div className="mt-8 grid grid-cols-1 gap-5 xl:grid-cols-2">
-                <ImportExcel onImported={handleChange} />
+                <ImportExcel onImported={reload} />
                 <ManualEvaluation onNew={() => setEditing({})} />
             </div>
 

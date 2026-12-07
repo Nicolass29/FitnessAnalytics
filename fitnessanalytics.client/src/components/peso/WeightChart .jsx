@@ -48,7 +48,7 @@ export default function WeightChart({ revision }) {
                             aria-pressed={months === period.months}
                             onClick={() => setMonths(period.months)}
                             className={`rounded-md px-4 py-2 text-sm font-medium ${months === period.months
-                                ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                                ? 'bg-emerald-500 text-on-accent' : 'text-slate-400 hover:text-white'}`}
                         >
                             {period.label}
                         </button>

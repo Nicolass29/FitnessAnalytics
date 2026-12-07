@@ -23,7 +23,7 @@ public class MealAdherenceResponse
     // Um item por dia, do mais antigo para o mais recente (o último é hoje)
     public List<MealAdherenceDay> Daily { get; set; } = new();
 
-    // Totais dos dias já encerrados (hoje não entra)
+    // Totais dos dias encerrados e do dia de hoje, se concluído
     public MealAdherenceSummary Summary { get; set; } = new();
 }
 
@@ -33,6 +33,7 @@ public class MealAdherenceDay
     public int Planned { get; set; }
     public int Completed { get; set; }
     public bool IsToday { get; set; }
+    public bool IsCompleted => Planned > 0 && Completed == Planned;
 }
 
 public class MealAdherenceSummary
@@ -43,6 +44,9 @@ public class MealAdherenceSummary
     // Planejadas que não foram concluídas
     public int Pending { get; set; }
 
-    // Percentual de adesão. Nulo se não houver dias encerrados no período.
+    public int EligibleDays { get; set; }
+    public int CompletedDays { get; set; }
+
+    // Percentual de dias com todas as refeições concluídas.
     public int? Percent { get; set; }
 }

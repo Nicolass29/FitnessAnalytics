@@ -11,17 +11,17 @@ export default function BodyEvolutionChart({ title, data, color, unit }) {
                 <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={data}>
-                            <CartesianGrid stroke="#334155" strokeDasharray="3 3" vertical={false} />
+                            <CartesianGrid stroke="var(--color-slate-700)" strokeDasharray="3 3" vertical={false} />
                             <XAxis
                                 dataKey="date"
-                                stroke="#94a3b8"
+                                stroke="var(--color-slate-400)"
                                 tickLine={false}
                                 axisLine={false}
                                 tick={{ fontSize: 12 }}
                                 tickFormatter={date => formatEvaluationDate(date).slice(0, 5)}
                             />
                             <YAxis
-                                stroke="#94a3b8"
+                                stroke="var(--color-slate-400)"
                                 tickLine={false}
                                 axisLine={false}
                                 tick={{ fontSize: 12 }}
@@ -30,8 +30,8 @@ export default function BodyEvolutionChart({ title, data, color, unit }) {
                                 width={45}
                             />
                             <Tooltip
-                                contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '12px' }}
-                                labelStyle={{ color: '#cbd5e1' }}
+                                contentStyle={{ backgroundColor: 'var(--color-slate-900)', border: '1px solid var(--color-slate-700)', borderRadius: '12px' }}
+                                labelStyle={{ color: 'var(--color-slate-300)' }}
                                 labelFormatter={formatEvaluationDate}
                                 formatter={value => [formatMeasurement(value, unit), title]}
                             />

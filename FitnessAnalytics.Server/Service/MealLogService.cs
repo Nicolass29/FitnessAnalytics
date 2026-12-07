@@ -118,10 +118,11 @@ public class MealLogService : IMealLogService
             })
             .ToList();
 
-        // Hoje ainda não acabou: fica no gráfico, mas fora dos totais
-        var closedDays = daily.Where(d => !d.IsToday).ToList();
-        var planned = closedDays.Sum(d => d.Planned);
-        var completed = closedDays.Sum(d => d.Completed);
+        // O dia de hoje entra na adesão assim que todas as refeições são concluídas.
+        var eligibleDays = daily.Where(d => !d.IsToday || d.IsCompleted).ToList();
+        var planned = eligibleDays.Sum(d => d.Planned);
+        var completed = eligibleDays.Sum(d => d.Completed);
+        var completedDays = eligibleDays.Count(d => d.IsCompleted);
 
         return new MealAdherenceResponse
         {
@@ -135,9 +136,11 @@ public class MealLogService : IMealLogService
                 Planned = planned,
                 Completed = completed,
                 Pending = planned - completed,
-                Percent = planned == 0
+                EligibleDays = eligibleDays.Count,
+                CompletedDays = completedDays,
+                Percent = eligibleDays.Count == 0
                     ? null
-                    : (int)Math.Round(completed * 100.0 / planned, MidpointRounding.AwayFromZero)
+                    : (int)Math.Round(completedDays * 100.0 / eligibleDays.Count, MidpointRounding.AwayFromZero)
             }
         };
     }

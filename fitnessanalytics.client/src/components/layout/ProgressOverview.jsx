@@ -85,13 +85,13 @@ export default function ProgressOverview() {
                                             <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
                                         </linearGradient>
                                     </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                                    <XAxis dataKey="date" stroke="#94a3b8" tickFormatter={(date) => shortDate.format(new Date(date))} />
-                                    <YAxis stroke="#94a3b8" domain={['dataMin - 1', 'dataMax + 1']} tickFormatter={(value) => number.format(value)} />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-700)" vertical={false} />
+                                    <XAxis dataKey="date" stroke="var(--color-slate-400)" tickFormatter={(date) => shortDate.format(new Date(date))} />
+                                    <YAxis stroke="var(--color-slate-400)" domain={['dataMin - 1', 'dataMax + 1']} tickFormatter={(value) => number.format(value)} />
                                     <Tooltip
                                         labelFormatter={(date) => fullDate.format(new Date(date))}
                                         formatter={(value) => metricValue(value, 'kg')}
-                                        contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', color: '#f1f5f9', borderRadius: '0.75rem' }}
+                                        contentStyle={{ backgroundColor: 'var(--color-slate-950)', borderColor: 'var(--color-slate-700)', color: 'var(--color-white)', borderRadius: '0.75rem' }}
                                     />
                                     <Area type="monotone" dataKey="weightKg" name="Peso" stroke="#10b981" strokeWidth={2.5} fill="url(#weightGradient)" dot={{ r: 4, fill: '#10b981' }} isAnimationActive={false} />
                                 </AreaChart>

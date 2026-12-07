@@ -9,5 +9,7 @@ public class WorkoutAdherenceDayResponse
 
     public int CompletedSets { get; set; }
 
+    public bool IsCompleted { get; set; }
+
     public decimal AdherencePercentage { get; set; }
 }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, CheckCircle2, Dumbbell, TrendingUp } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CalendarDays, CheckCircle2, Circle, Dumbbell, TrendingUp } from 'lucide-react';
 import { getApiError } from '../../service/Api';
 import { toLocalDate } from '../../service/dates';
 import { getWorkoutAdherence } from '../../service/workouts';
@@ -29,13 +28,12 @@ export default function WorkoutAdherence({ revision }) {
         getWorkoutAdherence(days[0].date, days.at(-1).date, controller.signal)
             .then((response) => {
                 if (controller.signal.aborted) return;
-                const recordedDays = new Map(response.days.map((day) => [day.date, day]));
+                const completedDates = new Set(response.days.filter((day) => day.isCompleted).map((day) => day.date));
                 setData({
                     ...response,
                     days: days.map((day) => ({
                         ...day,
-                        plannedSets: recordedDays.get(day.date)?.plannedSets ?? 0,
-                        completedSets: recordedDays.get(day.date)?.completedSets ?? 0,
+                        completed: completedDates.has(day.date),
                     })),
                 });
                 setLoadError('');
@@ -80,8 +78,8 @@ export default function WorkoutAdherence({ revision }) {
                     <dl className="mb-5 grid gap-4 sm:grid-cols-3">
                         {[
                             ['Adesão semanal', percentageFormat.format(data.adherencePercentage / 100), TrendingUp],
-                            ['Atividades planejadas', data.totalPlannedSets, Dumbbell],
-                            ['Atividades concluídas', data.totalCompletedSets, CheckCircle2],
+                            ['Dias no período', data.totalDays, Dumbbell],
+                            ['Dias com treino concluído', data.completedDays, CheckCircle2],
                         ].map(([label, value, Icon]) => (
                             <div key={label} className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
                                 <dt className="flex items-center justify-between gap-2 text-sm text-slate-400">
@@ -92,39 +90,24 @@ export default function WorkoutAdherence({ revision }) {
                         ))}
                     </dl>
 
-                    {data.totalCompletedSets > 0 || data.totalPlannedSets > 0 ? (
-                        <div className="rounded-xl border border-slate-800 bg-slate-800/30 p-4">
-                            <h3 className="mb-1 font-semibold text-white">Atividades por dia</h3>
-                            <p className="mb-4 text-xs text-slate-400">Cada série de musculação ou registro de cardio conta como uma atividade.</p>
-                            <div className="mb-3 flex flex-wrap gap-4 text-xs">
-                                <span className="inline-flex items-center gap-2 text-slate-400">
-                                    <span className="h-2.5 w-2.5 rounded-sm bg-slate-500" /> Planejadas
-                                </span>
-                                <span className="inline-flex items-center gap-2 text-slate-400">
-                                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Concluídas
-                                </span>
-                            </div>
-                            <div className="h-64 w-full min-w-0">
-                                <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 256 }}>
-                                    <BarChart data={data.days} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} barGap={8}>
-                                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                                        <XAxis dataKey="label" stroke="#94a3b8" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} />
-                                        <YAxis stroke="#94a3b8" tickLine={false} axisLine={false} allowDecimals={false} tick={{ fontSize: 12 }} />
-                                        <Tooltip
-                                            cursor={{ fill: '#334155', opacity: 0.2 }}
-                                            contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8 }}
-                                            itemStyle={{ color: '#e2e8f0' }}
-                                            labelStyle={{ color: '#e2e8f0' }}
-                                        />
-                                        <Bar dataKey="plannedSets" name="Planejadas" fill="#64748b" radius={[4, 4, 0, 0]} />
-                                        <Bar dataKey="completedSets" name="Concluídas" fill="#10b981" radius={[4, 4, 0, 0]} />
-                                    </BarChart>
-                                </ResponsiveContainer>
-                            </div>
-                        </div>
-                    ) : (
-                        <p className="text-sm text-slate-400">Nenhum treino registrado no período.</p>
-                    )}
+                    <div className="rounded-xl border border-slate-800 bg-slate-800/30 p-4">
+                        <h3 className="mb-1 font-semibold text-white">Conclusão por dia</h3>
+                        <p className="mb-4 text-xs text-slate-400">
+                            O dia conta quando você finaliza uma sessão com todos os exercícios registrados. A quantidade de séries pode variar.
+                        </p>
+                        <ul className="grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Treinos concluídos por dia">
+                            {data.days.map(({ date, label, completed }) => {
+                                const Icon = completed ? CheckCircle2 : Circle;
+                                return (
+                                    <li key={date} className={`grid justify-items-center gap-1 rounded-lg p-2 text-xs ${completed ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>
+                                        <Icon size={17} aria-hidden="true" />
+                                        <time dateTime={date}>{label}</time>
+                                        <span className="sr-only">{completed ? 'Treino concluído' : 'Sem treino concluído'}</span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
                 </>
             )}
         </section>

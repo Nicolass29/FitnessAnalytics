@@ -22,7 +22,7 @@ export default function Slidebar() {
         <aside className="flex flex-col border-b border-slate-800 bg-slate-950 p-4 text-white md:fixed md:h-full md:w-64 md:border-r md:p-5">
 
             <div className="mb-4 flex items-center gap-3 md:mb-10">
-                <div className="rounded-xl bg-emerald-500 p-2 text-slate-950">
+                <div className="rounded-xl bg-emerald-500 p-2 text-on-accent">
                     <Activity size={24} />
                 </div>
 

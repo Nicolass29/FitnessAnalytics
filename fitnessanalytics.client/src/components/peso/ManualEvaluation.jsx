@@ -26,7 +26,7 @@ export default function ManualEvaluation({ onNew }) {
                     <p className="text-xs text-slate-400">Registre uma nova avaliação corporal.</p>
                 </div>
             </div>
-            <button type="button" onClick={onNew} className="rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-sky-400">
+            <button type="button" onClick={onNew} className="rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-sky-400">
                 Nova avaliação
             </button>
         </div>
@@ -121,7 +121,7 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
                         <button type="button" onClick={onClose} disabled={saving} className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800">
                             Cancelar
                         </button>
-                        <button type="submit" disabled={saving} className="rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-60">
+                        <button type="submit" disabled={saving} className="rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-60">
                             {saving ? 'Salvando…' : 'Salvar avaliação'}
                         </button>
                     </div>
