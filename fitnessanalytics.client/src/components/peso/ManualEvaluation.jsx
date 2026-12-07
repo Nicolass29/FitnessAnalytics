@@ -18,15 +18,15 @@ export default function ManualEvaluation({ onNew }) {
     return (
         <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <div className="mb-4 flex items-center gap-3">
-                <div className="rounded-lg bg-sky-500/10 p-2">
-                    <ClipboardPenLine className="text-sky-400" size={22} />
+                <div className="rounded-lg bg-accent-soft p-2">
+                    <ClipboardPenLine className="text-accent" size={22} />
                 </div>
                 <div>
-                    <h3 className="font-semibold text-white">Cadastro manual</h3>
-                    <p className="text-xs text-slate-400">Registre uma nova avaliação corporal.</p>
+                    <h2 className="font-semibold">Cadastro manual</h2>
+                    <p className="text-sm text-slate-400">Registre uma avaliação feita em casa ou em consulta.</p>
                 </div>
             </div>
-            <button type="button" onClick={onNew} className="rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-sky-400">
+            <button type="button" onClick={onNew} className="rounded-lg bg-accent-fill px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">
                 Nova avaliação
             </button>
         </div>
@@ -112,7 +112,7 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
                                     max={type === 'date' ? toLocalDate() : max}
                                     step={type === 'number' ? step : undefined}
                                     required={required}
-                                    className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm text-white outline-none focus:border-sky-500"
+                                    className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm text-white outline-none focus:border-accent"
                                 />
                             </label>
                         ))}
@@ -121,7 +121,7 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
                         <button type="button" onClick={onClose} disabled={saving} className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800">
                             Cancelar
                         </button>
-                        <button type="submit" disabled={saving} className="rounded-lg bg-sky-500 px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-60">
+                        <button type="submit" disabled={saving} className="rounded-lg bg-accent-fill px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">
                             {saving ? 'Salvando…' : 'Salvar avaliação'}
                         </button>
                     </div>

@@ -10,7 +10,7 @@ const actions = {
 };
 
 const controlClass = 'inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-700 disabled:opacity-40';
-const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
+const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-accent-fill px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
 
 export default function ImportTraining({ onImported }) {
     const inputId = useId();
@@ -89,11 +89,11 @@ export default function ImportTraining({ onImported }) {
     }
 
     return (
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <section className="section-panel">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-2">
-                        <FileSpreadsheet size={21} className="text-emerald-400" />
+                        <FileSpreadsheet size={21} className="text-accent" />
                         <h2 className="text-xl font-bold text-white">Importar novo treino</h2>
                     </div>
                     <p className="mt-1 text-sm text-slate-400">Atualize seu plano de treino com uma planilha.</p>
@@ -124,11 +124,11 @@ export default function ImportTraining({ onImported }) {
                 />
                 <label
                     htmlFor={inputId}
-                    className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-8 text-center hover:border-emerald-500/50 hover:bg-slate-800/60 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 peer-disabled:cursor-wait"
+                    className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-8 text-center hover:border-accent/50 hover:bg-slate-800/60 peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-disabled:cursor-wait"
                 >
-                    <UploadCloud size={28} className="mb-2 text-emerald-400" />
+                    <UploadCloud size={28} className="mb-2 text-accent" />
                     <span className="font-medium text-white">Selecione ou arraste sua planilha</span>
-                    <span className="text-xs text-slate-400">Arquivo .xlsx de até 10 MB</span>
+                    <span className="text-sm text-slate-400">Arquivo .xlsx de até 10 MB</span>
                 </label>
             </div>
 
@@ -187,7 +187,7 @@ export default function ImportTraining({ onImported }) {
                 </div>
             )}
 
-            {feedback && <p role="status" className="mt-4 text-sm text-emerald-400">{feedback}</p>}
+            {feedback && <p role="status" className="mt-4 text-sm text-accent">{feedback}</p>}
 
             <div className="mt-5 flex flex-wrap justify-end gap-3">
                 {preview?.isValid ? (

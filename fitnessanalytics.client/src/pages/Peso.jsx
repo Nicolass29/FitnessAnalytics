@@ -7,6 +7,7 @@ import EvaluationHistory from '../components/peso/EvaluationHistory';
 import ImportExcel from '../components/peso/ImportExcel';
 import ManualEvaluation, { EvaluationDialog } from '../components/peso/ManualEvaluation';
 import BodyAnalysis from '../components/peso/BodyAnalysis';
+import PageHeading from '../components/layout/PageHeading';
 
 const sections = [
     { key: 'summary', fetch: getEvaluationSummary, error: 'Não foi possível carregar os indicadores atuais.' },
@@ -49,13 +50,10 @@ export default function Peso() {
     }
 
     return (
-        <div className="min-h-full bg-slate-950 p-4 sm:p-8">
-            <div className="mb-8">
-                <h1 className="text-2xl font-bold text-white">Peso e medidas</h1>
-                <p className="mt-1 text-sm text-slate-400">Acompanhe sua evolução e composição corporal.</p>
-            </div>
+        <div className="page-content">
+            <PageHeading title="Peso e medidas" description="Compare suas avaliações e registre novas medidas manualmente ou por Excel." />
 
-            {notice && <p role="status" className="mb-6 rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-300">{notice}</p>}
+            {notice && <p role="status" className="rounded-lg bg-success-soft p-3 text-sm text-success">{notice}</p>}
 
             <SectionContent result={data.summary} onRetry={reload}>
                 <CurrentMetrics summary={data.summary?.value} />
@@ -64,23 +62,19 @@ export default function Peso() {
                 <BodyAnalysis analysis={data.analysis?.value} />
             </SectionContent>
 
-            <div className="mt-8">
-                <WeightChart revision={revision} />
-            </div>
+            <WeightChart revision={revision} />
 
-            <div className="mt-8">
-                <SectionContent result={data.evaluations} onRetry={reload}>
-                    <EvaluationHistory
-                        evaluations={data.evaluations?.value}
-                        onEdit={id => setEditing({ id })}
-                        onDelete={handleChange}
-                    />
-                </SectionContent>
-            </div>
+            <SectionContent result={data.evaluations} onRetry={reload}>
+                <EvaluationHistory
+                    evaluations={data.evaluations?.value}
+                    onEdit={id => setEditing({ id })}
+                    onDelete={handleChange}
+                />
+            </SectionContent>
 
-            <div className="mt-8 grid grid-cols-1 gap-5 xl:grid-cols-2">
-                <ImportExcel onImported={reload} />
+            <div className="grid gap-5 xl:grid-cols-2">
                 <ManualEvaluation onNew={() => setEditing({})} />
+                <ImportExcel onImported={reload} />
             </div>
 
             {editing && (

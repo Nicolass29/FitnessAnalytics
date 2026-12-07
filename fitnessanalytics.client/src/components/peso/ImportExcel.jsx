@@ -54,18 +54,18 @@ export default function ImportExcel({ onImported }) {
     }
 
     return (
-        <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+        <div className="section-panel">
             <div className="mb-4 flex items-center gap-3">
-                <div className="rounded-lg bg-emerald-500/10 p-2">
-                    <FileSpreadsheet className="text-emerald-400" size={22} />
+                <div className="rounded-lg bg-accent-soft p-2">
+                    <FileSpreadsheet className="text-accent" size={22} />
                 </div>
                 <div>
                     <h3 className="font-semibold text-white">Importar avaliações</h3>
-                    <p className="text-xs text-slate-400">Data e peso são obrigatórios. As demais medidas são opcionais.</p>
+                    <p className="text-sm text-slate-400">Data e peso são obrigatórios. As demais medidas são opcionais.</p>
                 </div>
             </div>
 
-            <button type="button" onClick={handleDownload} disabled={Boolean(action)} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-emerald-400 hover:text-emerald-300 disabled:opacity-60">
+            <button type="button" onClick={handleDownload} disabled={Boolean(action)} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline disabled:opacity-60">
                 <Download size={16} /> {action === 'download' ? 'Baixando…' : 'Baixar modelo de avaliações'}
             </button>
 
@@ -90,7 +90,7 @@ export default function ImportExcel({ onImported }) {
             </label>
 
             {error && <p role="alert" className="mt-4 text-sm text-rose-400">{error}</p>}
-            {notice && <p role="status" className="mt-4 text-sm text-emerald-400">{notice}</p>}
+            {notice && <p role="status" className="mt-4 text-sm text-success">{notice}</p>}
             {preview && (
                 <div className="mt-4">
                     {preview.errors.length > 0 && (
@@ -109,7 +109,7 @@ export default function ImportExcel({ onImported }) {
                     {action === 'preview' ? 'Revisando…' : 'Revisar planilha'}
                 </button>
                 {preview?.isValid && (
-                    <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-on-accent hover:bg-emerald-400 disabled:opacity-50">
+                    <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
                         {action === 'import' ? 'Importando…' : 'Confirmar importação'}
                     </button>
                 )}
@@ -121,7 +121,7 @@ export default function ImportExcel({ onImported }) {
 function EvaluationPreview({ items }) {
     return (
         <div className="max-h-64 overflow-auto rounded-lg border border-slate-700">
-            <table className="w-full text-left text-xs text-slate-300">
+            <table className="w-full text-left text-sm text-slate-300">
                 <caption className="p-2 text-left">
                     {items.length} {items.length === 1 ? 'avaliação' : 'avaliações'} na prévia
                 </caption>

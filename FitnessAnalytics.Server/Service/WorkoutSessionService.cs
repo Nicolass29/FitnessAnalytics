@@ -240,6 +240,7 @@ public class WorkoutSessionService : IWorkoutSessionService
             .Select(s => new
             {
                 s.Date,
+                WorkoutName = s.Workout.Name,
 
                 // Musculação conta pelas séries planejadas.
                 // Cardio conta como uma atividade planejada.
@@ -256,7 +257,12 @@ public class WorkoutSessionService : IWorkoutSessionService
             {
                 var planned = g.Sum(x => x.PlannedSets);
                 var completed = g.Sum(x => x.CompletedSets);
-                var isCompleted = g.Any(x => x.IsCompleted);
+                var completedWorkouts = g.Where(x => x.IsCompleted)
+                    .Select(x => x.WorkoutName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                var isCompleted = completedWorkouts.Count > 0;
 
                 return new WorkoutAdherenceDayResponse
                 {
@@ -264,6 +270,7 @@ public class WorkoutSessionService : IWorkoutSessionService
                     PlannedSets = planned,
                     CompletedSets = completed,
                     IsCompleted = isCompleted,
+                    CompletedWorkouts = completedWorkouts,
                     AdherencePercentage = isCompleted ? 100 : 0
                 };
             })

@@ -80,11 +80,11 @@ export default function ImportDiet({ onImport, disabled }) {
     }
 
     return (
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <section className="section-panel">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="flex items-center gap-2 text-xl font-bold text-white">
-                        <FileSpreadsheet size={21} className="text-emerald-400" aria-hidden="true" />
+                        <FileSpreadsheet size={21} className="text-accent" aria-hidden="true" />
                         Importar nova dieta
                     </h2>
                     <p className="mt-1 text-sm text-slate-400">
@@ -103,7 +103,7 @@ export default function ImportDiet({ onImport, disabled }) {
             </div>
 
             <label
-                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-8 text-center hover:border-emerald-500/50 focus-within:ring-2 focus-within:ring-emerald-400"
+                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-8 text-center hover:border-accent/50 focus-within:ring-2 focus-within:ring-accent"
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
                     event.preventDefault();
@@ -113,7 +113,7 @@ export default function ImportDiet({ onImport, disabled }) {
                     }
                 }}
             >
-                <UploadCloud size={27} className="text-emerald-400" aria-hidden="true" />
+                <UploadCloud size={27} className="text-accent" aria-hidden="true" />
                 <span className="font-medium text-white">Selecione ou arraste sua planilha</span>
                 <span className="text-sm text-slate-400">Arquivo .xlsx de até 5 MB</span>
                 <input
@@ -174,7 +174,7 @@ export default function ImportDiet({ onImport, disabled }) {
             )}
 
             {error && <p role="alert" className="mt-4 text-sm text-red-400">{error}</p>}
-            {success && <p role="status" className="mt-4 text-sm text-emerald-400">{success}</p>}
+            {success && <p role="status" className="mt-4 text-sm text-accent">{success}</p>}
 
             <div className="mt-5 flex flex-wrap justify-end gap-3">
                 <button
@@ -190,7 +190,7 @@ export default function ImportDiet({ onImport, disabled }) {
                         type="button"
                         onClick={handleImport}
                         disabled={disabled || operation !== null}
-                        className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-on-accent hover:bg-emerald-400 disabled:opacity-50"
+                        className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
                     >
                         {operation === 'import' ? 'Importando…' : 'Confirmar importação'}
                     </button>

@@ -5,10 +5,10 @@ import BodyEvolutionChart from './BodyEvolutionChart';
 
 const periods = [{ label: '3M', months: 3 }, { label: '6M', months: 6 }, { label: '1A', months: 12 }];
 const charts = [
-    { key: 'weight', title: 'Peso corporal', unit: 'kg', color: '#10b981' },
-    { key: 'bodyFat', title: 'Gordura corporal', unit: '%', color: '#f59e0b' },
-    { key: 'muscleMass', title: 'Massa muscular', unit: 'kg', color: '#38bdf8' },
-    { key: 'waist', title: 'Circunferência da cintura', unit: 'cm', color: '#a78bfa' }
+    { key: 'weight', title: 'Peso corporal', unit: 'kg', color: 'var(--color-chart-weight)' },
+    { key: 'bodyFat', title: 'Gordura corporal', unit: '%', color: 'var(--color-chart-fat)' },
+    { key: 'muscleMass', title: 'Massa muscular', unit: 'kg', color: 'var(--color-chart-muscle)' },
+    { key: 'waist', title: 'Circunferência da cintura', unit: 'cm', color: 'var(--color-chart-waist)' }
 ];
 
 export default function WeightChart({ revision }) {
@@ -48,7 +48,7 @@ export default function WeightChart({ revision }) {
                             aria-pressed={months === period.months}
                             onClick={() => setMonths(period.months)}
                             className={`rounded-md px-4 py-2 text-sm font-medium ${months === period.months
-                                ? 'bg-emerald-500 text-on-accent' : 'text-slate-400 hover:text-white'}`}
+                                ? 'bg-accent-fill text-on-accent' : 'text-slate-400 hover:text-white'}`}
                         >
                             {period.label}
                         </button>

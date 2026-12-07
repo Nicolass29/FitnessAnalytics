@@ -4,7 +4,7 @@ import { formatEvaluationDate, formatMeasurement } from './format';
 
 const statuses = {
     warning: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
-    success: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
+    success: 'bg-success-soft text-success border-success/20',
     neutral: 'bg-slate-800 text-slate-300 border-slate-700'
 };
 
@@ -19,15 +19,15 @@ function IndicatorCard({ title, indicator, unit, icon: Icon, leading }) {
             <div className="mb-4 flex items-center justify-between gap-2">
                 <span className="rounded-lg bg-slate-800 p-2 text-slate-300"><Icon size={20} /></span>
                 {classification && (
-                    <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${statuses[indicator.status] || statuses.neutral}`}>
+                    <span className={`rounded-full border px-2.5 py-1 text-sm font-medium ${statuses[indicator.status] || statuses.neutral}`}>
                         {classification}
                     </span>
                 )}
             </div>
             <p className="text-sm text-slate-400">{title}</p>
             <p className="mt-1 text-2xl font-bold text-white">{formatMeasurement(indicator?.value, unit)}</p>
-            <p className="mt-3 text-xs leading-relaxed text-slate-400">{indicator?.description || 'Nenhum valor disponível'}</p>
-            {indicator?.date && <p className="mt-2 text-xs text-slate-400">{formatEvaluationDate(indicator.date)}</p>}
+            <p className="mt-3 text-sm leading-relaxed text-slate-400">{indicator?.description || 'Nenhum valor disponível'}</p>
+            {indicator?.date && <p className="mt-2 text-sm text-slate-400">{formatEvaluationDate(indicator.date)}</p>}
         </div>
     );
 }
@@ -39,7 +39,7 @@ export default function BodyAnalysis({ analysis }) {
         <section className="mt-8">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                    <Activity size={21} className="text-emerald-400" />
+                    <Activity size={21} className="text-accent" />
                     <h2 className="text-xl font-bold text-white">Análise corporal</h2>
                 </div>
                 {evaluationDate && (
@@ -48,22 +48,22 @@ export default function BodyAnalysis({ analysis }) {
             </div>
             <dl className="mb-4 flex flex-wrap gap-x-6 gap-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
                 <div>
-                    <dt className="text-xs text-slate-400">Idade</dt>
+                    <dt className="text-sm text-slate-400">Idade</dt>
                     <dd className="mt-1 text-sm font-medium text-white">{formatMeasurement(profile.age, 'anos')}</dd>
                 </div>
                 <div>
-                    <dt className="text-xs text-slate-400">Sexo</dt>
+                    <dt className="text-sm text-slate-400">Sexo</dt>
                     <dd className="mt-1 text-sm font-medium text-white">{sexLabels[profile.sex] || '—'}</dd>
                 </div>
                 <div>
-                    <dt className="text-xs text-slate-400">Altura</dt>
+                    <dt className="text-sm text-slate-400">Altura</dt>
                     <dd className="mt-1 text-sm font-medium text-white">{formatMeasurement(profile.heightM, 'm')}</dd>
                 </div>
             </dl>
             {missingProfileFields.length > 0 && (
                 <p className="mb-5 text-sm text-slate-400">
                     Complete seu perfil para a análise. Campos pendentes: {missingProfileFields.map(field => profileFields[field]).filter(Boolean).join(', ')}.{' '}
-                    <Link to="/perfil" className="font-medium text-emerald-400 underline">Editar perfil</Link>
+                    <Link to="/perfil" className="font-medium text-accent underline">Editar perfil</Link>
                 </p>
             )}
             {evaluationDate ? (
@@ -76,7 +76,7 @@ export default function BodyAnalysis({ analysis }) {
                         <IndicatorCard title="Metabolismo basal" indicator={basalMetabolism} unit="kcal/dia" icon={Flame} />
                     </div>
                     {insights.length > 0 && (
-                        <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+                        <div className="section-panel">
                             <h3 className="mb-4 font-semibold text-white">Interpretação dos indicadores</h3>
                             <div className="space-y-4">
                                 {insights.map(({ status, title, message }) => (
@@ -84,7 +84,7 @@ export default function BodyAnalysis({ analysis }) {
                                         {status === 'warning' ? (
                                             <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-400" />
                                         ) : (
-                                            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" />
+                                            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-accent" />
                                         )}
                                         <div>
                                             <p className="text-sm font-medium text-white">{title}</p>
@@ -97,7 +97,7 @@ export default function BodyAnalysis({ analysis }) {
                     )}
                 </>
             ) : (
-                <p className="rounded-xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-400">
+                <p className="section-panel text-sm text-slate-400">
                     Registre uma avaliação para visualizar a análise corporal.
                 </p>
             )}

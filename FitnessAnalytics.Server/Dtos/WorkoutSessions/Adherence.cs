@@ -11,5 +11,7 @@ public class WorkoutAdherenceDayResponse
 
     public bool IsCompleted { get; set; }
 
+    public List<string> CompletedWorkouts { get; set; } = new();
+
     public decimal AdherencePercentage { get; set; }
 }

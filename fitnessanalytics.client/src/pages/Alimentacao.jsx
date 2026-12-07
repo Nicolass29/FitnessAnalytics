@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import CurrentDiet from '../components/alimentacao/CurrentDiet';
 import DietAdherence from '../components/alimentacao/DietAdherence';
 import ImportDiet from '../components/alimentacao/ImportDiet';
+import PageHeading from '../components/layout/PageHeading';
 import { getApiError } from '../service/Api';
 import {
     completeMeal,
@@ -98,13 +99,8 @@ export default function Alimentacao() {
     const saving = pendingMealId !== null || importing;
 
     return (
-        <div className="min-h-full space-y-8 bg-slate-950 p-4 sm:p-8">
-            <header>
-                <h1 className="text-2xl font-bold text-white">Alimentação</h1>
-                <p className="mt-1 text-sm text-slate-400">
-                    Acompanhe sua dieta e seus hábitos alimentares.
-                </p>
-            </header>
+        <div className="page-content">
+            <PageHeading title="Alimentação" description="Consulte o plano de refeições, registre o que comeu hoje e acompanhe a semana." />
 
             <CurrentDiet
                 diet={data.diet}

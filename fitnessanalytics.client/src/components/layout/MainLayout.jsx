@@ -33,7 +33,7 @@ export default function MainLayout({ children }) {
         <div className="min-h-screen bg-slate-950">
             <Slidebar />
 
-            <div className="min-w-0 flex-1 md:ml-64">
+            <div className="min-w-0 md:ml-60">
                 <Header theme={theme} onThemeChange={changeTheme} />
 
                 <main>

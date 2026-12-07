@@ -3,7 +3,7 @@ import { formatEvaluationDate, formatMeasurement } from './format';
 
 export default function BodyEvolutionChart({ title, data, color, unit }) {
     return (
-        <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+        <div className="section-panel">
             <h3 className="mb-5 text-base font-semibold text-white">{title}</h3>
             {data.length === 0 ? (
                 <p className="rounded-lg bg-slate-800/40 p-4 text-sm text-slate-400">Nenhuma medição neste período.</p>
@@ -32,6 +32,7 @@ export default function BodyEvolutionChart({ title, data, color, unit }) {
                             <Tooltip
                                 contentStyle={{ backgroundColor: 'var(--color-slate-900)', border: '1px solid var(--color-slate-700)', borderRadius: '12px' }}
                                 labelStyle={{ color: 'var(--color-slate-300)' }}
+                                itemStyle={{ color: 'var(--color-white)' }}
                                 labelFormatter={formatEvaluationDate}
                                 formatter={value => [formatMeasurement(value, unit), title]}
                             />

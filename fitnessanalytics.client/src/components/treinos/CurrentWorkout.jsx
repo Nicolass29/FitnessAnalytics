@@ -18,7 +18,7 @@ const cardioFields = [
 
 const numberFormat = new Intl.NumberFormat('pt-BR');
 const buttonClass = 'inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-40';
-const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
+const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-accent-fill px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
 
 function isCardio(exercise) {
     return exercise.type?.toLowerCase() === 'cardio';
@@ -76,85 +76,70 @@ function ExerciseLog({ exercise, rows, onEdit, onToggle, onUpdate }) {
             <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 px-4 py-3">
                 <div>
                     <h3 className="font-medium text-white">{exercise.name}</h3>
-                    <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-slate-400">
+                    <div className="mt-1 flex flex-wrap gap-x-4 text-sm text-slate-400">
                         {target && <span>Meta de {cardio ? 'cardio' : 'musculação'} · {target}</span>}
                         {exercise.restSeconds > 0 && (
                             <span className="inline-flex items-center gap-1.5"><Timer size={13} /> Descanso {exercise.restSeconds}s</span>
                         )}
                     </div>
                     {exercise.lastSets?.length > 0 && (
-                        <p className="mt-2 text-xs text-slate-400">
+                        <p className="mt-2 text-sm text-slate-400">
                             Última sessão · {exercise.lastSets.map((set) =>
                                 `${numberFormat.format(set.weightKg)} kg × ${set.reps}`).join(' / ')}
                         </p>
                     )}
                 </div>
                 {rows.some((row) => row.done) && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">
-                        <CheckCircle2 size={13} /> Concluído
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-success-soft px-2.5 py-1 text-sm font-medium text-success">
+                        <CheckCircle2 size={14} aria-hidden="true" /> Registrado
                     </span>
                 )}
             </div>
 
-            <div className="overflow-x-auto">
-                <table className="w-full min-w-[420px] text-left">
-                    <thead>
-                        <tr className="border-b border-slate-800 text-xs text-slate-400">
-                            {!cardio && <th scope="col" className="px-4 py-3 font-medium">Série</th>}
+            <ul className="divide-y divide-slate-800">
+                {rows.map((row, index) => (
+                    <li key={index} className={`grid items-end gap-3 px-4 py-3 ${cardio ? 'xl:grid-cols-[1fr_auto]' : 'lg:grid-cols-[auto_1fr_auto]'}`}>
+                        {!cardio && <p className="self-center text-sm font-semibold">Série {index + 1}</p>}
+                        <div className={`grid grid-cols-2 gap-3 ${cardio ? 'sm:grid-cols-4' : 'max-w-md'}`}>
                             {fields.map((field) => (
-                                <th key={field.name} scope="col" className="px-4 py-3 font-medium">
-                                    {field.label} {field.optional && '(opcional)'}
-                                </th>
+                                <label key={field.name} className="grid min-w-0 content-end gap-1 text-sm text-slate-400">
+                                    <span>{field.label}{field.optional ? ' (opcional)' : ''}</span>
+                                    <input
+                                        type="text"
+                                        inputMode={field.positiveInteger ? 'numeric' : 'decimal'}
+                                        aria-label={cardio ? `${field.label} de ${exercise.name}` : `${field.label} da série ${index + 1} de ${exercise.name}`}
+                                        value={row[field.name] ?? ''}
+                                        disabled={row.done}
+                                        onChange={(event) => onEdit(index, { [field.name]: event.target.value })}
+                                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-base text-white disabled:text-slate-400"
+                                    />
+                                </label>
                             ))}
-                            <th scope="col" className="px-4 py-3 text-center font-medium">Registro</th>
-                            {!cardio && <th scope="col"><span className="sr-only">Remover</span></th>}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.map((row, index) => (
-                            <tr key={index} className="border-b border-slate-800/70 last:border-b-0">
-                                {!cardio && <th scope="row" className="px-4 py-3 text-sm font-medium text-white">{index + 1}</th>}
-                                {fields.map((field) => (
-                                    <td key={field.name} className="px-4 py-3">
-                                        <input
-                                            type="text"
-                                            inputMode={field.positiveInteger ? 'numeric' : 'decimal'}
-                                            aria-label={cardio ? `${field.label} de ${exercise.name}` : `${field.label} da série ${index + 1} de ${exercise.name}`}
-                                            value={row[field.name] ?? ''}
-                                            disabled={row.done}
-                                            onChange={(event) => onEdit(index, { [field.name]: event.target.value })}
-                                            className="w-24 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:text-slate-400"
-                                        />
-                                    </td>
-                                ))}
-                                <td className="px-4 py-3 text-center">
-                                    <button
-                                        type="button"
-                                        aria-label={`${row.done ? 'Desfazer registro' : 'Registrar'} ${cardio ? exercise.name : `série ${index + 1} de ${exercise.name}`}`}
-                                        onClick={() => onToggle(index)}
-                                        className={row.done ? buttonClass : primaryClass}
-                                    >
-                                        <CheckCircle2 size={13} /> {row.done ? 'Desfazer' : 'Registrar'}
-                                    </button>
-                                </td>
-                                {!cardio && (
-                                    <td className="px-4 py-3">
-                                        <button
-                                            type="button"
-                                            disabled={rows.length <= 1}
-                                            aria-label={`Remover série ${index + 1} de ${exercise.name}`}
-                                            onClick={() => onUpdate((entries) => entries.filter((_, rowIndex) => rowIndex !== index))}
-                                            className="rounded-lg p-2 text-slate-500 hover:bg-slate-800 hover:text-red-400 disabled:opacity-30"
-                                        >
-                                            <Trash2 size={15} />
-                                        </button>
-                                    </td>
-                                )}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                aria-label={`${row.done ? 'Desfazer registro' : 'Registrar'} ${cardio ? exercise.name : `série ${index + 1} de ${exercise.name}`}`}
+                                onClick={() => onToggle(index)}
+                                className={row.done ? buttonClass : primaryClass}
+                            >
+                                <CheckCircle2 size={14} aria-hidden="true" /> {row.done ? 'Desfazer' : 'Registrar'}
+                            </button>
+                            {!cardio && (
+                                <button
+                                    type="button"
+                                    disabled={rows.length <= 1}
+                                    aria-label={`Remover série ${index + 1} de ${exercise.name}`}
+                                    onClick={() => onUpdate((entries) => entries.filter((_, rowIndex) => rowIndex !== index))}
+                                    className="rounded-lg p-2.5 text-slate-500 hover:bg-slate-800 hover:text-red-400 disabled:opacity-30"
+                                >
+                                    <Trash2 size={16} aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+                    </li>
+                ))}
+            </ul>
 
             {!cardio && (
                 <div className="border-t border-slate-800 px-4 py-3">
@@ -272,10 +257,10 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
     }
 
     return (
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <section className="section-panel">
             <div className="mb-5 flex items-center gap-2">
-                <Dumbbell size={20} className="text-emerald-400" />
-                <h2 className="text-xl font-bold text-white">Treino atual</h2>
+                <Dumbbell size={20} className="text-accent" />
+                <h2 className="text-xl font-semibold">Registrar treino</h2>
             </div>
             {loadError && (
                 <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-red-400" role="alert">
@@ -288,7 +273,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
 
             {workout && (
                 <fieldset disabled={saving} className="min-w-0">
-                    <div className="mb-5 flex flex-wrap gap-2">
+                    <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Escolher treino">
                         {workouts.map((item) => (
                             <button
                                 type="button"
@@ -309,11 +294,11 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                         {[
                             ['Foco', workout.focus ?? '—'],
                             ['Exercícios concluídos', `${completedExercises} de ${workout.exercises.length}`],
-                            ['Atividades registradas', `${completedRows.length} de ${rows.length}`],
+                            ['Séries e cardios registrados', `${completedRows.length} de ${rows.length}`],
                             ['Volume total', `${numberFormat.format(volume)} kg`],
                         ].map(([label, value]) => (
                             <div key={label} className="rounded-lg bg-slate-800/70 p-3">
-                                <dt className="text-xs text-slate-400">{label}</dt>
+                                <dt className="text-sm text-slate-400">{label}</dt>
                                 <dd className="mt-1 font-medium text-white">{value}</dd>
                             </div>
                         ))}
@@ -333,13 +318,13 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                     </div>
 
                     {feedback && (
-                        <p role={feedback.error ? 'alert' : 'status'} className={`mt-4 text-sm ${feedback.error ? 'text-red-400' : 'text-emerald-400'}`}>
+                        <p role={feedback.error ? 'alert' : 'status'} className={`mt-4 text-sm ${feedback.error ? 'text-red-400' : 'text-success'}`}>
                             {feedback.text}
                         </p>
                     )}
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
-                        <p className="text-xs text-slate-400">Registre pelo menos uma atividade de cada exercício para concluir o treino.</p>
+                        <p className="text-sm text-slate-400">Registre pelo menos uma atividade de cada exercício para concluir o treino.</p>
                         <button type="button" onClick={finishWorkout} disabled={saving || !completedRows.length} className={primaryClass}>
                             <Send size={14} /> {saving ? 'Salvando…' : canComplete ? 'Finalizar treino' : 'Salvar treino parcial'}
                         </button>

@@ -20,7 +20,7 @@ export default function EvaluationHistory({ evaluations, onEdit, onDelete }) {
         <section>
             <h2 className="mb-5 text-xl font-bold text-white">Histórico de avaliações</h2>
             {evaluations.length === 0 ? (
-                <p className="rounded-xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-400">Nenhuma avaliação registrada.</p>
+                <p className="section-panel text-sm text-slate-400">Nenhuma avaliação registrada.</p>
             ) : (
                 <div className="space-y-3">
                     {evaluations.map(evaluation => (
@@ -67,7 +67,7 @@ function EvaluationEntry({ evaluation, expanded, onExpand, onEdit, onDelete }) {
             <button type="button" aria-expanded={expanded} onClick={onExpand} className="flex w-full items-center justify-between p-5 text-left hover:bg-slate-800/50">
                 <div>
                     <div className="flex items-center gap-2">
-                        <CalendarDays size={16} className="text-emerald-400" />
+                        <CalendarDays size={16} className="text-accent" />
                         <span className="font-semibold text-white">{date}</span>
                     </div>
                     <p className="mt-2 text-sm text-slate-400">{formatMeasurement(evaluation.weightKg, 'kg')}</p>
@@ -79,7 +79,7 @@ function EvaluationEntry({ evaluation, expanded, onExpand, onEdit, onDelete }) {
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                         {fields.map(({ key, label, unit }) => (
                             <div key={key} className="rounded-lg bg-slate-800/60 p-3">
-                                <p className="text-xs text-slate-400">{label}</p>
+                                <p className="text-sm text-slate-400">{label}</p>
                                 <p className="mt-1 font-semibold text-white">{formatMeasurement(evaluation[key], unit)}</p>
                             </div>
                         ))}
@@ -96,7 +96,7 @@ function EvaluationEntry({ evaluation, expanded, onExpand, onEdit, onDelete }) {
                         </div>
                     ) : (
                         <div className="flex flex-wrap items-center gap-4">
-                            <button type="button" onClick={() => onEdit(evaluation.id)} className="inline-flex items-center gap-2 text-sm font-medium text-sky-400 hover:text-sky-300">
+                            <button type="button" onClick={() => onEdit(evaluation.id)} className="inline-flex items-center gap-2 text-sm font-medium text-accent hover:text-accent">
                                 <Pencil size={16} /> Editar avaliação
                             </button>
                             <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-2 text-sm font-medium text-rose-400 hover:text-rose-300">

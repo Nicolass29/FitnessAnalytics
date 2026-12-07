@@ -1,19 +1,59 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, CheckCircle2, Circle, Dumbbell, TrendingUp } from 'lucide-react';
+import { CalendarDays, TrendingUp } from 'lucide-react';
 import { getApiError } from '../../service/Api';
 import { toLocalDate } from '../../service/dates';
 import { getWorkoutAdherence } from '../../service/workouts';
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
-const percentageFormat = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
+const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
+const percentageFormat = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+
+function workoutLabel(name) {
+    const labeledWorkout = name.trim().match(/^treino\s+([a-z]\d*)(?=\s*[-–—:]|$)/i);
+    const code = labeledWorkout?.[1] ?? name.trim().match(/^[a-z]\d*$/i)?.[0];
+    return code ? code.toUpperCase() : name;
+}
 
 function lastSevenDays() {
     const today = new Date();
     return Array.from({ length: 7 }, (_, index) => {
         const day = new Date(today);
         day.setDate(today.getDate() + index - 6);
-        return { date: toLocalDate(day), label: dateFormat.format(day) };
+        return {
+            date: toLocalDate(day),
+            label: dateFormat.format(day),
+            weekday: weekdayFormat.format(day),
+            isToday: index === 6,
+        };
     });
+}
+
+export function WorkoutWeek({ days }) {
+    return (
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7" aria-label="Treinos concluídos por dia">
+            {days.map(({ date, label, weekday, isToday, record }) => (
+                <li key={date} className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-3">
+                    <time dateTime={date} className="mb-2 block text-sm font-semibold">
+                        {label} <span className="font-normal text-slate-400">{isToday ? 'Hoje' : weekday}</span>
+                    </time>
+                    {record?.completedWorkouts?.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                            {record.completedWorkouts.map((name) => (
+                                <span key={name} title={name} className="max-w-full rounded-md bg-success-soft px-2 py-0.5 text-sm font-semibold break-words text-success">
+                                    <span aria-hidden="true">{workoutLabel(name)}</span>
+                                    <span className="sr-only">{name} concluído</span>
+                                </span>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm text-slate-400">
+                            {record?.isCompleted ? 'Concluído' : record ? 'Parcial' : 'Sem registro'}
+                        </p>
+                    )}
+                </li>
+            ))}
+        </ul>
+    );
 }
 
 export default function WorkoutAdherence({ revision }) {
@@ -28,12 +68,12 @@ export default function WorkoutAdherence({ revision }) {
         getWorkoutAdherence(days[0].date, days.at(-1).date, controller.signal)
             .then((response) => {
                 if (controller.signal.aborted) return;
-                const completedDates = new Set(response.days.filter((day) => day.isCompleted).map((day) => day.date));
+                const recordedDays = new Map(response.days.map((day) => [day.date, day]));
                 setData({
                     ...response,
                     days: days.map((day) => ({
                         ...day,
-                        completed: completedDates.has(day.date),
+                        record: recordedDays.get(day.date),
                     })),
                 });
                 setLoadError('');
@@ -48,16 +88,16 @@ export default function WorkoutAdherence({ revision }) {
     }, [revision, attempt]);
 
     return (
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <div className="mb-5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                    <TrendingUp size={21} className="text-emerald-400" />
-                    <h2 className="text-xl font-bold text-white">Adesão ao treino</h2>
+        <section className="section-panel">
+            <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 className="text-xl font-semibold">Histórico de treinos</h2>
+                    <p className="mt-1 text-sm text-slate-400">Veja qual treino você concluiu em cada dia.</p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                    <CalendarDays size={15} /> Últimos 7 dias
+                <span className="inline-flex items-center gap-2 rounded-lg bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent">
+                    <CalendarDays size={16} aria-hidden="true" /> Últimos 7 dias
                 </span>
-            </div>
+            </header>
 
             {loadError && (
                 <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-red-400">
@@ -75,39 +115,18 @@ export default function WorkoutAdherence({ revision }) {
 
             {data && (
                 <>
-                    <dl className="mb-5 grid gap-4 sm:grid-cols-3">
-                        {[
-                            ['Adesão semanal', percentageFormat.format(data.adherencePercentage / 100), TrendingUp],
-                            ['Dias no período', data.totalDays, Dumbbell],
-                            ['Dias com treino concluído', data.completedDays, CheckCircle2],
-                        ].map(([label, value, Icon]) => (
-                            <div key={label} className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
-                                <dt className="flex items-center justify-between gap-2 text-sm text-slate-400">
-                                    {label} <Icon size={18} className="text-emerald-400" />
-                                </dt>
-                                <dd className="mt-3 text-3xl font-bold text-white">{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-
-                    <div className="rounded-xl border border-slate-800 bg-slate-800/30 p-4">
-                        <h3 className="mb-1 font-semibold text-white">Conclusão por dia</h3>
-                        <p className="mb-4 text-xs text-slate-400">
-                            O dia conta quando você finaliza uma sessão com todos os exercícios registrados. A quantidade de séries pode variar.
+                    <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-accent-soft px-4 py-3">
+                        <TrendingUp size={20} className="text-accent" aria-hidden="true" />
+                        <p className="text-sm text-slate-400">
+                            <strong className="mr-2 text-lg font-semibold text-accent">
+                                {percentageFormat.format(data.adherencePercentage / 100)}
+                            </strong>
+                            de adesão
                         </p>
-                        <ul className="grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Treinos concluídos por dia">
-                            {data.days.map(({ date, label, completed }) => {
-                                const Icon = completed ? CheckCircle2 : Circle;
-                                return (
-                                    <li key={date} className={`grid justify-items-center gap-1 rounded-lg p-2 text-xs ${completed ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>
-                                        <Icon size={17} aria-hidden="true" />
-                                        <time dateTime={date}>{label}</time>
-                                        <span className="sr-only">{completed ? 'Treino concluído' : 'Sem treino concluído'}</span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
+                        <p className="text-sm text-slate-400">{data.completedDays} de {data.totalDays} dias com treino concluído</p>
                     </div>
+
+                    <WorkoutWeek days={data.days} />
                 </>
             )}
         </section>
