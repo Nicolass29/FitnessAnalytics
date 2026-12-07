@@ -22,6 +22,7 @@ public class WorkoutImportService : IWorkoutImportService
         _currentUser = currentUser;
     }
 
+
     public async Task<WorkoutImportPreviewResponse> PreviewAsync(
         Stream fileStream,
         CancellationToken ct)
@@ -41,7 +42,9 @@ public class WorkoutImportService : IWorkoutImportService
         ValidateWorkoutHeaders(workoutsSheet);
         ValidateExerciseHeaders(exercisesSheet);
 
-        // Busca os exercícios cadastrados, incluindo seus tipos.
+        var userId = await _currentUser.GetUserIdAsync(ct);
+
+        // 1. Busca os exercícios cadastrados.
         var catalogExercises = await _db.Exercises
             .AsNoTracking()
             .Select(e => new
@@ -58,7 +61,16 @@ public class WorkoutImportService : IWorkoutImportService
                 group => group.Key,
                 group => group.First());
 
-        // Guarda exercícios novos para evitar duplicidade de cadastro.
+        // 2. Busca os treinos existentes e suas versões atuais.
+        // Incluímos também os inativos para evitar criar duplicidade.
+        var existingWorkouts = await _db.Workouts
+            .AsNoTracking()
+            .Where(w => w.UserId == userId)
+            .Include(w => w.Versions.Where(v => v.IsCurrent))
+                .ThenInclude(v => v.Exercises)
+                    .ThenInclude(e => e.Exercise)
+            .ToListAsync(ct);
+
         var newExerciseNames = new Dictionary<
             string,
             (string Name, string Type)>();
@@ -67,7 +79,7 @@ public class WorkoutImportService : IWorkoutImportService
             new Dictionary<string, WorkoutImportPreviewItem>();
 
         // --------------------------------------------------
-        // 1. LEITURA DA ABA TREINOS
+        // 3. LEITURA DA ABA TREINOS
         // --------------------------------------------------
 
         var lastWorkoutRow = workoutsSheet.LastRowUsed()?.RowNumber()
@@ -99,10 +111,7 @@ public class WorkoutImportService : IWorkoutImportService
 
             if (string.IsNullOrWhiteSpace(name))
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.WorkoutsSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.WorkoutsSheet, row,
                     WorkoutSheetLayout.WorkoutNameHeader,
                     "O nome do treino é obrigatório.");
 
@@ -110,10 +119,7 @@ public class WorkoutImportService : IWorkoutImportService
             }
             else if (name.Length > WorkoutSheetLayout.WorkoutNameMaxLength)
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.WorkoutsSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.WorkoutsSheet, row,
                     WorkoutSheetLayout.WorkoutNameHeader,
                     $"O nome do treino deve ter no máximo {WorkoutSheetLayout.WorkoutNameMaxLength} caracteres.");
 
@@ -123,10 +129,7 @@ public class WorkoutImportService : IWorkoutImportService
             if (!string.IsNullOrWhiteSpace(focus) &&
                 focus.Length > WorkoutSheetLayout.FocusMaxLength)
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.WorkoutsSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.WorkoutsSheet, row,
                     WorkoutSheetLayout.FocusHeader,
                     $"O foco deve ter no máximo {WorkoutSheetLayout.FocusMaxLength} caracteres.");
 
@@ -140,10 +143,7 @@ public class WorkoutImportService : IWorkoutImportService
 
             if (workoutLookup.ContainsKey(normalizedName))
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.WorkoutsSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.WorkoutsSheet, row,
                     WorkoutSheetLayout.WorkoutNameHeader,
                     "Já existe outro treino com esse nome na planilha.");
 
@@ -161,7 +161,7 @@ public class WorkoutImportService : IWorkoutImportService
         }
 
         // --------------------------------------------------
-        // 2. LEITURA DA ABA EXERCÍCIOS
+        // 4. LEITURA DA ABA EXERCÍCIOS
         // --------------------------------------------------
 
         var lastExerciseRow = exercisesSheet.LastRowUsed()?.RowNumber()
@@ -176,127 +176,81 @@ public class WorkoutImportService : IWorkoutImportService
         {
             ct.ThrowIfCancellationRequested();
 
-            var workoutName = GetCellText(
-                exercisesSheet,
-                row,
+            var workoutName = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.ExerciseWorkoutColumn);
 
-            var exerciseName = GetCellText(
-                exercisesSheet,
-                row,
+            var exerciseName = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.ExerciseNameColumn);
 
-            var exerciseType = GetCellText(
-                exercisesSheet,
-                row,
+            var exerciseType = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.ExerciseTypeColumn);
 
-            var targetSetsText = GetCellText(
-                exercisesSheet,
-                row,
+            var targetSetsText = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.TargetSetsColumn);
 
-            var targetReps = GetCellText(
-                exercisesSheet,
-                row,
+            var targetReps = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.TargetRepsColumn);
 
-            var restSecondsText = GetCellText(
-                exercisesSheet,
-                row,
+            var restSecondsText = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.RestSecondsColumn);
 
-            var durationText = GetCellText(
-                exercisesSheet,
-                row,
+            var durationText = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.TargetDurationColumn);
 
-            var distanceText = GetCellText(
-                exercisesSheet,
-                row,
+            var distanceText = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.TargetDistanceColumn);
 
-            var speedText = GetCellText(
-                exercisesSheet,
-                row,
+            var speedText = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.TargetSpeedColumn);
 
-            var inclineText = GetCellText(
-                exercisesSheet,
-                row,
+            var inclineText = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.TargetInclineColumn);
 
-            var sortOrderText = GetCellText(
-                exercisesSheet,
-                row,
+            var sortOrderText = GetCellText(exercisesSheet, row,
                 WorkoutSheetLayout.SortOrderColumn);
 
-            // Ignora linhas completamente vazias.
             var values = new[]
             {
-                workoutName,
-                exerciseName,
-                exerciseType,
-                targetSetsText,
-                targetReps,
-                restSecondsText,
-                durationText,
-                distanceText,
-                speedText,
-                inclineText,
-                sortOrderText
-            };
+            workoutName, exerciseName, exerciseType,
+            targetSetsText, targetReps, restSecondsText,
+            durationText, distanceText, speedText,
+            inclineText, sortOrderText
+        };
 
             if (values.All(string.IsNullOrWhiteSpace))
                 continue;
 
             var rowHasError = false;
 
-            // ----------------------------------------------
-            // Treino relacionado
-            // ----------------------------------------------
-
+            // Treino relacionado.
             WorkoutImportPreviewItem? workout = null;
 
             if (string.IsNullOrWhiteSpace(workoutName))
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.ExercisesSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                     WorkoutSheetLayout.ExerciseWorkoutHeader,
                     "O nome do treino é obrigatório.");
 
                 rowHasError = true;
             }
             else if (workoutLookup.TryGetValue(
-                         Normalize(workoutName),
-                         out var foundWorkout))
+                         Normalize(workoutName), out var foundWorkout))
             {
                 workout = foundWorkout;
             }
             else
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.ExercisesSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                     WorkoutSheetLayout.ExerciseWorkoutHeader,
                     $"O treino '{workoutName}' não foi encontrado na aba Treinos.");
 
                 rowHasError = true;
             }
 
-            // ----------------------------------------------
-            // Nome do exercício
-            // ----------------------------------------------
-
+            // Nome do exercício.
             if (string.IsNullOrWhiteSpace(exerciseName))
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.ExercisesSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                     WorkoutSheetLayout.ExerciseNameHeader,
                     "O nome do exercício é obrigatório.");
 
@@ -305,31 +259,20 @@ public class WorkoutImportService : IWorkoutImportService
             else if (exerciseName.Length >
                      WorkoutSheetLayout.ExerciseNameMaxLength)
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.ExercisesSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                     WorkoutSheetLayout.ExerciseNameHeader,
                     $"O nome do exercício deve ter no máximo {WorkoutSheetLayout.ExerciseNameMaxLength} caracteres.");
 
                 rowHasError = true;
             }
 
-            // ----------------------------------------------
-            // Tipo do exercício
-            // ----------------------------------------------
-
-            if (!exerciseType.Equals(
-                    "Strength",
+            // Tipo do exercício.
+            if (!exerciseType.Equals("Strength",
                     StringComparison.OrdinalIgnoreCase) &&
-                !exerciseType.Equals(
-                    "Cardio",
+                !exerciseType.Equals("Cardio",
                     StringComparison.OrdinalIgnoreCase))
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.ExercisesSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                     WorkoutSheetLayout.ExerciseTypeHeader,
                     "O tipo deve ser Strength ou Cardio.");
 
@@ -337,17 +280,13 @@ public class WorkoutImportService : IWorkoutImportService
             }
             else
             {
-                exerciseType = exerciseType.Equals(
-                    "Cardio",
+                exerciseType = exerciseType.Equals("Cardio",
                     StringComparison.OrdinalIgnoreCase)
                     ? "Cardio"
                     : "Strength";
             }
 
-            // ----------------------------------------------
-            // Ordem
-            // ----------------------------------------------
-
+            // Ordem.
             var sortOrderValid = int.TryParse(
                 sortOrderText,
                 NumberStyles.Integer,
@@ -357,17 +296,13 @@ public class WorkoutImportService : IWorkoutImportService
             if (!sortOrderValid ||
                 sortOrder < WorkoutSheetLayout.MinimumSortOrder)
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.ExercisesSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                     WorkoutSheetLayout.SortOrderHeader,
                     $"A ordem deve ser um número maior ou igual a {WorkoutSheetLayout.MinimumSortOrder}.");
 
                 rowHasError = true;
             }
 
-            // Valores que serão armazenados na prévia.
             var targetSets = 0;
             var finalTargetReps = string.Empty;
             var restSeconds = 0;
@@ -377,10 +312,7 @@ public class WorkoutImportService : IWorkoutImportService
             decimal? targetSpeedKmh = null;
             decimal? targetInclinePercent = null;
 
-            // ----------------------------------------------
-            // VALIDAÇÕES DE MUSCULAÇÃO
-            // ----------------------------------------------
-
+            // Validações de musculação.
             if (exerciseType == "Strength")
             {
                 var setsValid = int.TryParse(
@@ -393,10 +325,7 @@ public class WorkoutImportService : IWorkoutImportService
                     targetSets < WorkoutSheetLayout.MinimumTargetSets ||
                     targetSets > WorkoutSheetLayout.MaximumTargetSets)
                 {
-                    AddError(
-                        response,
-                        WorkoutSheetLayout.ExercisesSheet,
-                        row,
+                    AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                         WorkoutSheetLayout.TargetSetsHeader,
                         $"As séries devem ser um número entre {WorkoutSheetLayout.MinimumTargetSets} e {WorkoutSheetLayout.MaximumTargetSets}.");
 
@@ -405,10 +334,7 @@ public class WorkoutImportService : IWorkoutImportService
 
                 if (string.IsNullOrWhiteSpace(targetReps))
                 {
-                    AddError(
-                        response,
-                        WorkoutSheetLayout.ExercisesSheet,
-                        row,
+                    AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                         WorkoutSheetLayout.TargetRepsHeader,
                         "A quantidade de repetições é obrigatória.");
 
@@ -417,10 +343,7 @@ public class WorkoutImportService : IWorkoutImportService
                 else if (targetReps.Length >
                          WorkoutSheetLayout.TargetRepsMaxLength)
                 {
-                    AddError(
-                        response,
-                        WorkoutSheetLayout.ExercisesSheet,
-                        row,
+                    AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                         WorkoutSheetLayout.TargetRepsHeader,
                         $"As repetições devem ter no máximo {WorkoutSheetLayout.TargetRepsMaxLength} caracteres.");
 
@@ -437,10 +360,7 @@ public class WorkoutImportService : IWorkoutImportService
                     restSeconds < WorkoutSheetLayout.MinimumRestSeconds ||
                     restSeconds > WorkoutSheetLayout.MaximumRestSeconds)
                 {
-                    AddError(
-                        response,
-                        WorkoutSheetLayout.ExercisesSheet,
-                        row,
+                    AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                         WorkoutSheetLayout.RestSecondsHeader,
                         $"O descanso deve ser um número entre {WorkoutSheetLayout.MinimumRestSeconds} e {WorkoutSheetLayout.MaximumRestSeconds} segundos.");
 
@@ -449,16 +369,12 @@ public class WorkoutImportService : IWorkoutImportService
 
                 finalTargetReps = targetReps;
 
-                // Musculação não deve receber dados de cardio.
                 if (!string.IsNullOrWhiteSpace(durationText) ||
                     !string.IsNullOrWhiteSpace(distanceText) ||
                     !string.IsNullOrWhiteSpace(speedText) ||
                     !string.IsNullOrWhiteSpace(inclineText))
                 {
-                    AddError(
-                        response,
-                        WorkoutSheetLayout.ExercisesSheet,
-                        row,
+                    AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                         WorkoutSheetLayout.TargetDurationHeader,
                         "Exercícios Strength não devem possuir dados de cardio.");
 
@@ -466,22 +382,15 @@ public class WorkoutImportService : IWorkoutImportService
                 }
             }
 
-            // ----------------------------------------------
-            // VALIDAÇÕES DE CARDIO
-            // ----------------------------------------------
-
+            // Validações de cardio.
             else if (exerciseType == "Cardio")
             {
-                // Duração em minutos, convertida para segundos.
                 if (!TryParseDecimal(durationText, out var durationMinutes) ||
                     durationMinutes <= 0 ||
                     durationMinutes * 60 > int.MaxValue ||
                     decimal.Truncate(durationMinutes * 60) != durationMinutes * 60)
                 {
-                    AddError(
-                        response,
-                        WorkoutSheetLayout.ExercisesSheet,
-                        row,
+                    AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                         WorkoutSheetLayout.TargetDurationHeader,
                         "A duração do cardio deve ser maior que zero e representar uma quantidade válida de segundos.");
 
@@ -492,16 +401,12 @@ public class WorkoutImportService : IWorkoutImportService
                     targetDurationSeconds = (int)(durationMinutes * 60);
                 }
 
-                // Distância opcional.
                 if (!string.IsNullOrWhiteSpace(distanceText))
                 {
                     if (!TryParseDecimal(distanceText, out var distance) ||
                         distance < 0)
                     {
-                        AddError(
-                            response,
-                            WorkoutSheetLayout.ExercisesSheet,
-                            row,
+                        AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                             WorkoutSheetLayout.TargetDistanceHeader,
                             "A distância deve ser um número maior ou igual a zero.");
 
@@ -513,16 +418,12 @@ public class WorkoutImportService : IWorkoutImportService
                     }
                 }
 
-                // Velocidade opcional.
                 if (!string.IsNullOrWhiteSpace(speedText))
                 {
                     if (!TryParseDecimal(speedText, out var speed) ||
                         speed < 0)
                     {
-                        AddError(
-                            response,
-                            WorkoutSheetLayout.ExercisesSheet,
-                            row,
+                        AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                             WorkoutSheetLayout.TargetSpeedHeader,
                             "A velocidade deve ser um número maior ou igual a zero.");
 
@@ -534,16 +435,12 @@ public class WorkoutImportService : IWorkoutImportService
                     }
                 }
 
-                // Inclinação opcional.
                 if (!string.IsNullOrWhiteSpace(inclineText))
                 {
                     if (!TryParseDecimal(inclineText, out var incline) ||
                         incline < 0)
                     {
-                        AddError(
-                            response,
-                            WorkoutSheetLayout.ExercisesSheet,
-                            row,
+                        AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                             WorkoutSheetLayout.TargetInclineHeader,
                             "A inclinação deve ser um número maior ou igual a zero.");
 
@@ -555,15 +452,11 @@ public class WorkoutImportService : IWorkoutImportService
                     }
                 }
 
-                // Cardio não deve receber dados de musculação.
                 if (!string.IsNullOrWhiteSpace(targetSetsText) ||
                     !string.IsNullOrWhiteSpace(targetReps) ||
                     !string.IsNullOrWhiteSpace(restSecondsText))
                 {
-                    AddError(
-                        response,
-                        WorkoutSheetLayout.ExercisesSheet,
-                        row,
+                    AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                         WorkoutSheetLayout.TargetSetsHeader,
                         "Exercícios Cardio não devem possuir séries, repetições ou descanso.");
 
@@ -577,57 +470,41 @@ public class WorkoutImportService : IWorkoutImportService
             var normalizedWorkoutName = Normalize(workoutName);
             var normalizedExerciseName = Normalize(exerciseName);
 
-            // ----------------------------------------------
-            // Verifica duplicidade no mesmo treino
-            // ----------------------------------------------
-
+            // Verifica duplicidade no mesmo treino.
             if (!exercisesByWorkout.TryGetValue(
-                    normalizedWorkoutName,
-                    out var exercisesInWorkout))
+                    normalizedWorkoutName, out var exercisesInWorkout))
             {
                 exercisesInWorkout = new HashSet<string>();
 
                 exercisesByWorkout.Add(
-                    normalizedWorkoutName,
-                    exercisesInWorkout);
+                    normalizedWorkoutName, exercisesInWorkout);
             }
 
             if (!exercisesInWorkout.Add(normalizedExerciseName))
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.ExercisesSheet,
-                    row,
+                AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                     WorkoutSheetLayout.ExerciseNameHeader,
                     "Esse exercício já foi informado nesse treino.");
 
                 continue;
             }
 
-            // ----------------------------------------------
-            // Verifica o catálogo de exercícios
-            // ----------------------------------------------
-
+            // Verifica o catálogo.
             int? exerciseId = null;
             string finalExerciseName;
             bool willBeCreated;
 
             if (exerciseLookup.TryGetValue(
-                    normalizedExerciseName,
-                    out var catalogExercise))
+                    normalizedExerciseName, out var catalogExercise))
             {
                 exerciseId = catalogExercise.Id;
                 finalExerciseName = catalogExercise.Name;
                 willBeCreated = false;
 
                 if (!catalogExercise.Type.Equals(
-                        exerciseType,
-                        StringComparison.OrdinalIgnoreCase))
+                        exerciseType, StringComparison.OrdinalIgnoreCase))
                 {
-                    AddError(
-                        response,
-                        WorkoutSheetLayout.ExercisesSheet,
-                        row,
+                    AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                         WorkoutSheetLayout.ExerciseTypeHeader,
                         $"O exercício '{catalogExercise.Name}' já existe no catálogo como '{catalogExercise.Type}'.");
 
@@ -637,19 +514,14 @@ public class WorkoutImportService : IWorkoutImportService
             else
             {
                 if (newExerciseNames.TryGetValue(
-                        normalizedExerciseName,
-                        out var existingNewExercise))
+                        normalizedExerciseName, out var existingNewExercise))
                 {
                     finalExerciseName = existingNewExercise.Name;
 
                     if (!existingNewExercise.Type.Equals(
-                            exerciseType,
-                            StringComparison.OrdinalIgnoreCase))
+                            exerciseType, StringComparison.OrdinalIgnoreCase))
                     {
-                        AddError(
-                            response,
-                            WorkoutSheetLayout.ExercisesSheet,
-                            row,
+                        AddError(response, WorkoutSheetLayout.ExercisesSheet, row,
                             WorkoutSheetLayout.ExerciseTypeHeader,
                             "O mesmo exercício novo foi informado com tipos diferentes.");
 
@@ -668,34 +540,26 @@ public class WorkoutImportService : IWorkoutImportService
                 willBeCreated = true;
             }
 
-            // ----------------------------------------------
-            // Adiciona à prévia
-            // ----------------------------------------------
-
             workout!.Exercises.Add(new WorkoutExerciseImportItem
             {
                 ExerciseId = exerciseId,
                 ExerciseName = finalExerciseName,
                 WillBeCreated = willBeCreated,
-
                 Type = exerciseType,
-
                 TargetSets = targetSets,
                 TargetReps = finalTargetReps,
                 RestSeconds = restSeconds,
-
                 TargetDurationSeconds = targetDurationSeconds,
                 TargetDistanceKm = targetDistanceKm,
                 TargetSpeedKmh = targetSpeedKmh,
                 TargetInclinePercent = targetInclinePercent,
-
                 SortOrder = sortOrder,
                 ExcelRow = row
             });
         }
 
         // --------------------------------------------------
-        // 3. VERIFICA TREINOS SEM EXERCÍCIOS
+        // 5. VERIFICA TREINOS SEM EXERCÍCIOS
         // --------------------------------------------------
 
         foreach (var workout in response.Workouts)
@@ -704,17 +568,76 @@ public class WorkoutImportService : IWorkoutImportService
 
             if (workout.ExerciseCount == 0)
             {
-                AddError(
-                    response,
-                    WorkoutSheetLayout.WorkoutsSheet,
-                    0,
+                AddError(response, WorkoutSheetLayout.WorkoutsSheet, 0,
                     WorkoutSheetLayout.WorkoutNameHeader,
                     $"O treino '{workout.Name}' não possui exercícios válidos associados.");
             }
         }
 
         // --------------------------------------------------
-        // 4. FINALIZA A RESPOSTA
+        // 6. COMPARA A PLANILHA COM O BANCO
+        // --------------------------------------------------
+
+        foreach (var importedWorkout in response.Workouts)
+        {
+            var existingWorkout = existingWorkouts.FirstOrDefault(w =>
+                Normalize(w.Name) == Normalize(importedWorkout.Name));
+
+            // Treino não existe: será criado com versão 1.
+            if (existingWorkout == null)
+            {
+                importedWorkout.Action = "Create";
+                importedWorkout.NextVersionNumber = 1;
+
+                continue;
+            }
+
+            importedWorkout.WorkoutId = existingWorkout.Id;
+
+            // Não permite importar automaticamente um treino inativo.
+            if (!existingWorkout.IsActive)
+            {
+                AddError(response, WorkoutSheetLayout.WorkoutsSheet, 0,
+                    WorkoutSheetLayout.WorkoutNameHeader,
+                    $"O treino '{importedWorkout.Name}' já existe, mas está inativo. É necessário reativá-lo antes da importação.");
+
+                continue;
+            }
+
+            var currentVersion = existingWorkout.Versions
+                .SingleOrDefault(v => v.IsCurrent);
+
+            if (currentVersion == null)
+            {
+                AddError(response, WorkoutSheetLayout.WorkoutsSheet, 0,
+                    WorkoutSheetLayout.WorkoutNameHeader,
+                    $"O treino '{importedWorkout.Name}' está ativo, mas não possui uma versão atual cadastrada.");
+
+                continue;
+            }
+
+            importedWorkout.CurrentVersionId = currentVersion.Id;
+            importedWorkout.CurrentVersionNumber = currentVersion.VersionNumber;
+
+            var hasChanges = !HasSameExercises(
+                importedWorkout.Exercises,
+                currentVersion.Exercises);
+
+            if (!hasChanges)
+            {
+                importedWorkout.Action = "NoChanges";
+                importedWorkout.NextVersionNumber = null;
+            }
+            else
+            {
+                importedWorkout.Action = "NewVersion";
+                importedWorkout.NextVersionNumber =
+                    currentVersion.VersionNumber + 1;
+            }
+        }
+
+        // --------------------------------------------------
+        // 7. FINALIZA A RESPOSTA
         // --------------------------------------------------
 
         response.TotalWorkouts = response.Workouts.Count;
@@ -731,30 +654,14 @@ public class WorkoutImportService : IWorkoutImportService
         return response;
     }
 
+
+
     public async Task<WorkoutImportResultResponse> ImportAsync(
         Stream fileStream,
         CancellationToken ct)
     {
-        // 1. Identifica o usuário autenticado.
         var userId = await _currentUser.GetUserIdAsync(ct);
 
-        // 2. Reaproveita toda a validação da prévia.
-        var preview = await PreviewAsync(fileStream, ct);
-
-        // Se houver erros, não inicia o salvamento.
-        if (!preview.IsValid)
-        {
-            return new WorkoutImportResultResponse
-            {
-                IsValid = false,
-                Message = "A importação possui erros. Corrija a planilha antes de continuar.",
-                TotalWorkouts = preview.TotalWorkouts,
-                TotalExercises = preview.TotalExercises,
-                Errors = preview.Errors.ToList()
-            };
-        }
-
-        // 3. Inicia uma transação.
         await using var transaction =
             await _db.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable,
@@ -762,50 +669,87 @@ public class WorkoutImportService : IWorkoutImportService
 
         try
         {
-            // 4. Busca os treinos ativos que já existem para o usuário.
-            var workoutNames = preview.Workouts
-                .Select(w => Normalize(w.Name))
-                .ToHashSet();
+            // 1. Valida a planilha e identifica as ações de cada treino.
+            var preview = await PreviewAsync(fileStream, ct);
 
-            var existingWorkoutNames = await _db.Workouts
-                .AsNoTracking()
-                .Where(w => w.UserId == userId && w.IsActive)
-                .Select(w => w.Name)
-                .ToListAsync(ct);
-
-            var existingNames = existingWorkoutNames
-                .Select(Normalize)
-                .ToHashSet();
-
-            // Separa os treinos novos dos que já existem.
-            var workoutsToImport = preview.Workouts
-                .Where(w => !existingNames.Contains(Normalize(w.Name)))
-                .ToList();
-
-            var ignoredWorkouts = preview.Workouts
-                .Where(w => existingNames.Contains(Normalize(w.Name)))
-                .Select(w => w.Name)
-                .ToList();
-
-            // Se todos já existem, não há nada para importar.
-            if (workoutsToImport.Count == 0)
+            if (!preview.IsValid)
             {
                 await transaction.RollbackAsync(ct);
 
                 return new WorkoutImportResultResponse
                 {
-                    IsValid = true,
-                    Message = "Todos os treinos da planilha já estão cadastrados. Nenhum treino novo foi importado.",
+                    IsValid = false,
+                    Message = "A importação possui erros. Corrija a planilha antes de continuar.",
                     TotalWorkouts = preview.TotalWorkouts,
                     TotalExercises = preview.TotalExercises,
-                    ImportedWorkouts = 0,
-                    ImportedExercises = 0,
-                    IgnoredWorkouts = ignoredWorkouts.Count,
-                    IgnoredWorkoutNames = ignoredWorkouts
+                    Errors = preview.Errors.ToList()
                 };
             }
 
-            // 5. Carrega os exercícios existentes.
+            // 2. Busca os treinos existentes do usuário.
+            var existingWorkouts = await _db.Workouts
+                .Where(w => w.UserId == userId)
+                .Include(w => w.Versions.Where(v => v.IsCurrent))
+                .ToListAsync(ct);
+
+            var workoutLookup = existingWorkouts
+                .GroupBy(w => Normalize(w.Name))
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.First());
+
+            // 3. Valida se o estado do banco continua igual ao da prévia.
+            foreach (var previewWorkout in preview.Workouts)
+            {
+                var normalizedName = Normalize(previewWorkout.Name);
+
+                workoutLookup.TryGetValue(
+                    normalizedName,
+                    out var existingWorkout);
+
+                if (previewWorkout.Action == "Create")
+                {
+                    if (existingWorkout != null)
+                    {
+                        throw new InvalidOperationException(
+                            $"O treino '{previewWorkout.Name}' foi cadastrado após a prévia. Gere uma nova prévia.");
+                    }
+
+                    continue;
+                }
+
+                if (existingWorkout == null || !existingWorkout.IsActive)
+                {
+                    throw new InvalidOperationException(
+                        $"O treino '{previewWorkout.Name}' não está mais disponível. Gere uma nova prévia.");
+                }
+
+                var currentVersion = existingWorkout.Versions
+                    .SingleOrDefault(v => v.IsCurrent);
+
+                if (currentVersion == null ||
+                    currentVersion.Id != previewWorkout.CurrentVersionId)
+                {
+                    throw new InvalidOperationException(
+                        $"A versão atual do treino '{previewWorkout.Name}' foi alterada após a prévia. Gere uma nova prévia.");
+                }
+
+                // Focus pertence ao Workout, não à versão.
+                existingWorkout.Focus = previewWorkout.Focus;
+
+                // Encerra a versão anterior somente quando haverá uma nova.
+                if (previewWorkout.Action == "NewVersion")
+                {
+                    currentVersion.IsCurrent = false;
+                }
+            }
+
+            // 4. Salva o encerramento das versões anteriores.
+            // Isso precisa acontecer antes de inserir as novas versões,
+            // por causa do índice único de versão atual.
+            await _db.SaveChangesAsync(ct);
+
+            // 5. Carrega o catálogo de exercícios.
             var catalogExercises = await _db.Exercises
                 .ToListAsync(ct);
 
@@ -815,28 +759,59 @@ public class WorkoutImportService : IWorkoutImportService
                     group => group.Key,
                     group => group.First());
 
-            // 6. Monta os treinos e seus exercícios.
-            foreach (var previewWorkout in workoutsToImport)
+            var importedWorkouts = 0;
+            var importedExercises = 0;
+
+            var ignoredWorkouts = preview.Workouts
+                .Where(w => w.Action == "NoChanges")
+                .Select(w => w.Name)
+                .ToList();
+
+            // 6. Processa os treinos que precisam ser criados
+            // ou receber uma nova versão.
+            foreach (var previewWorkout in preview.Workouts)
             {
-                var workout = new Workout
+                ct.ThrowIfCancellationRequested();
+
+                if (previewWorkout.Action == "NoChanges")
+                    continue;
+
+                Workout workout;
+
+                if (previewWorkout.Action == "Create")
                 {
-                    UserId = userId,
-                    Name = previewWorkout.Name,
-                    Focus = previewWorkout.Focus,
-                    IsActive = true
+                    workout = new Workout
+                    {
+                        UserId = userId,
+                        Name = previewWorkout.Name,
+                        Focus = previewWorkout.Focus,
+                        IsActive = true
+                    };
+                }
+                else
+                {
+                    workout = workoutLookup[
+                        Normalize(previewWorkout.Name)];
+                }
+
+                var version = new WorkoutVersion
+                {
+                    Workout = workout,
+                    VersionNumber = previewWorkout.NextVersionNumber!.Value,
+                    IsCurrent = true,
+                    CreatedAt = DateTimeOffset.UtcNow
                 };
 
+                // 7. Monta os exercícios da nova versão.
                 foreach (var previewExercise in previewWorkout.Exercises)
                 {
-                    var normalizedName =
+                    var normalizedExerciseName =
                         Normalize(previewExercise.ExerciseName);
 
-                    // Reutiliza o exercício se já estiver no catálogo.
                     if (!exerciseLookup.TryGetValue(
-                            normalizedName,
+                            normalizedExerciseName,
                             out var exercise))
                     {
-                        // Caso contrário, cria um novo exercício.
                         exercise = new Exercise
                         {
                             Name = previewExercise.ExerciseName,
@@ -845,12 +820,12 @@ public class WorkoutImportService : IWorkoutImportService
 
                         _db.Exercises.Add(exercise);
 
-                        // Guarda no dicionário para reutilizar
-                        // caso apareça em outro treino da planilha.
-                        exerciseLookup.Add(normalizedName, exercise);
+                        exerciseLookup.Add(
+                            normalizedExerciseName,
+                            exercise);
                     }
 
-                    var workoutExercise = new WorkoutExercise
+                    var versionExercise = new WorkoutVersionExercise
                     {
                         Exercise = exercise,
 
@@ -873,16 +848,30 @@ public class WorkoutImportService : IWorkoutImportService
                         SortOrder = previewExercise.SortOrder
                     };
 
-                    workout.Exercises.Add(workoutExercise);
+                    version.Exercises.Add(versionExercise);
+
+                    importedExercises++;
                 }
 
-                _db.Workouts.Add(workout);
+                // 8. Vincula a versão ao treino.
+                workout.Versions.Add(version);
+
+                if (previewWorkout.Action == "Create")
+                {
+                    _db.Workouts.Add(workout);
+                }
+                else
+                {
+                    _db.WorkoutVersions.Add(version);
+                }
+
+                importedWorkouts++;
             }
 
-            // 7. Persiste os registros no banco.
+            // 9. Persiste as novas versões, treinos e exercícios.
             await _db.SaveChangesAsync(ct);
 
-            // 8. Confirma a transação.
+            // 10. Confirma a transação.
             await transaction.CommitAsync(ct);
 
             return new WorkoutImportResultResponse
@@ -891,24 +880,70 @@ public class WorkoutImportService : IWorkoutImportService
                 Message = "Importação concluída com sucesso!",
                 TotalWorkouts = preview.TotalWorkouts,
                 TotalExercises = preview.TotalExercises,
-                ImportedWorkouts = workoutsToImport.Count,
-                ImportedExercises = workoutsToImport.Sum(w => w.Exercises.Count),
+                ImportedWorkouts = importedWorkouts,
+                ImportedExercises = importedExercises,
                 IgnoredWorkouts = ignoredWorkouts.Count,
                 IgnoredWorkoutNames = ignoredWorkouts
             };
         }
         catch
         {
-            // Se qualquer operação falhar, desfaz a importação.
             await transaction.RollbackAsync(ct);
             throw;
         }
     }
 
 
+
     // --------------------------------------------------
     // HELPERS
     // --------------------------------------------------
+
+    private static bool HasSameExercises(
+        List<WorkoutExerciseImportItem> importedExercises,
+        List<WorkoutVersionExercise> currentExercises)
+    {
+        if (importedExercises.Count != currentExercises.Count)
+            return false;
+
+        var imported = importedExercises
+            .OrderBy(e => e.SortOrder)
+            .ToList();
+
+        var current = currentExercises
+            .OrderBy(e => e.SortOrder)
+            .ToList();
+
+        for (var i = 0; i < imported.Count; i++)
+        {
+            var importedExercise = imported[i];
+            var currentExercise = current[i];
+
+            var sameExercise =
+                importedExercise.ExerciseId.HasValue
+                    ? importedExercise.ExerciseId.Value == currentExercise.ExerciseId
+                    : Normalize(importedExercise.ExerciseName) ==
+                      Normalize(currentExercise.Exercise.Name);
+
+            if (!sameExercise ||
+                !string.Equals(importedExercise.Type,
+                    currentExercise.Exercise.Type,
+                    StringComparison.OrdinalIgnoreCase) ||
+                importedExercise.TargetSets != currentExercise.TargetSets ||
+                importedExercise.TargetReps != currentExercise.TargetReps ||
+                importedExercise.RestSeconds != currentExercise.RestSeconds ||
+                importedExercise.SortOrder != currentExercise.SortOrder ||
+                importedExercise.TargetDurationSeconds != currentExercise.TargetDurationSeconds ||
+                importedExercise.TargetDistanceKm != currentExercise.TargetDistanceKm ||
+                importedExercise.TargetSpeedKmh != currentExercise.TargetSpeedKmh ||
+                importedExercise.TargetInclinePercent != currentExercise.TargetInclinePercent)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static IXLWorksheet GetRequiredSheet(
         XLWorkbook workbook,

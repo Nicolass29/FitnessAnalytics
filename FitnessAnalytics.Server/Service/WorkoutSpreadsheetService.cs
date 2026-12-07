@@ -53,6 +53,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
             "13. A duração deve ser informada em minutos.",
             "14. As linhas de exemplo mostram o formato. Apague ou substitua todas pelas suas.",
             "15. Ao enviar a planilha, você verá uma prévia com os possíveis erros antes de salvar.",
+            "16. O sistema controla automaticamente o status dos treinos e suas versões.",
+            "17. Se um treino existente sofrer alterações, o sistema criará uma nova versão.",
+            "18. Treinos sem alterações manterão sua versão atual.",
             "",
             "Atenção: a importação cria os treinos e seus exercícios planejados.",
             "Ela não registra sessões ou atividades realizadas."
@@ -171,9 +174,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino A",
                 Exercise = "Supino reto",
                 Type = "Strength",
-                Sets = 4,
+                Sets = (int?)4,
                 Reps = "8-10",
-                Rest = 90,
+                Rest = (int?)90,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -185,9 +188,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino A",
                 Exercise = "Supino inclinado com halteres",
                 Type = "Strength",
-                Sets = 3,
+                Sets = (int?)3,
                 Reps = "10-12",
-                Rest = 90,
+                Rest = (int?)90,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -199,9 +202,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino A",
                 Exercise = "Crucifixo na máquina",
                 Type = "Strength",
-                Sets = 3,
+                Sets = (int?)3,
                 Reps = "12",
-                Rest = 60,
+                Rest = (int?)60,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -213,9 +216,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino A",
                 Exercise = "Tríceps na polia",
                 Type = "Strength",
-                Sets = 3,
+                Sets = (int?)3,
                 Reps = "10-12",
-                Rest = 60,
+                Rest = (int?)60,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -229,9 +232,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino B",
                 Exercise = "Puxada frontal",
                 Type = "Strength",
-                Sets = 4,
+                Sets = (int?)4,
                 Reps = "10-12",
-                Rest = 90,
+                Rest = (int?)90,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -243,9 +246,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino B",
                 Exercise = "Remada curvada",
                 Type = "Strength",
-                Sets = 4,
+                Sets = (int?)4,
                 Reps = "8-10",
-                Rest = 90,
+                Rest = (int?)90,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -257,9 +260,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino B",
                 Exercise = "Rosca direta",
                 Type = "Strength",
-                Sets = 3,
+                Sets = (int?)3,
                 Reps = "10-12",
-                Rest = 60,
+                Rest = (int?)60,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -273,9 +276,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino C",
                 Exercise = "Agachamento livre",
                 Type = "Strength",
-                Sets = 4,
+                Sets = (int?)4,
                 Reps = "8-10",
-                Rest = 120,
+                Rest = (int?)120,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -287,9 +290,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino C",
                 Exercise = "Leg press",
                 Type = "Strength",
-                Sets = 3,
+                Sets = (int?)3,
                 Reps = "10-12",
-                Rest = 90,
+                Rest = (int?)90,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -301,9 +304,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino C",
                 Exercise = "Desenvolvimento com halteres",
                 Type = "Strength",
-                Sets = 3,
+                Sets = (int?)3,
                 Reps = "10-12",
-                Rest = 60,
+                Rest = (int?)60,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -315,9 +318,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino C",
                 Exercise = "Elevação lateral",
                 Type = "Strength",
-                Sets = 3,
+                Sets = (int?)3,
                 Reps = "12-15",
-                Rest = 60,
+                Rest = (int?)60,
                 Duration = (decimal?)null,
                 Distance = (decimal?)null,
                 Speed = (decimal?)null,
@@ -329,9 +332,9 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
                 Workout = "Treino C",
                 Exercise = "Esteira",
                 Type = "Cardio",
-                Sets = 0,
+                Sets = (int?)null,
                 Reps = "",
-                Rest = 0,
+                Rest = (int?)null,
                 Duration = (decimal?)20,
                 Distance = (decimal?)2.5m,
                 Speed = (decimal?)7.5m,
@@ -353,14 +356,16 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
             sheet.Cell(row, WorkoutSheetLayout.ExerciseTypeColumn)
                 .SetValue(item.Type);
 
-            sheet.Cell(row, WorkoutSheetLayout.TargetSetsColumn)
-                .SetValue(item.Sets);
+            if (item.Sets.HasValue)
+                sheet.Cell(row, WorkoutSheetLayout.TargetSetsColumn)
+                    .SetValue(item.Sets.Value);
 
             sheet.Cell(row, WorkoutSheetLayout.TargetRepsColumn)
                 .SetValue(item.Reps);
 
-            sheet.Cell(row, WorkoutSheetLayout.RestSecondsColumn)
-                .SetValue(item.Rest);
+            if (item.Rest.HasValue)
+                sheet.Cell(row, WorkoutSheetLayout.RestSecondsColumn)
+                    .SetValue(item.Rest.Value);
 
             if (item.Duration.HasValue)
                 sheet.Cell(row, WorkoutSheetLayout.TargetDurationColumn)
