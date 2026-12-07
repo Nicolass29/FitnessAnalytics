@@ -1,22 +1,34 @@
 import { Moon, Sun } from 'lucide-react';
+import { Brand } from './Slidebar';
+
+const themes = [
+    { value: 'light', label: 'Claro', Icon: Sun },
+    { value: 'dark', label: 'Escuro', Icon: Moon },
+];
 
 export default function Header({ theme, onThemeChange }) {
-    const Icon = theme === 'light' ? Sun : Moon;
-
     return (
-        <div className="mx-auto flex max-w-7xl justify-end px-4 pt-4 sm:px-8 lg:px-10">
-            <label className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 py-1 pl-3 pr-2 text-sm text-slate-400">
-                <Icon size={16} aria-hidden="true" />
-                <span>Tema</span>
-                <select
-                    value={theme}
-                    onChange={(event) => onThemeChange(event.target.value)}
-                    className="rounded-md bg-slate-900 py-1.5 pl-1 pr-2 font-semibold text-white"
-                >
-                    <option value="light">Claro</option>
-                    <option value="dark">Escuro</option>
-                </select>
-            </label>
-        </div>
+        <header className="app-toolbar sticky top-0 z-30 border-b border-slate-800">
+            <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-8 lg:justify-end lg:px-10">
+                <div className="min-w-0 lg:hidden"><Brand /></div>
+                <div role="group" aria-label="Tema" className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1">
+                    {themes.map(({ value, label, Icon }) => (
+                        <button
+                            key={value}
+                            type="button"
+                            aria-label={label}
+                            aria-pressed={theme === value}
+                            onClick={() => onThemeChange(value)}
+                            className={`flex min-h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors ${theme === value
+                                ? 'bg-accent-soft text-accent'
+                                : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                        >
+                            <Icon size={16} aria-hidden="true" />
+                            <span className="hidden sm:inline">{label}</span>
+                        </button>
+                    ))}
+                </div>
+            </div>
+        </header>
     );
 }

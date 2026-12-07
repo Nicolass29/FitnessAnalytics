@@ -7,9 +7,9 @@ const themeKey = 'fitnessanalytics.theme';
 
 function getSavedTheme() {
     try {
-        return localStorage.getItem(themeKey) === 'light' ? 'light' : 'dark';
+        return localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light';
     } catch {
-        return 'dark';
+        return 'light';
     }
 }
 
@@ -30,13 +30,16 @@ export default function MainLayout({ children }) {
     }
 
     return (
-        <div className="min-h-screen bg-slate-950">
+        <div className="app-shell min-h-screen">
+            <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent-fill focus:px-4 focus:py-2 focus:text-on-accent">
+                Ir para o conteúdo
+            </a>
             <Slidebar />
 
-            <div className="min-w-0 md:ml-60">
+            <div className="min-w-0 lg:ml-64">
                 <Header theme={theme} onThemeChange={changeTheme} />
 
-                <main>
+                <main id="main-content" tabIndex={-1} className="app-main">
                     {children}
                 </main>
             </div>

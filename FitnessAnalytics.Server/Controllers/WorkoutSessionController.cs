@@ -1,7 +1,6 @@
 ﻿using FitnessAnalytics.Server.Dtos.WorkoutSessions;
 using FitnessAnalytics.Server.Dtos.WorkoutSessions.Adherence;
 using FitnessAnalytics.Server.Services;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 
@@ -23,6 +22,7 @@ public class WorkoutSessionController : ControllerBase
         typeof(WorkoutSessionResponse),
         StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<WorkoutSessionResponse>> Create(
         [FromBody] WorkoutSessionRequest request,
         CancellationToken ct)
@@ -38,6 +38,11 @@ public class WorkoutSessionController : ControllerBase
         }
     }
 
+    [HttpGet("schedule")]
+    public async Task<ActionResult<WorkoutScheduleResponse>> GetSchedule(CancellationToken ct)
+    {
+        return Ok(await _service.GetScheduleAsync(ct));
+    }
 
     [HttpGet("adherence")]
     [ProducesResponseType(

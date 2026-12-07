@@ -10,6 +10,11 @@ export async function createWorkoutSession(session) {
     return data;
 }
 
+export async function getWorkoutSchedule(signal) {
+    const { data } = await api.get('/api/workout-sessions/schedule', { signal });
+    return data;
+}
+
 export async function getWorkoutAdherence(startDate, endDate, signal) {
     const { data } = await api.get('/api/workout-sessions/adherence', {
         params: { startDate, endDate },

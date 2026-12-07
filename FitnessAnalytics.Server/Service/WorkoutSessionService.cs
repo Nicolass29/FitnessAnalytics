@@ -4,11 +4,15 @@ using FitnessAnalytics.Server.Dtos.WorkoutSessions.Adherence;
 using FitnessAnalytics.Server.Exceptions;
 using FitnessAnalytics.Server.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace FitnessAnalytics.Server.Services;
 
 public class WorkoutSessionService : IWorkoutSessionService
 {
+    private const int WorkoutSessionLockScope = 53821;
+    private static readonly TimeZoneInfo WorkoutTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+
     private readonly ApiContext _db;
     private readonly ICurrentUserService _currentUser;
 
@@ -21,25 +25,41 @@ public class WorkoutSessionService : IWorkoutSessionService
     }
 
     public async Task<WorkoutSessionResponse> CreateAsync(
-    WorkoutSessionRequest request,
-    CancellationToken ct)
+        WorkoutSessionRequest request,
+        CancellationToken ct)
     {
         var userId = await _currentUser.GetUserIdAsync(ct);
 
-        // Busca o treino e seus exercícios, incluindo o tipo de cada exercício.
+        // Serializa as gravações do usuário sem alterar a tabela que contém as sessões antigas.
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({WorkoutSessionLockScope}, {userId})", ct);
+
+        var date = Today();
+        if (request.Date != default && request.Date != date)
+            throw new ConflictException("A data do treino mudou. Atualize o treino do dia para continuar.");
+
         var workoutVersion = await _db.WorkoutVersions
-    .AsNoTracking()
-    .Include(v => v.Workout)
-    .Include(v => v.Exercises)
-        .ThenInclude(e => e.Exercise)
-    .FirstOrDefaultAsync(
-        v => v.Id == request.WorkoutVersionId
-          && v.Workout.UserId == userId
-          && v.Workout.IsActive,
-        ct);
+            .AsNoTracking()
+            .Include(v => v.Workout)
+            .Include(v => v.Exercises)
+                .ThenInclude(e => e.Exercise)
+            .FirstOrDefaultAsync(
+                v => v.Id == request.WorkoutVersionId && v.Workout.UserId == userId,
+                ct);
 
         if (workoutVersion == null || (request.WorkoutId != 0 && request.WorkoutId != workoutVersion.WorkoutId))
             throw new NotFoundException("Versão do treino não encontrada.");
+
+        var (schedule, _) = await ReadScheduleAsync(userId, date, ct);
+        if (schedule.Today?.IsCompleted == true)
+            throw new ConflictException("O treino de hoje já foi concluído. O próximo fica disponível amanhã.");
+        if (schedule.Available is null)
+            throw new ConflictException("Nenhum treino está disponível para registro hoje.");
+        if (schedule.Available.Id != workoutVersion.WorkoutId)
+            throw new ConflictException($"O treino disponível hoje é {schedule.Available.Name}.");
+        if (!workoutVersion.IsCurrent)
+            throw new ConflictException("O plano foi atualizado. Recarregue o treino do dia.");
 
         if (workoutVersion.Exercises.Count == 0)
             throw new ArgumentException(
@@ -146,15 +166,24 @@ public class WorkoutSessionService : IWorkoutSessionService
             throw new ArgumentException(
                 "Existe mais de um registro de cardio para o mesmo exercício.");
 
-        // Cria a sessão.
-        var session = new WorkoutSession
+        // Um registro parcial é atualizado na mesma sessão.
+        var session = schedule.Today is { } partial
+            ? await _db.WorkoutSessions.Include(s => s.Sets).SingleAsync(s => s.Id == partial.Id, ct)
+            : new WorkoutSession { UserId = userId, WorkoutId = workoutVersion.WorkoutId, Date = date };
+
+        if (schedule.Today is null)
         {
-            UserId = userId,
-            WorkoutId = workoutVersion.WorkoutId,
-            WorkoutVersionId = workoutVersion.Id,
-            Date = request.Date,
-            FinishedAt = request.FinishedAt
-        };
+            _db.WorkoutSessions.Add(session);
+        }
+        else
+        {
+            _db.SetLogs.RemoveRange(session.Sets);
+            session.Sets.Clear();
+        }
+
+        session.WorkoutVersionId = workoutVersion.Id;
+        var registeredExercises = request.Sets.Select(set => set.ExerciseId).ToHashSet();
+        session.FinishedAt = registeredExercises.Count == workoutExercises.Count ? DateTime.UtcNow : null;
 
         // Associa os registros à sessão.
         foreach (var set in request.Sets)
@@ -176,22 +205,8 @@ public class WorkoutSessionService : IWorkoutSessionService
             });
         }
 
-        _db.WorkoutSessions.Add(session);
-
-        try
-        {
-            await _db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex)
-        {
-            Console.WriteLine("ERRO PRINCIPAL:");
-            Console.WriteLine(ex.Message);
-
-            Console.WriteLine("ERRO INTERNO:");
-            Console.WriteLine(ex.InnerException?.Message);
-
-            throw;
-        }
+        await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return new WorkoutSessionResponse
         {
@@ -206,6 +221,56 @@ public class WorkoutSessionService : IWorkoutSessionService
     }
 
 
+    public async Task<WorkoutScheduleResponse> GetScheduleAsync(CancellationToken ct)
+    {
+        var userId = await _currentUser.GetUserIdAsync(ct);
+        var date = Today();
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var (schedule, plan) = await ReadScheduleAsync(userId, date, ct);
+
+        var sets = new List<SetLogRequest>();
+        if (schedule.Today is { IsCompleted: false } partial)
+        {
+            sets = await _db.SetLogs.AsNoTracking()
+                .Where(set => set.SessionId == partial.Id)
+                .OrderBy(set => set.SetNumber)
+                .Select(set => new SetLogRequest
+                {
+                    ExerciseId = set.ExerciseId,
+                    SetNumber = set.SetNumber,
+                    WeightKg = set.WeightKg,
+                    Reps = set.Reps,
+                    DurationSeconds = set.DurationSeconds,
+                    DistanceKm = set.DistanceKm,
+                    AverageSpeedKmh = set.AverageSpeedKmh,
+                    InclinePercent = set.InclinePercent,
+                }).ToListAsync(ct);
+        }
+
+        await transaction.CommitAsync(ct);
+        return new WorkoutScheduleResponse(
+            date,
+            schedule.Available?.Id,
+            schedule.Today?.Name,
+            schedule.Today?.IsCompleted == true,
+            plan.Select(workout => new WorkoutScheduleItem(
+                workout.Id, workout.Name, schedule.CompletedIds.Contains(workout.Id))).ToList(),
+            sets);
+    }
+
+    private async Task<(WorkoutSchedule Schedule, List<WorkoutPlanEntry> Plan)> ReadScheduleAsync(
+        int userId, DateOnly date, CancellationToken ct)
+    {
+        var plan = await _db.Workouts.AsNoTracking()
+            .Where(w => w.UserId == userId && w.IsActive && w.Versions.Any(v => v.IsCurrent && v.Exercises.Any()))
+            .OrderBy(w => w.Name)
+            .ThenBy(w => w.Id)
+            .Select(w => new WorkoutPlanEntry(w.Id, w.Name))
+            .ToListAsync(ct);
+        var history = await ReadHistory(userId, DateOnly.MinValue, date).ToListAsync(ct);
+        return (new WorkoutSchedule(plan, history, date), plan);
+    }
+
     public async Task<WorkoutAdherenceResponse> GetAdherenceAsync(
         DateOnly startDate,
         DateOnly endDate,
@@ -217,64 +282,17 @@ public class WorkoutSessionService : IWorkoutSessionService
             throw new ArgumentException(
                 "A data inicial não pode ser maior que a data final.");
 
-        // Busca as sessões do usuário dentro do período,
-        // incluindo a versão exata utilizada em cada sessão.
-        var sessions = await _db.WorkoutSessions
-            .AsNoTracking()
-            .Where(s =>
-                s.UserId == userId &&
-                s.Date >= startDate &&
-                s.Date <= endDate)
-            .Include(s => s.WorkoutVersion)
-                .ThenInclude(v => v!.Exercises)
-                    .ThenInclude(e => e.Exercise)
-            .Include(s => s.Workout)
-                .ThenInclude(w => w.Exercises)
-                    .ThenInclude(e => e.Exercise)
-            .Include(s => s.Sets)
-            .AsSplitQuery()
-            .ToListAsync(ct);
-
-        // A adesão usa a versão registrada e aceita qualquer número de séries por exercício.
-        var dailyData = sessions
-            .Select(s => new
+        var history = await ReadHistory(userId, startDate, endDate).ToListAsync(ct);
+        var dailyData = WorkoutSchedule.SelectDailyRecords(history)
+            .Select(day => new WorkoutAdherenceDayResponse
             {
-                s.Date,
-                WorkoutName = s.Workout.Name,
-
-                // Musculação conta pelas séries planejadas.
-                // Cardio conta como uma atividade planejada.
-                PlannedSets = s.WorkoutVersion is { } version
-                    ? version.Exercises.Sum(e => CountPlannedActivities(e.Exercise.Type, e.TargetSets))
-                    : s.Workout.Exercises.Sum(e => CountPlannedActivities(e.Exercise.Type, e.TargetSets)),
-
-                // Cada registro concluído representa uma unidade.
-                CompletedSets = s.Sets.Count,
-                IsCompleted = IsSessionCompleted(s)
+                Date = day.Date,
+                PlannedSets = day.PlannedSets,
+                CompletedSets = day.CompletedSets,
+                IsCompleted = day.IsCompleted,
+                CompletedWorkouts = day.IsCompleted ? [day.Name] : [],
+                AdherencePercentage = day.IsCompleted ? 100 : 0
             })
-            .GroupBy(s => s.Date)
-            .Select(g =>
-            {
-                var planned = g.Sum(x => x.PlannedSets);
-                var completed = g.Sum(x => x.CompletedSets);
-                var completedWorkouts = g.Where(x => x.IsCompleted)
-                    .Select(x => x.WorkoutName)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-                var isCompleted = completedWorkouts.Count > 0;
-
-                return new WorkoutAdherenceDayResponse
-                {
-                    Date = g.Key,
-                    PlannedSets = planned,
-                    CompletedSets = completed,
-                    IsCompleted = isCompleted,
-                    CompletedWorkouts = completedWorkouts,
-                    AdherencePercentage = isCompleted ? 100 : 0
-                };
-            })
-            .OrderBy(d => d.Date)
             .ToList();
 
         var totalDays = endDate.DayNumber - startDate.DayNumber + 1;
@@ -295,16 +313,19 @@ public class WorkoutSessionService : IWorkoutSessionService
         };
     }
 
-    private static bool IsSessionCompleted(WorkoutSession session)
-    {
-        if (session.FinishedAt is null || session.Sets.Count == 0) return false;
+    private IQueryable<RecordedWorkout> ReadHistory(int userId, DateOnly startDate, DateOnly endDate) =>
+        _db.WorkoutSessions.AsNoTracking()
+            .Where(s => s.UserId == userId && s.Date >= startDate && s.Date <= endDate && s.Sets.Any())
+            .Select(s => new RecordedWorkout(
+                s.Id, s.WorkoutId, s.Workout.Name, s.Date, s.FinishedAt,
+                s.FinishedAt != null && (s.WorkoutVersion != null
+                    ? s.WorkoutVersion.Exercises.Any() && s.WorkoutVersion.Exercises.All(e => s.Sets.Any(set => set.ExerciseId == e.ExerciseId))
+                    : s.Workout.Exercises.Any() && s.Workout.Exercises.All(e => s.Sets.Any(set => set.ExerciseId == e.ExerciseId))),
+                s.WorkoutVersion != null
+                    ? s.WorkoutVersion.Exercises.Sum(e => e.Exercise.Type.ToLower() == "cardio" ? 1 : e.TargetSets)
+                    : s.Workout.Exercises.Sum(e => e.Exercise.Type.ToLower() == "cardio" ? 1 : e.TargetSets),
+                s.Sets.Count));
 
-        var completedExercises = session.Sets.Select(set => set.ExerciseId).ToHashSet();
-        return session.WorkoutVersion is { } version
-            ? version.Exercises.Count > 0 && version.Exercises.All(e => completedExercises.Contains(e.ExerciseId))
-            : session.Workout.Exercises.Count > 0 && session.Workout.Exercises.All(e => completedExercises.Contains(e.ExerciseId));
-    }
-
-    private static int CountPlannedActivities(string type, int sets) =>
-        type.Equals("Cardio", StringComparison.OrdinalIgnoreCase) ? 1 : sets;
+    private static DateOnly Today() =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, WorkoutTimeZone));
 }

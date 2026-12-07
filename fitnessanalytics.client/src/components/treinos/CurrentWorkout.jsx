@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Dumbbell, Plus, Send, Timer, Trash2 } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Circle, Dumbbell, Plus, Send, Timer, Trash2 } from 'lucide-react';
 import { getApiError } from '../../service/Api';
-import { toLocalDate } from '../../service/dates';
-import { createWorkoutSession, getWorkouts } from '../../service/workouts';
+import { createWorkoutSession, getWorkoutSchedule, getWorkouts } from '../../service/workouts';
 
 const strengthFields = [
     { name: 'weightKg', label: 'Carga (kg)', limit: 9999.99 },
@@ -17,6 +16,7 @@ const cardioFields = [
 ];
 
 const numberFormat = new Intl.NumberFormat('pt-BR');
+const dateFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const buttonClass = 'inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-40';
 const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-accent-fill px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
 
@@ -24,11 +24,22 @@ function isCardio(exercise) {
     return exercise.type?.toLowerCase() === 'cardio';
 }
 
-function initialLogs(exercises) {
-    return Object.fromEntries(exercises.map((exercise) => [
-        exercise.id,
-        Array.from({ length: isCardio(exercise) ? 1 : Math.max(1, exercise.targetSets) }, () => ({ done: false })),
-    ]));
+function initialLogs(exercises, savedSets) {
+    return Object.fromEntries(exercises.map((exercise) => {
+        const cardio = isCardio(exercise);
+        const fields = cardio ? cardioFields : strengthFields;
+        const rows = Array.from({ length: cardio ? 1 : Math.max(1, exercise.targetSets) }, () => ({ done: false }));
+        for (const set of savedSets.filter((entry) => entry.exerciseId === exercise.exerciseId)) {
+            if (cardio !== (set.setNumber == null)) continue;
+            const row = { done: true };
+            for (const { name } of fields) {
+                if (set[name] != null) row[name] = String(set[name]);
+            }
+            const index = cardio ? 0 : set.setNumber - 1;
+            rows[Math.min(index, rows.length)] = row;
+        }
+        return [exercise.id, rows];
+    }));
 }
 
 function readActivity(exercise, row, index) {
@@ -84,7 +95,7 @@ function ExerciseLog({ exercise, rows, onEdit, onToggle, onUpdate }) {
                     </div>
                     {exercise.lastSets?.length > 0 && (
                         <p className="mt-2 text-sm text-slate-400">
-                            Última sessão · {exercise.lastSets.map((set) =>
+                            Carga anterior deste exercício · {exercise.lastSets.map((set) =>
                                 `${numberFormat.format(set.weightKg)} kg × ${set.reps}`).join(' / ')}
                         </p>
                     )}
@@ -153,9 +164,8 @@ function ExerciseLog({ exercise, rows, onEdit, onToggle, onUpdate }) {
 }
 
 export default function CurrentWorkout({ revision, onSessionSaved }) {
-    const [workouts, setWorkouts] = useState(null);
-    const [activeId, setActiveId] = useState(null);
-    const [drafts, setDrafts] = useState({});
+    const [data, setData] = useState(null);
+    const [draft, setDraft] = useState(null);
     const [attempt, setAttempt] = useState(0);
     const [loadError, setLoadError] = useState('');
     const [feedback, setFeedback] = useState(null);
@@ -163,14 +173,11 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
 
     useEffect(() => {
         const controller = new AbortController();
-        getWorkouts(controller.signal)
-            .then((items) => {
+        Promise.all([getWorkouts(controller.signal), getWorkoutSchedule(controller.signal)])
+            .then(([workouts, schedule]) => {
                 if (controller.signal.aborted) return;
-                setWorkouts(items);
+                setData({ workouts, schedule, revision, attempt });
                 setLoadError('');
-                setDrafts((current) => Object.fromEntries(items
-                    .filter((item) => current[item.versionId])
-                    .map((item) => [item.versionId, current[item.versionId]])));
             })
             .catch((error) => {
                 if (!controller.signal.aborted) {
@@ -180,8 +187,12 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
         return () => controller.abort();
     }, [revision, attempt]);
 
-    const workout = workouts?.find((item) => item.id === activeId) ?? workouts?.[0];
-    const logs = workout && (drafts[workout.versionId] ?? initialLogs(workout.exercises));
+    const schedule = data?.schedule;
+    const workout = data?.workouts.find((item) => item.id === schedule.availableWorkoutId);
+    const draftKey = workout && `${schedule.date}/${workout.versionId}`;
+    const serverLogs = workout && initialLogs(workout.exercises, schedule.savedSets);
+    const logs = workout && (draft?.key === draftKey ? draft.logs : serverLogs);
+    const loading = data?.revision !== revision || data?.attempt !== attempt;
     const rows = workout ? workout.exercises.flatMap((exercise) => logs[exercise.id]) : [];
     const completedRows = rows.filter((row) => row.done);
     const completedExercises = workout?.exercises.filter((exercise) =>
@@ -192,11 +203,11 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
         .reduce((sum, row) => sum + Number(row.weightKg.replace(',', '.')) * Number(row.reps), 0);
 
     function updateRows(exerciseId, update) {
-        setDrafts((current) => {
-            const byExercise = current[workout.versionId] ?? initialLogs(workout.exercises);
+        setDraft((current) => {
+            const byExercise = current?.key === draftKey ? current.logs : serverLogs;
             return {
-                ...current,
-                [workout.versionId]: {
+                key: draftKey,
+                logs: {
                     ...byExercise,
                     [exerciseId]: update(byExercise[exerciseId]),
                 },
@@ -224,33 +235,28 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
     }
 
     async function finishWorkout() {
-        if (!workout || saving || !completedRows.length) return;
+        if (!workout || loading || saving || !completedRows.length) return;
         setSaving(true);
         setFeedback(null);
         try {
             const sets = workout.exercises.flatMap((exercise) =>
                 logs[exercise.id].flatMap((row, index) =>
                     row.done ? [readActivity(exercise, row, index)] : []));
-            const now = new Date();
             const result = await createWorkoutSession({
                 workoutId: workout.id,
                 workoutVersionId: workout.versionId,
-                date: toLocalDate(now),
-                finishedAt: now.toISOString(),
+                date: schedule.date,
                 sets,
             });
 
-            setDrafts((current) => {
-                const remaining = { ...current };
-                delete remaining[workout.versionId];
-                return remaining;
-            });
-            setFeedback({ text: canComplete
-                ? `Treino concluído com ${result.totalSets} atividades registradas.`
-                : `Treino parcial salvo com ${result.totalSets} atividades registradas.` });
+            setDraft(null);
+            if (!result.finishedAt) {
+                setFeedback({ text: 'Registro parcial salvo. Você pode continuar este treino hoje.' });
+            }
             onSessionSaved();
         } catch (error) {
             setFeedback({ error: true, text: getApiError(error, 'Não foi possível salvar o treino.') });
+            if (error.response?.status === 409) onSessionSaved();
         } finally {
             setSaving(false);
         }
@@ -258,41 +264,54 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
 
     return (
         <section className="section-panel">
-            <div className="mb-5 flex items-center gap-2">
-                <Dumbbell size={20} className="text-accent" />
-                <h2 className="text-xl font-semibold">Registrar treino</h2>
-            </div>
+            <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><Dumbbell size={22} aria-hidden="true" /></div>
+                    <div>
+                        <h2 className="text-xl font-semibold">Treino do dia</h2>
+                        {workout && <p className="text-sm text-slate-400">{workout.name}{workout.focus && ` · ${workout.focus}`}</p>}
+                    </div>
+                </div>
+                {schedule && (
+                    <time dateTime={schedule.date} className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-sm text-slate-400">
+                        <CalendarDays size={16} aria-hidden="true" /> {dateFormat.format(new Date(schedule.date))}
+                    </time>
+                )}
+            </header>
             {loadError && (
                 <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-red-400" role="alert">
                     {loadError}
                     <button type="button" onClick={() => setAttempt((value) => value + 1)} className={buttonClass}>Tentar novamente</button>
                 </div>
             )}
-            {!workouts && !loadError && <p role="status" className="text-sm text-slate-400">Carregando treinos…</p>}
-            {workouts?.length === 0 && <p className="text-sm text-slate-400">Importe uma planilha de treino para começar.</p>}
+            {!schedule && !loadError && <p role="status" className="text-sm text-slate-400">Buscando seu treino do dia…</p>}
+            {schedule?.workouts.length === 0 && !schedule.recordedWorkoutName && (
+                <p className="text-sm text-slate-400">Importe uma planilha de treino para começar.</p>
+            )}
+            {schedule?.isDayCompleted && (
+                <div role="status" className="mb-5 flex items-start gap-3 rounded-xl bg-success-soft p-4 text-success">
+                    <CheckCircle2 size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <div>
+                        <p className="font-semibold">{schedule.recordedWorkoutName} concluído hoje</p>
+                        <p className="text-sm">O próximo treino fica disponível amanhã.</p>
+                    </div>
+                </div>
+            )}
+            {schedule && !schedule.isDayCompleted && !workout && schedule.workouts.length > 0 && (
+                <p className="mb-5 text-sm text-slate-400">Nenhum treino está disponível para registro hoje.</p>
+            )}
+            {schedule?.workouts.length > 0 && <WorkoutSequence schedule={schedule} />}
+
+            {feedback && (
+                <p role={feedback.error ? 'alert' : 'status'} className={`my-4 text-sm ${feedback.error ? 'text-red-400' : 'text-success'}`}>
+                    {feedback.text}
+                </p>
+            )}
 
             {workout && (
-                <fieldset disabled={saving} className="min-w-0">
-                    <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Escolher treino">
-                        {workouts.map((item) => (
-                            <button
-                                type="button"
-                                key={item.id}
-                                aria-pressed={item.id === workout.id}
-                                onClick={() => {
-                                    setActiveId(item.id);
-                                    setFeedback(null);
-                                }}
-                                className={item.id === workout.id ? primaryClass : buttonClass}
-                            >
-                                {item.name}
-                            </button>
-                        ))}
-                    </div>
-
-                    <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <fieldset disabled={saving || loading} className="mt-5 min-w-0">
+                    <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
                         {[
-                            ['Foco', workout.focus ?? '—'],
                             ['Exercícios concluídos', `${completedExercises} de ${workout.exercises.length}`],
                             ['Séries e cardios registrados', `${completedRows.length} de ${rows.length}`],
                             ['Volume total', `${numberFormat.format(volume)} kg`],
@@ -317,12 +336,6 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                         ))}
                     </div>
 
-                    {feedback && (
-                        <p role={feedback.error ? 'alert' : 'status'} className={`mt-4 text-sm ${feedback.error ? 'text-red-400' : 'text-success'}`}>
-                            {feedback.text}
-                        </p>
-                    )}
-
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
                         <p className="text-sm text-slate-400">Registre pelo menos uma atividade de cada exercício para concluir o treino.</p>
                         <button type="button" onClick={finishWorkout} disabled={saving || !completedRows.length} className={primaryClass}>
@@ -331,6 +344,35 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                     </div>
                 </fieldset>
             )}
+        </section>
+    );
+}
+
+function WorkoutSequence({ schedule }) {
+    const completed = schedule.workouts.filter((workout) => workout.isCompleted).length;
+    return (
+        <section className="rounded-xl border border-slate-800 bg-slate-950/55 p-4" aria-label="Sequência de treinos">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">Sua sequência</h3>
+                <p className="text-sm text-slate-400">{completed} de {schedule.workouts.length} concluídos no ciclo</p>
+            </div>
+            <ol className="flex flex-wrap gap-2">
+                {schedule.workouts.map(({ id, name, isCompleted }) => {
+                    const available = id === schedule.availableWorkoutId;
+                    const Icon = isCompleted ? CheckCircle2 : Circle;
+                    return (
+                        <li key={id} className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm ${available
+                            ? 'bg-accent-soft font-semibold text-accent'
+                            : isCompleted ? 'bg-success-soft text-success' : 'text-slate-400'}`}>
+                            <Icon size={15} aria-hidden="true" />
+                            {name}
+                            <span className={available ? 'text-xs' : 'sr-only'}>
+                                {available ? 'Hoje' : isCompleted ? 'Concluído' : 'Aguardando'}
+                            </span>
+                        </li>
+                    );
+                })}
+            </ol>
         </section>
     );
 }

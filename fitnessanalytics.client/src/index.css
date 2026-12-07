@@ -1,31 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-    --color-accent: #bdd1e4;
-    --color-accent-soft: #2c3e51;
-    --color-accent-fill: #b6cce1;
-    --color-accent-hover: #cbdced;
-    --color-on-accent: #172d43;
-    --color-success: #b9d3c4;
-    --color-success-soft: #293f3b;
-    --color-chart-weight: #9ab7d3;
-    --color-chart-fat: #cbb58f;
-    --color-chart-muscle: #a4c4b5;
-    --color-chart-waist: #c1b3cd;
-    --color-chart-plan: #8a9bab;
+    --color-accent: #d0c7f6;
+    --color-accent-soft: #352e4c;
+    --color-accent-fill: #c6b9f0;
+    --color-accent-hover: #d8cdfb;
+    --color-on-accent: #271e3d;
+    --color-success: #b7dfcc;
+    --color-success-soft: #263a38;
+    --color-chart-weight: #c2b1eb;
+    --color-chart-fat: #dfbf92;
+    --color-chart-muscle: #9dcdbf;
+    --color-chart-waist: #d5a7bc;
+    --color-chart-plan: #8e8ba8;
 }
 
 :root {
     color-scheme: dark;
-    --color-slate-950: #171d24;
-    --color-slate-900: #202831;
-    --color-slate-800: #38444f;
-    --color-slate-700: #566775;
-    --color-slate-500: #a3b3bf;
-    --color-slate-400: #bac7d1;
-    --color-slate-300: #cbd5dd;
-    --color-slate-200: #dce4ea;
-    --color-white: #f1f4f6;
+    --color-slate-950: #15141d;
+    --color-slate-900: #211f2d;
+    --color-slate-800: #393549;
+    --color-slate-700: #5c5670;
+    --color-slate-500: #ada7bc;
+    --color-slate-400: #c3bdcf;
+    --color-slate-300: #d3cedd;
+    --color-slate-200: #e3deec;
+    --color-white: #f5f2fa;
     --color-amber-300: #e2ca9e;
     --color-amber-400: #ddc296;
     --color-rose-300: #efbdc2;
@@ -34,7 +34,7 @@
     --color-red-400: #e8afb5;
 }
 
-:root[data-theme="light"] {
+:root:not([data-theme="dark"]) {
     color-scheme: light;
     --color-slate-950: #f4f3ef;
     --color-slate-900: #fffefa;
@@ -79,17 +79,51 @@
         outline-offset: 2px;
     }
 
+    main {
+        scroll-margin-top: 5rem;
+    }
+
     :where(td, time, dd) {
         font-variant-numeric: tabular-nums;
     }
 }
 
 @layer components {
+    .app-shell {
+        background: radial-gradient(
+            ellipse 54rem 32rem at 88% 0%,
+            color-mix(in srgb, var(--color-accent-soft), transparent 36%),
+            transparent
+        ), var(--color-slate-950);
+    }
+
+    .app-toolbar,
+    .app-navigation {
+        background: var(--color-slate-900);
+    }
+
+    .app-toolbar {
+        background: color-mix(in srgb, var(--color-slate-900), transparent 9%);
+        backdrop-filter: blur(14px);
+        padding-top: env(safe-area-inset-top);
+    }
+
+    @media (width < 64rem) {
+        .app-navigation {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .app-main {
+            padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+        }
+    }
+
     .page-content {
-        @apply mx-auto w-full max-w-7xl space-y-6 px-4 pb-10 pt-5 sm:px-8 sm:pt-7 lg:px-10;
+        @apply mx-auto w-full max-w-7xl space-y-6 px-4 pb-10 pt-7 sm:px-8 lg:px-10 lg:pt-9;
     }
 
     .section-panel {
-        @apply min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-6;
+        @apply min-w-0 rounded-[1.25rem] border border-slate-800 bg-slate-900 p-4 sm:p-6;
+        box-shadow: 0 10px 30px -26px color-mix(in srgb, var(--color-white), transparent 38%);
     }
 }

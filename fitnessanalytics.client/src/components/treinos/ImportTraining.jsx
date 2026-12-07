@@ -89,7 +89,7 @@ export default function ImportTraining({ onImported }) {
     }
 
     return (
-        <section className="section-panel">
+        <section id="importar-treinos" className="section-panel scroll-mt-20">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-2">

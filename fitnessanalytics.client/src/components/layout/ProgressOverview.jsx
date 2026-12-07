@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Scale, Flame, Beef, Dumbbell } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { getEvaluations } from '../../service/body';
-import { toLocalDate } from '../../service/dates';
+import { workoutDates } from '../../service/dates';
 import { getCurrentDiet } from '../../service/nutrition';
 import { getWorkoutAdherence } from '../../service/workouts';
 import PageHeading from './PageHeading';
@@ -22,13 +22,11 @@ export default function ProgressOverview() {
     useEffect(() => {
         const controller = new AbortController();
         const { signal } = controller;
-        const today = new Date();
-        const start = new Date(today);
-        start.setDate(today.getDate() - 29);
+        const dates = workoutDates(30);
         const requests = [
             getEvaluations(signal),
             getCurrentDiet(signal),
-            getWorkoutAdherence(toLocalDate(start), toLocalDate(today), signal),
+            getWorkoutAdherence(dates[0].toISOString().slice(0, 10), dates.at(-1).toISOString().slice(0, 10), signal),
         ];
 
         Promise.allSettled(requests).then(([evaluations, diet, workouts]) => {
@@ -42,17 +40,25 @@ export default function ProgressOverview() {
     const weightHistory = (overview?.evaluations.value ?? []).slice(0, 8).reverse();
     const latest = weightHistory.at(-1);
     const diet = overview?.diet.value;
-    const workoutDays = overview?.workouts.value?.days.length;
+    const workoutDays = overview?.workouts.value?.completedDays;
     const metrics = [
         { title: 'Último peso', value: metricValue(latest?.weightKg, 'kg'), description: latest ? `Medido em ${fullDate.format(new Date(latest.date))}` : 'Sem pesagens', icon: Scale, to: '/peso' },
         { title: 'Calorias diárias', value: metricValue(diet?.dailyCalories ?? null, 'kcal'), description: 'Meta da dieta atual', icon: Flame, to: '/alimentacao' },
         { title: 'Proteína diária', value: metricValue(diet?.proteinGoalG || null, 'g'), description: 'Meta da dieta atual', icon: Beef, to: '/alimentacao' },
-        { title: 'Dias com treino', value: metricValue(workoutDays), description: 'Últimos 30 dias', icon: Dumbbell, to: '/treinos' },
+        { title: 'Dias com treino concluído', value: metricValue(workoutDays), description: 'Últimos 30 dias', icon: Dumbbell, to: '/treinos' },
     ];
 
     return (
         <div className="page-content">
-            <PageHeading title="Visão geral" description="Seu peso mais recente, as metas da dieta e os dias com treino registrado." />
+            <PageHeading
+                title="Visão geral"
+                description="Seu peso mais recente, as metas da dieta e os treinos concluídos."
+                actions={(
+                    <Link to="/treinos" className="inline-flex items-center gap-2 rounded-xl bg-accent-fill px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">
+                        <Dumbbell size={17} aria-hidden="true" /> Abrir treino do dia
+                    </Link>
+                )}
+            />
             {loading && <p className="text-sm text-slate-400" role="status">Carregando indicadores…</p>}
             {hasError && <p className="text-sm text-rose-300" role="alert">Alguns indicadores não puderam ser carregados.</p>}
             <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores">

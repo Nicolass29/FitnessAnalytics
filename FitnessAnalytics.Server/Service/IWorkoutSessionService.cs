@@ -8,6 +8,7 @@ public interface IWorkoutSessionService
     Task<WorkoutSessionResponse> CreateAsync(
         WorkoutSessionRequest request,
         CancellationToken ct);
+    Task<WorkoutScheduleResponse> GetScheduleAsync(CancellationToken ct);
     Task<WorkoutAdherenceResponse> GetAdherenceAsync(
       DateOnly startDate,
       DateOnly endDate,
