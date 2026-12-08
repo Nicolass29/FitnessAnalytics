@@ -8,6 +8,7 @@ const strengthFields = [
     { name: 'reps', label: 'Repetições', positiveInteger: true },
 ];
 
+
 const cardioFields = [
     { name: 'durationSeconds', label: 'Duração (s)', positiveInteger: true },
     { name: 'distanceKm', label: 'Distância (km)', optional: true },
@@ -170,6 +171,8 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
     const [loadError, setLoadError] = useState('');
     const [feedback, setFeedback] = useState(null);
     const [saving, setSaving] = useState(false);
+    const [selectedWorkoutId, setSelectedWorkoutId] = useState(null);
+
 
     useEffect(() => {
         const controller = new AbortController();
@@ -188,7 +191,8 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
     }, [revision, attempt]);
 
     const schedule = data?.schedule;
-    const workout = data?.workouts.find((item) => item.id === schedule.availableWorkoutId);
+    const activeWorkoutId = selectedWorkoutId ?? schedule?.availableWorkoutId;
+    const workout = data?.workouts.find((item) => item.id === activeWorkoutId);
     const draftKey = workout && `${schedule.date}/${workout.versionId}`;
     const serverLogs = workout && initialLogs(workout.exercises, schedule.savedSets);
     const logs = workout && (draft?.key === draftKey ? draft.logs : serverLogs);
@@ -300,7 +304,9 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
             {schedule && !schedule.isDayCompleted && !workout && schedule.workouts.length > 0 && (
                 <p className="mb-5 text-sm text-slate-400">Nenhum treino está disponível para registro hoje.</p>
             )}
-            {schedule?.workouts.length > 0 && <WorkoutSequence schedule={schedule} />}
+            {schedule?.workouts.length > 0 && (
+                <WorkoutSequence schedule={schedule} activeId={activeWorkoutId} onSelect={setSelectedWorkoutId} />
+            )}
 
             {feedback && (
                 <p role={feedback.error ? 'alert' : 'status'} className={`my-4 text-sm ${feedback.error ? 'text-red-400' : 'text-success'}`}>
@@ -348,7 +354,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
     );
 }
 
-function WorkoutSequence({ schedule }) {
+function WorkoutSequence({ schedule, activeId, onSelect }) {
     const completed = schedule.workouts.filter((workout) => workout.isCompleted).length;
     return (
         <section className="rounded-xl border border-slate-800 bg-slate-950/55 p-4" aria-label="Sequência de treinos">
@@ -358,17 +364,23 @@ function WorkoutSequence({ schedule }) {
             </div>
             <ol className="flex flex-wrap gap-2">
                 {schedule.workouts.map(({ id, name, isCompleted }) => {
-                    const available = id === schedule.availableWorkoutId;
+                    const selected = id === activeId;
+                    const suggested = id === schedule.availableWorkoutId;
                     const Icon = isCompleted ? CheckCircle2 : Circle;
                     return (
-                        <li key={id} className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm ${available
-                            ? 'bg-accent-soft font-semibold text-accent'
-                            : isCompleted ? 'bg-success-soft text-success' : 'text-slate-400'}`}>
-                            <Icon size={15} aria-hidden="true" />
-                            {name}
-                            <span className={available ? 'text-xs' : 'sr-only'}>
-                                {available ? 'Hoje' : isCompleted ? 'Concluído' : 'Aguardando'}
-                            </span>
+                        <li key={id}>
+                            <button
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => onSelect(id)}
+                                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm ${selected
+                                    ? 'bg-accent-soft font-semibold text-accent'
+                                    : isCompleted ? 'bg-success-soft text-success' : 'text-slate-400 hover:bg-slate-800'}`}
+                            >
+                                <Icon size={15} aria-hidden="true" />
+                                {name}
+                                {suggested && <span className="text-xs">Sugerido</span>}
+                            </button>
                         </li>
                     );
                 })}
