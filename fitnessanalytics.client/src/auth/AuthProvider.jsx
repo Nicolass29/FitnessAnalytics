@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../service/Api';
+import { useNavigate } from 'react-router-dom';
+import { api, getApiError } from '../service/Api';
 import { AuthContext } from './useAuth';
 
 const anonymousSession = { status: 'anonymous' };
 
 export function AuthProvider({ children }) {
+    const navigate = useNavigate();
     const [session, setSession] = useState({ status: 'loading' });
     const csrfToken = useRef(null);
     const version = useRef(0);
@@ -76,12 +78,26 @@ export function AuthProvider({ children }) {
     }
 
     async function logout() {
+        let token = csrfToken.current;
+        updateSession({ status: 'signingOut' });
+        navigate('/', { replace: true });
+
         let redirectUrl;
         try {
-            const { data } = await api.post('/api/auth/logout');
+            if (session.status === 'logoutError') {
+                const { data } = await api.get('/api/auth/csrf');
+                token = data.csrfToken;
+            }
+            const { data } = await api.post('/api/auth/logout', null, {
+                headers: { 'X-CSRF-Token': token },
+                skipSessionExpiry: true,
+            });
             redirectUrl = data?.redirectUrl;
         } catch (error) {
-            if (error.response?.status !== 401) throw error;
+            if (error.response?.status !== 401) {
+                updateSession({ status: 'logoutError', message: getApiError(error, 'Não foi possível encerrar a sessão.') });
+                return;
+            }
         }
         updateSession(anonymousSession);
         if (redirectUrl) window.location.assign(redirectUrl);

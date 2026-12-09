@@ -8,15 +8,21 @@ import Treinos, { ImportarFicha } from './pages/Treinos';
 import Perfil from './pages/Perfil';
 import MainLayout from './components/layout/MainLayout';
 import { AuthProvider } from './auth/AuthProvider';
+import { useAuth } from './auth/useAuth';
 import ProtectedRoute from './auth/ProtectedRoute';
 import AuthForm from './auth/AuthForm';
+
+function HomeRoute() {
+    const { status } = useAuth();
+    return <MainLayout showNavigation={status === 'authenticated'}><Inicio /></MainLayout>;
+}
 
 function App() {
     return (
         <BrowserRouter>
             <AuthProvider>
                 <Routes>
-                    <Route path="/" element={<MainLayout><Inicio /></MainLayout>} />
+                    <Route path="/" element={<HomeRoute />} />
                     <Route path="/entrar" element={<Navigate replace to="/login" />} />
                     <Route element={<ProtectedRoute guestsOnly />}>
                         <Route path="/login" element={<AuthForm key="login" />} />

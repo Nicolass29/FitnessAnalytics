@@ -21,7 +21,7 @@ export default function CurrentDiet({
         setDownloadError(null);
 
         try {
-            await exportCurrentDiet();
+            if (!(await exportCurrentDiet())) setDownloadError('Nenhuma dieta ativa para exportar.');
         } catch (error) {
             setDownloadError(getApiError(error, 'Não foi possível exportar a dieta.'));
         } finally {
@@ -29,7 +29,8 @@ export default function CurrentDiet({
         }
     }
 
-    const completedCount = diet?.meals.filter((meal) => meal.completedToday).length;
+    const meals = diet?.meals ?? [];
+    const completedCount = meals.filter((meal) => meal.completedToday).length;
 
     return (
         <section className="section-panel">
@@ -61,9 +62,12 @@ export default function CurrentDiet({
                 </div>
             )}
             {!diet && !loading && !error && (
-                <p className="mt-4 text-sm text-slate-400">
-                    Nenhuma dieta ativa. Importe uma planilha para cadastrar sua dieta.
-                </p>
+                <div className="mt-4 space-y-3">
+                    <p className="text-sm text-slate-400">Você ainda não tem uma dieta ativa. Importe uma planilha para definir suas metas e refeições.</p>
+                    <a href="#configurar-dieta" className="inline-flex rounded-xl bg-accent-fill px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">
+                        Configurar dieta
+                    </a>
+                </div>
             )}
 
             {diet && (
@@ -76,7 +80,7 @@ export default function CurrentDiet({
                         <div className="rounded-lg bg-slate-800/70 p-3">
                             <dt className="text-sm text-slate-400">Calorias diárias</dt>
                             <dd className="mt-1 font-medium text-white">
-                                {diet.dailyCalories.toLocaleString('pt-BR')} kcal
+                                {diet.dailyCalories == null ? '—' : `${diet.dailyCalories.toLocaleString('pt-BR')} kcal`}
                             </dd>
                         </div>
                         <div className="rounded-lg bg-slate-800/70 p-3">
@@ -88,16 +92,16 @@ export default function CurrentDiet({
                         <div className="rounded-lg bg-slate-800/70 p-3">
                             <dt className="text-sm text-slate-400">Concluídas hoje</dt>
                             <dd className="mt-1 font-medium text-white">
-                                {completedCount} de {diet.meals.length}
+                                {completedCount} de {meals.length}
                             </dd>
                         </div>
                     </dl>
 
-                    {diet.meals.length === 0 ? (
+                    {meals.length === 0 ? (
                         <p className="text-sm text-slate-400">Nenhuma refeição planejada nesta dieta.</p>
                     ) : (
                         <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800">
-                            {diet.meals.map((meal) => (
+                            {meals.map((meal) => (
                                 <li key={meal.id} className="grid gap-3 px-4 py-4 lg:grid-cols-[minmax(8rem,1fr)_2fr_auto] lg:gap-5">
                                     <div className="min-w-0">
                                         <h3 className="font-semibold">{meal.name}</h3>
@@ -105,7 +109,7 @@ export default function CurrentDiet({
                                             <Clock size={14} aria-hidden="true" /> {meal.time}
                                         </time>
                                     </div>
-                                    {meal.foods.length > 0 ? (
+                                    {meal.foods?.length > 0 ? (
                                         <ul className="list-disc space-y-1 pl-4 text-sm text-slate-300">
                                             {meal.foods.map((food) => <li key={food.id}>{food.description}</li>)}
                                         </ul>

@@ -17,7 +17,7 @@ function formatDate(date) {
 }
 
 export default function DietAdherence({ adherence, error, loading, disabled, onRetry }) {
-    if (!adherence) {
+    if (!adherence?.daily?.length) {
         return (
             <section className="section-panel">
                 <h2 className="flex items-center gap-2 text-xl font-bold text-white">
@@ -42,7 +42,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
         );
     }
 
-    const { eligibleDays, completedDays, percent } = adherence.summary;
+    const { eligibleDays = 0, completedDays = 0, percent = null } = adherence.summary ?? {};
     return (
         <section className="section-panel">
 

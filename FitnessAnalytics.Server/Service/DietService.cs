@@ -2,7 +2,6 @@
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.Diet;
 using FitnessAnalytics.Server.Dtos.DietImport;
-using FitnessAnalytics.Server.Exceptions;
 using FitnessAnalytics.Server.Models;
 using FitnessAnalytics.Server.Services;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +22,7 @@ public class DietService : IDietService
         _currentUser = currentUser;
     }
 
-    public async Task<DietResponse> GetCurrentAsync(CancellationToken ct)
+    public async Task<DietResponse?> GetCurrentAsync(CancellationToken ct)
     {
         var userId = await _currentUser.GetUserIdAsync(ct);
 
@@ -33,9 +32,9 @@ public class DietService : IDietService
                 .ThenInclude(m => m.Foods.OrderBy(f => f.SortOrder))
             .FirstOrDefaultAsync(
                 d => d.UserId == userId && d.IsActive,
-                ct)
-            ?? throw new NotFoundException(
-                "Nenhuma dieta ativa encontrada.");
+                ct);
+
+        if (diet is null) return null;
 
         var today = DateOnly.FromDateTime(DateTime.Today);
 
@@ -143,9 +142,7 @@ public class DietService : IDietService
 
             await transaction.CommitAsync(ct);
 
-            // Recupera a dieta já salva no mesmo formato utilizado
-            // pelo endpoint GET /api/diet/current.
-            return await GetCurrentAsync(ct);
+            return ToResponse(newDiet, []);
         }
         catch (DbUpdateException ex)
         {

@@ -5,8 +5,7 @@ namespace FitnessAnalytics.Server.Service;
 
 public interface IDietService
 {
-    // Histórico do usuário atual, da mais recente para a mais antiga
-    Task<DietResponse> GetCurrentAsync(CancellationToken ct);
+    Task<DietResponse?> GetCurrentAsync(CancellationToken ct);
     // Lança NotFoundException se não existir (ou se for de outro usuário)
     //Task<DietResponse> GetByIdAsync(int id, CancellationToken ct);
 

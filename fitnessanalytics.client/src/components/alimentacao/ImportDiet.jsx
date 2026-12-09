@@ -1,15 +1,22 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, FileSpreadsheet, UploadCloud, X } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { getApiError } from '../../service/Api';
 import { downloadDietTemplate, previewDietImport } from '../../service/nutrition';
 
-export default function ImportDiet({ onImport, disabled }) {
+export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
+    const { hash } = useLocation();
+    const sectionRef = useRef(null);
     const inputRef = useRef(null);
     const [file, setFile] = useState(null);
     const [preview, setPreview] = useState(null);
     const [operation, setOperation] = useState(null);
     const [error, setError] = useState(null);
     const [success, setSuccess] = useState(null);
+
+    useEffect(() => {
+        if (hash === '#configurar-dieta') sectionRef.current?.focus();
+    }, [hash]);
 
     function clearFile() {
         inputRef.current.value = '';
@@ -80,10 +87,11 @@ export default function ImportDiet({ onImport, disabled }) {
     }
 
     return (
-        <section className="section-panel">
+        <section id="configurar-dieta" ref={sectionRef} tabIndex={-1} aria-labelledby="titulo-importar-dieta"
+            className="section-panel scroll-mt-24">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 className="flex items-center gap-2 text-xl font-bold text-white">
+                    <h2 id="titulo-importar-dieta" className="flex items-center gap-2 text-xl font-bold text-white">
                         <FileSpreadsheet size={21} className="text-accent" aria-hidden="true" />
                         Importar nova dieta
                     </h2>
@@ -156,7 +164,7 @@ export default function ImportDiet({ onImport, disabled }) {
                             </li>
                         ))}
                     </ul>
-                    <p className="mt-3 text-sm text-amber-300">Ao confirmar, a dieta anterior será arquivada.</p>
+                    {hasActiveDiet && <p className="mt-3 text-sm text-amber-300">Ao confirmar, a dieta anterior será arquivada.</p>}
                 </div>
             )}
 

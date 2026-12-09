@@ -6,6 +6,10 @@ export default function ProtectedRoute({ guestsOnly = false }) {
     const auth = useAuth();
     const location = useLocation();
 
+    if (auth.status === 'signingOut' || auth.status === 'logoutError') {
+        return <Navigate replace to="/" />;
+    }
+
     if (auth.status === 'loading' || auth.status === 'error') {
         return (
             <MainLayout>
@@ -31,5 +35,5 @@ export default function ProtectedRoute({ guestsOnly = false }) {
         return <Navigate replace to="/login" state={{ from: location.pathname + location.search + location.hash }} />;
     }
 
-    return <MainLayout><Outlet /></MainLayout>;
+    return <MainLayout showNavigation={!guestsOnly}><Outlet /></MainLayout>;
 }

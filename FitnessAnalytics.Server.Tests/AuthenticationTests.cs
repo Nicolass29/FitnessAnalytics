@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using FitnessAnalytics.Server;
 using FitnessAnalytics.Server.Data;
+using FitnessAnalytics.Server.Dtos.Diet;
+using FitnessAnalytics.Server.Dtos.MealLogs;
 using FitnessAnalytics.Server.Models;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
@@ -179,6 +181,41 @@ public sealed class AuthenticationTests
         Assert.Equal(firstEmail, firstSession.Email);
         Assert.Equal("Primeira", firstSession.Nome);
         Assert.Equal(new[] { "reviewer" }, firstSession.Roles);
+
+        using var noDiet = await first.GetAsync("/api/diet/current");
+        Assert.Equal(HttpStatusCode.OK, noDiet.StatusCode);
+        Assert.Null(await noDiet.Content.ReadFromJsonAsync<DietResponse>());
+        using var noAdherence = await first.GetAsync("/api/meal-logs/adherence?days=7");
+        Assert.Equal(HttpStatusCode.OK, noAdherence.StatusCode);
+        var emptyAdherence = (await noAdherence.Content.ReadFromJsonAsync<MealAdherenceResponse>())!;
+        Assert.Equal(7, emptyAdherence.Days);
+        Assert.Empty(emptyAdherence.Daily);
+        Assert.Equal(0, emptyAdherence.MealsPerDay);
+        Assert.Equal(0, emptyAdherence.Summary.Planned);
+        Assert.Null(emptyAdherence.Summary.Percent);
+        using var noExport = await first.GetAsync("/api/diets/current/export");
+        Assert.Equal(HttpStatusCode.OK, noExport.StatusCode);
+        Assert.Null(await noExport.Content.ReadFromJsonAsync<DietResponse>());
+
+        db.Diets.Add(new Diet
+        {
+            UserId = firstAccount.Id,
+            Goal = "Manutenção",
+            DailyCalories = 2000,
+            IsActive = true,
+            Meals = [new Meal { Name = "Almoço", Time = new TimeOnly(12, 0) }]
+        });
+        await db.SaveChangesAsync();
+        var activeDiet = await first.GetFromJsonAsync<DietResponse>("/api/diet/current");
+        Assert.Equal(2000, activeDiet!.DailyCalories);
+        Assert.Single(activeDiet.Meals);
+        var activeAdherence = await first.GetFromJsonAsync<MealAdherenceResponse>("/api/meal-logs/adherence?days=7");
+        Assert.Equal(7, activeAdherence!.Daily.Count);
+        Assert.Equal(1, activeAdherence.MealsPerDay);
+        using var export = await first.GetAsync("/api/diets/current/export");
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", export.Content.Headers.ContentType?.MediaType);
+
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync("/api/test/role")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await first.PostAsync("/api/auth/logout", null)).StatusCode);
         SetCsrf(first, firstSession.CsrfToken);
@@ -189,6 +226,7 @@ public sealed class AuthenticationTests
         Assert.Equal("application/json", forbidden.Content.Headers.ContentType?.MediaType);
         Assert.Null(forbidden.Headers.Location);
         Assert.NotEqual(firstSession.Id, (await second.GetFromJsonAsync<Session>("/api/auth/me"))!.Id);
+        Assert.Null(await second.GetFromJsonAsync<DietResponse>("/api/diet/current"));
         var evaluation = await first.PostAsJsonAsync("/api/evaluations", new { date = "2025-01-01", weightKg = 70 });
         Assert.Equal(HttpStatusCode.Created, evaluation.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await second.GetAsync(evaluation.Headers.Location)).StatusCode);

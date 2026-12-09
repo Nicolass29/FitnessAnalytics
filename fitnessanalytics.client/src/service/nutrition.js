@@ -1,20 +1,13 @@
 import { api, downloadFile } from './Api';
 
-async function getOptional(path, signal, params) {
-    const response = await api.get(path, {
-        signal,
-        params,
-        validateStatus: (status) => status === 200 || status === 404,
-    });
-    return response.status === 404 ? null : response.data;
+export async function getCurrentDiet(signal) {
+    const { data } = await api.get('/api/diet/current', { signal });
+    return data ?? null;
 }
 
-export function getCurrentDiet(signal) {
-    return getOptional('/api/diet/current', signal);
-}
-
-export function getMealAdherence(days = 7, signal) {
-    return getOptional('/api/meal-logs/adherence', signal, { days });
+export async function getMealAdherence(days = 7, signal) {
+    const { data } = await api.get('/api/meal-logs/adherence', { signal, params: { days } });
+    return data ?? null;
 }
 
 export async function completeMeal(mealId) {
@@ -33,7 +26,9 @@ export async function downloadDietTemplate() {
 
 export async function exportCurrentDiet() {
     const response = await api.get('/api/diets/current/export', { responseType: 'blob' });
+    if (response.headers['content-type']?.includes('application/json')) return false;
     downloadFile(response, 'MinhaDieta.xlsx');
+    return true;
 }
 
 async function uploadDiet(path, file) {

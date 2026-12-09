@@ -89,7 +89,7 @@ public class MealLogService : IMealLogService
 
         if (mealIds.Count == 0)
         {
-            throw new NotFoundException("Nenhuma dieta ativa encontrada.");
+            return new MealAdherenceResponse { Days = days, From = from, To = today };
         }
 
         // Quantas refeições foram concluídas em cada data do período

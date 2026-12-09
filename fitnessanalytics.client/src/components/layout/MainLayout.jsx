@@ -14,7 +14,7 @@ function getSavedTheme() {
     }
 }
 
-export default function MainLayout({ children }) {
+export default function MainLayout({ children, showNavigation = false }) {
     const [theme, setTheme] = useState(getSavedTheme);
     const { pathname, hash } = useLocation();
 
@@ -40,12 +40,12 @@ export default function MainLayout({ children }) {
             <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent-fill focus:px-4 focus:py-2 focus:text-on-accent">
                 Ir para o conteúdo
             </a>
-            <Slidebar />
+            {showNavigation && <Slidebar />}
 
-            <div className="min-w-0 lg:ml-64">
-                <Header theme={theme} onThemeChange={changeTheme} />
+            <div className={showNavigation ? 'min-w-0 lg:ml-64' : 'min-w-0'}>
+                <Header theme={theme} onThemeChange={changeTheme} showNavigation={showNavigation} />
 
-                <main id="main-content" tabIndex={-1} className="app-main">
+                <main id="main-content" tabIndex={-1} className={showNavigation ? 'app-main' : undefined}>
                     {children}
                 </main>
             </div>

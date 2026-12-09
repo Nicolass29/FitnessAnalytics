@@ -40,11 +40,13 @@ export default function ProgressOverview() {
     const weightHistory = (overview?.evaluations.value ?? []).slice(0, 8).reverse();
     const latest = weightHistory.at(-1);
     const diet = overview?.diet.value;
+    const noDiet = overview?.diet.status === 'fulfilled' && !diet;
+    const dietDescription = noDiet ? 'Sem dieta ativa' : 'Meta da dieta atual';
     const workoutDays = overview?.workouts.value?.completedDays;
     const metrics = [
         { title: 'Último peso', value: metricValue(latest?.weightKg, 'kg'), description: latest ? `Medido em ${fullDate.format(new Date(latest.date))}` : 'Sem pesagens', icon: Scale, to: '/peso' },
-        { title: 'Calorias diárias', value: metricValue(diet?.dailyCalories ?? null, 'kcal'), description: 'Meta da dieta atual', icon: Flame, to: '/alimentacao' },
-        { title: 'Proteína diária', value: metricValue(diet?.proteinGoalG || null, 'g'), description: 'Meta da dieta atual', icon: Beef, to: '/alimentacao' },
+        { title: 'Calorias diárias', value: metricValue(diet?.dailyCalories, 'kcal'), description: dietDescription, icon: Flame, to: '/alimentacao' },
+        { title: 'Proteína diária', value: metricValue(diet?.proteinGoalG || null, 'g'), description: dietDescription, icon: Beef, to: '/alimentacao' },
         { title: 'Dias com treino concluído', value: metricValue(workoutDays), description: 'Últimos 30 dias', icon: Dumbbell, to: '/treinos' },
     ];
 
@@ -74,6 +76,17 @@ export default function ProgressOverview() {
                     </Link>
                 ))}
             </section>
+            {noDiet && (
+                <section className="section-panel flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h2 className="text-lg font-semibold">Você ainda não tem uma dieta ativa</h2>
+                        <p className="mt-1 text-sm text-slate-400">Configure seu plano de refeições para acompanhar as metas de calorias e proteína aqui.</p>
+                    </div>
+                    <Link to="/alimentacao#configurar-dieta" className="rounded-xl bg-accent-fill px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">
+                        Configurar dieta
+                    </Link>
+                </section>
+            )}
             <section className="section-panel">
                 <h2 className="text-xl font-semibold">Evolução do peso</h2>
                 {weightHistory.length > 0 && (

@@ -58,15 +58,15 @@ export default function Alimentacao() {
                 await completeMeal(meal.id);
             }
 
-            setData((current) => ({
+            setData((current) => current.diet ? ({
                 ...current,
                 diet: {
                     ...current.diet,
-                    meals: current.diet.meals.map((item) => item.id === meal.id
+                    meals: (current.diet.meals ?? []).map((item) => item.id === meal.id
                         ? { ...item, completedToday: !meal.completedToday }
                         : item),
                 },
-            }));
+            }) : current);
             setMealFeedback({
                 text: meal.completedToday ? 'Registro desfeito.' : 'Refeição registrada.',
             });
@@ -119,7 +119,7 @@ export default function Alimentacao() {
                 disabled={saving}
                 onRetry={refresh}
             />
-            <ImportDiet onImport={handleImport} disabled={loading || saving} />
+            <ImportDiet onImport={handleImport} disabled={loading || saving} hasActiveDiet={Boolean(data.diet)} />
         </div>
     );
 }

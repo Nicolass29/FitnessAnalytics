@@ -40,7 +40,6 @@ public class MealLogsController : ControllerBase
     [HttpGet("meal-logs/adherence")]
     [ProducesResponseType(typeof(MealAdherenceResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MealAdherenceResponse>> GetAdherence(
         [FromQuery, Range(1, 90, ErrorMessage = "O período deve estar entre 1 e 90 dias.")] int days = 7,
         CancellationToken ct = default)

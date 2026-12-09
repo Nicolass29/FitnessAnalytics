@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowRight, Dumbbell, FileSpreadsheet } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
 import ExerciseLog from '../components/treinos/ExerciseLog';
 import { initialLogs, readActivity } from '../components/treinos/workoutLog';
 
@@ -12,6 +13,7 @@ const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-
 const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 py-2 font-semibold hover:bg-slate-800';
 
 export default function Inicio() {
+    const { status, message, logout } = useAuth();
     const [session, setSession] = useState(0);
     const [logs, setLogs] = useState(() => initialLogs(exercises, []));
     const [history, setHistory] = useState({});
@@ -46,13 +48,23 @@ export default function Inicio() {
         <div className="page-content">
             <section className="section-panel grid items-center gap-8 sm:p-8 xl:grid-cols-[1.1fr_1fr] xl:p-10">
                 <div>
-                    <h1 className="max-w-lg text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">Sua ficha de treino, pronta para usar na academia.</h1>
-                    <p className="my-5 max-w-lg text-slate-400">Abra seu treino no celular, registre as séries e consulte a carga que usou na última sessão.</p>
-                    <div className="flex flex-wrap gap-3">
-                        <button type="button" onClick={() => showSession(session || 1)} className={primary}>Testar com uma ficha de exemplo <ArrowRight size={16} /></button>
-                        <Link className={secondary} to="/treinos/importar">Importar minha ficha</Link>
-                    </div>
-                    <Link to="/treinos" className="mt-4 inline-block text-sm font-semibold text-accent underline underline-offset-4">Abrir meu treino de hoje</Link>
+                    <h1 className="max-w-xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">Acompanhe sua alimentação e seus treinos</h1>
+                    <p className="my-5 max-w-lg text-slate-400">Planeje refeições, acompanhe calorias e proteína e registre as cargas dos treinos. Veja a evolução do seu peso e os treinos concluídos na visão geral.</p>
+                    {status === 'signingOut' ? (
+                        <p role="status" className="text-sm text-slate-400">Encerrando sessão…</p>
+                    ) : status === 'logoutError' ? (
+                        <div className="space-y-3">
+                            <p role="alert" className="text-sm text-slate-400">{message}</p>
+                            <button type="button" className={primary} onClick={logout}>Tentar sair novamente</button>
+                        </div>
+                    ) : status === 'authenticated' ? (
+                        <Link className={primary} to="/dashboard">Abrir visão geral <ArrowRight size={16} aria-hidden="true" /></Link>
+                    ) : (
+                        <div className="flex flex-wrap gap-3">
+                            <Link className={primary} to="/login">Entrar <ArrowRight size={16} aria-hidden="true" /></Link>
+                            <Link className={secondary} to="/register">Criar conta</Link>
+                        </div>
+                    )}
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950">
                     <div className="flex items-center gap-3 border-b border-slate-800 bg-accent-soft p-4 text-accent">
@@ -63,6 +75,10 @@ export default function Inicio() {
                         <thead className="text-slate-400"><tr>{['Exercício', 'Séries', 'Repetições'].map((label) => <th key={label} scope="col" className="px-3 py-3">{label}</th>)}</tr></thead>
                         <tbody>{exercises.map((exercise) => <tr key={exercise.id} className="border-t border-slate-800"><th scope="row" className="px-3 py-3 font-medium">{exercise.name}</th><td className="px-3">{exercise.targetSets}</td><td className="px-3">{exercise.targetReps}</td></tr>)}</tbody>
                     </table>
+                    <button type="button" onClick={() => showSession(session || 1)}
+                        className="m-3 min-h-11 rounded-lg px-3 text-sm font-semibold text-accent underline underline-offset-4">
+                        Testar ficha de exemplo
+                    </button>
                 </div>
             </section>
             {session > 0 && (
@@ -86,7 +102,7 @@ export default function Inicio() {
                     ))}
                     <div className="flex flex-wrap gap-3">
                         <button type="button" disabled={!hasSets} className={secondary} onClick={nextSession}>Ver próxima sessão <ArrowRight size={16} /></button>
-                        <Link to="/treinos/importar" className={primary}>Importar minha ficha</Link>
+                        {status === 'authenticated' && <Link to="/treinos/importar" className={primary}>Importar minha ficha</Link>}
                     </div>
                 </section>
             )}

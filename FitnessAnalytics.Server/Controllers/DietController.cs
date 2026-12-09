@@ -25,12 +25,12 @@ public class DietController : ControllerBase
 
     // GET: api/diet/current
     [HttpGet("current")]
-    public async Task<ActionResult<DietResponse>> GetCurrent(
+    public async Task<ActionResult<DietResponse?>> GetCurrent(
         CancellationToken ct)
     {
         var diet = await _dietService.GetCurrentAsync(ct);
 
-        return Ok(diet);
+        return new JsonResult(diet);
     }
 
     // GET: api/diets/current/export
@@ -40,6 +40,7 @@ public class DietController : ControllerBase
     {
         // Busca a dieta ativa do usuário atual.
         var diet = await _dietService.GetCurrentAsync(ct);
+        if (diet is null) return new JsonResult(null);
 
         // Gera o Excel com os dados reais.
         var file = _dietSpreadsheetService.ExportDiet(diet);
