@@ -28,7 +28,7 @@ export default function ProtectedRoute({ guestsOnly = false }) {
     }
 
     if (guestsOnly && auth.status === 'authenticated') {
-        return <Navigate replace to={location.state?.from || '/treinos'} />;
+        return <Navigate replace to={location.state?.from || '/dashboard'} />;
     }
 
     if (!guestsOnly && auth.status === 'anonymous') {

@@ -28,6 +28,8 @@ public sealed class AuthController(
     LoginProvider? provider = null,
     GoogleLoginConfiguration? google = null) : ControllerBase
 {
+    private const string DefaultSignedInPath = "/dashboard";
+
     [AllowAnonymous, HttpGet("csrf")]
     public IActionResult Csrf() => Ok(new { csrfToken = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
 
@@ -115,7 +117,7 @@ public sealed class AuthController(
     public IActionResult ExternalLogin([FromQuery] string? returnUrl)
     {
         if (provider is null) return NotFound();
-        var destination = Url.IsLocalUrl(returnUrl) ? returnUrl! : "/treinos";
+        var destination = Url.IsLocalUrl(returnUrl) ? returnUrl! : DefaultSignedInPath;
         if (User.Identity?.IsAuthenticated == true) return LocalRedirect(destination);
         return Challenge(new AuthenticationProperties { RedirectUri = destination }, OpenIdConnectDefaults.AuthenticationScheme);
     }
@@ -124,7 +126,7 @@ public sealed class AuthController(
     public IActionResult GoogleLogin([FromQuery] string? returnUrl)
     {
         if (google is null) return NotFound();
-        var destination = Url.IsLocalUrl(returnUrl) ? Url.Content(returnUrl)! : "/dashboard";
+        var destination = Url.IsLocalUrl(returnUrl) ? Url.Content(returnUrl)! : DefaultSignedInPath;
         if (User.Identity?.IsAuthenticated == true) return GoogleRedirect(destination);
         return GoogleChallenge(destination);
     }
@@ -194,7 +196,7 @@ public sealed class AuthController(
         }
 
         var destination = properties.GetString(FitnessGoogleAuthentication.Destination);
-        return GoogleRedirect(Url.IsLocalUrl(destination) ? Url.Content(destination)! : "/dashboard");
+        return GoogleRedirect(Url.IsLocalUrl(destination) ? Url.Content(destination)! : DefaultSignedInPath);
     }
 
     private IActionResult GoogleChallenge(string destination, string? userId = null)

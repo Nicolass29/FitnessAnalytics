@@ -67,9 +67,12 @@ public sealed class AuthenticationTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/users/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/workouts/bringAll")).StatusCode);
 
-        async Task<HttpResponseMessage> Login(HttpClient client, string subject, string email, bool verified = true)
+        async Task<HttpResponseMessage> Login(HttpClient client, string subject, string email, bool verified = true,
+            string? returnUrl = "/treinos/importar")
         {
-            var start = await client.GetAsync("/api/auth/login?returnUrl=/treinos/importar");
+            var start = await client.GetAsync(returnUrl is null
+                ? "/api/auth/login"
+                : QueryHelpers.AddQueryString("/api/auth/login", "returnUrl", returnUrl));
             var query = QueryHelpers.ParseQuery(start.Headers.Location!.Query);
             Assert.Equal("S256", query["code_challenge_method"].ToString());
             Assert.Equal(Origin + "api/auth/callback", query["redirect_uri"].ToString());
@@ -104,7 +107,7 @@ public sealed class AuthenticationTests
         Assert.Equal("/login?erro=cadastro", (await Login(first, "unrelated", "second@example.test")).Headers.Location?.OriginalString);
         Assert.Equal("/login?erro=cadastro", (await Login(first, "unverified", "new@example.test", false)).Headers.Location?.OriginalString);
         Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/users/me")).StatusCode);
-        await Login(first, "first", "first@example.test");
+        Assert.Equal("/dashboard", (await Login(first, "first", "first@example.test", returnUrl: null)).Headers.Location?.OriginalString);
         Assert.Equal(profile.name, (await first.GetFromJsonAsync<Profile>("/api/users/me"))!.Name);
     }
 

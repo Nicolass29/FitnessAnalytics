@@ -103,7 +103,7 @@ export default function AuthForm({ registration = false }) {
                 </Link>
                 {!registration && providers?.externalLoginAvailable && (
                     <a className="block font-semibold text-accent underline"
-                        href={api.getUri({ url: '/api/auth/login', params: { returnUrl: from || '/treinos' } })}>
+                        href={api.getUri({ url: '/api/auth/login', params: { returnUrl: from } })}>
                         Entrar com Auth0
                     </a>
                 )}
