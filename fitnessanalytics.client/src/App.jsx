@@ -7,13 +7,15 @@ import Alimentacao from './pages/Alimentacao';
 import Treinos, { ImportarFicha } from './pages/Treinos';
 import Perfil from './pages/Perfil';
 // import Analises from './pages/Analises';
-import MainLayout from '../src/components/layout/MainLayout';
+import MainLayout from './components/layout/MainLayout';
+import PrivateLayout from './components/layout/PrivateLayout';
 function App() {
     return (
         <BrowserRouter>
-            <MainLayout>
-                <Routes>
-                    <Route path="/" element={<Inicio />} />
+            <Routes>
+                <Route path="/" element={<MainLayout><Inicio /></MainLayout>} />
+                <Route element={<PrivateLayout />}>
+                    <Route path="/entrar" element={null} />
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/peso" element={<Peso />} />
                     <Route path="/alimentacao" element={<Alimentacao />} />
@@ -21,8 +23,8 @@ function App() {
                     <Route path="/treinos/importar" element={<ImportarFicha />} />
                     <Route path="/perfil" element={<Perfil />} />
                     {/*            <Route path="/analises" element={<Analises />} /> */}
-                </Routes>
-            </MainLayout>
+                </Route>
+            </Routes>
         </BrowserRouter>
     );
 }

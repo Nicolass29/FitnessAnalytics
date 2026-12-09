@@ -11,8 +11,6 @@ public enum Sex
 
 // ---------------------------------------------------------------
 // USUÁRIO
-// Nesta fase não guarda senha. Quando entrar a autenticação,
-// este usuário passa a estender o ASP.NET Core Identity.
 // ---------------------------------------------------------------
 
 [Table("users")]
@@ -30,6 +28,14 @@ public class User
     public List<Diet> Diets { get; set; } = new();
     public List<Workout> Workouts { get; set; } = new();
     public List<WorkoutSession> WorkoutSessions { get; set; } = new();
+}
+
+public sealed class UserIdentity
+{
+    public required string Issuer { get; set; }
+    public required string Subject { get; set; }
+    public int UserId { get; set; }
+    public required User User { get; set; }
 }
 
 // ---------------------------------------------------------------

@@ -1,6 +1,7 @@
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Middleware;
-using FitnessAnalytics.Server.Models;
+using FitnessAnalytics.Server.Authentication;
+using Microsoft.AspNetCore.Mvc;
 using FitnessAnalytics.Server.Service;
 using FitnessAnalytics.Server.Services;
 using Microsoft.EntityFrameworkCore;
@@ -16,40 +17,30 @@ namespace FitnessAnalytics.Server
             builder.Services.AddProblemDetails();
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-            // O usuário "fixo" só existe em desenvolvimento. Em produção, sem
-            // autenticação implementada, a aplicação falha em vez de expor dados.
-            if (builder.Environment.IsDevelopment())
-            {
-                builder.Services.AddScoped<ICurrentUserService, DevCurrentUserService>();
-                builder.Services.AddScoped<IUserService, UserService>();
-                builder.Services.AddScoped<IEvaluationService, EvaluationService>();
-                builder.Services.AddScoped<IDietService, DietService>();
-                builder.Services.AddScoped<IBodyAnalysisService, BodyAnalysisService>();
-                builder.Services.AddScoped<IMealLogService, MealLogService>();
-                builder.Services.AddScoped<IDietSpreadsheetService, DietSpreadsheetService>();
-                builder.Services.AddScoped<IWorkoutService, WorkoutService>();
-                builder.Services.AddScoped<IWorkoutSessionService, WorkoutSessionService>();
-                builder.Services.AddScoped<IWorkoutSpreadsheetService, WorkoutSpreadsheetService>();
-                builder.Services.AddScoped<IWorkoutImportService, WorkoutImportService>();
-            }
+            builder.Services.AddFitnessAuthentication(builder.Configuration);
+            builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+            builder.Services.AddScoped<IdentityRegistration>();
+            builder.Services.AddScoped<IUserService, UserService>();
+            builder.Services.AddScoped<IEvaluationService, EvaluationService>();
+            builder.Services.AddScoped<IDietService, DietService>();
+            builder.Services.AddScoped<IBodyAnalysisService, BodyAnalysisService>();
+            builder.Services.AddScoped<IMealLogService, MealLogService>();
+            builder.Services.AddScoped<IDietSpreadsheetService, DietSpreadsheetService>();
+            builder.Services.AddScoped<IWorkoutService, WorkoutService>();
+            builder.Services.AddScoped<IWorkoutSessionService, WorkoutSessionService>();
+            builder.Services.AddScoped<IWorkoutSpreadsheetService, WorkoutSpreadsheetService>();
+            builder.Services.AddScoped<IWorkoutImportService, WorkoutImportService>();
 
-            // add Services to the container.
             AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
             builder.Services.AddDbContext<ApiContext>(options =>
                 options.UseNpgsql(connectionString)
                     .UseSnakeCaseNamingConvention());
-            var corsPolicy = "default";
-            builder.Services.AddCors(options =>
+            builder.Services.AddControllersWithViews(options =>
             {
-                options.AddPolicy(corsPolicy, policy =>
-                {
-                    policy.AllowAnyOrigin()
-                            .AllowAnyHeader()
-                            .AllowAnyMethod();
-                });
+                options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+                options.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
             });
-            builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
 
@@ -71,11 +62,12 @@ namespace FitnessAnalytics.Server
                 app.UseSwaggerUI();
             }
             app.UseHttpsRedirection();
-            app.UseCors(corsPolicy);
             app.UseDefaultFiles();
             app.UseStaticFiles();
             app.UseExceptionHandler();
-            app.MapControllers();
+            app.UseAuthentication();
+            app.UseAuthorization();
+            app.MapControllers().RequireAuthorization();
             app.MapFallbackToFile("/index.html");
             await app.RunAsync();
         }
@@ -87,20 +79,9 @@ namespace FitnessAnalytics.Server
                 throw new InvalidOperationException("Configure ConnectionStrings:DefaultConnection antes de inicializar o banco.");
             }
 
-            var email = configuration["DevUser:Email"]?.Trim().ToLowerInvariant();
-            if (string.IsNullOrEmpty(email))
-            {
-                throw new InvalidOperationException("Configure DevUser:Email antes de inicializar o banco.");
-            }
-
             await using var scope = services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
             await db.Database.EnsureCreatedAsync();
-            if (!await db.Users.AnyAsync(user => user.Email.ToLower() == email))
-            {
-                db.Users.Add(new User { Name = "Usuário demo", Email = email });
-                await db.SaveChangesAsync();
-            }
 
             Console.WriteLine("Banco de desenvolvimento pronto.");
         }

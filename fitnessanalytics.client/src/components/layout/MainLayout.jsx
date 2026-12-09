@@ -14,7 +14,7 @@ function getSavedTheme() {
     }
 }
 
-export default function MainLayout({ children }) {
+export default function MainLayout({ children, csrfToken }) {
     const [theme, setTheme] = useState(getSavedTheme);
     const { pathname, hash } = useLocation();
 
@@ -43,7 +43,7 @@ export default function MainLayout({ children }) {
             <Slidebar />
 
             <div className="min-w-0 lg:ml-64">
-                <Header theme={theme} onThemeChange={changeTheme} />
+                <Header theme={theme} onThemeChange={changeTheme} csrfToken={csrfToken} />
 
                 <main id="main-content" tabIndex={-1} className="app-main">
                     {children}

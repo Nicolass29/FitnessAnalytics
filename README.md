@@ -23,52 +23,66 @@ Capturas do ambiente de desenvolvimento com dados fictícios.
 | --- | --- | --- |
 | [![Resumo de medidas e análise corporal](docs/imagens/peso-e-medidas.png)](docs/imagens/peso-e-medidas.png) | [![Dieta atual e registro de refeições](docs/imagens/alimentacao.png)](docs/imagens/alimentacao.png) | [![Plano de treino com exercícios e registro de séries](docs/imagens/treinos.png)](docs/imagens/treinos.png) |
 
-## Executar localmente
+## Autenticação e banco de dados
 
-Você precisa do SDK .NET 10, do Node.js 22.12+ ou 24 e de um servidor PostgreSQL.
+A página inicial e a ficha de exemplo são públicas. O importador e as telas pessoais exigem login. O ASP.NET Core usa Auth0 Universal Login, OpenID Connect com PKCE e uma sessão HTTPS com cookie `HttpOnly`. O React recebe um token antifalsificação para enviar formulários e alterações à API. [OpenID Connect no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0)
 
-1. Crie um banco PostgreSQL vazio para desenvolvimento, como `fitnessanalytics_dev`. O usuário da conexão precisa de permissão para criar tabelas nesse banco.
-2. Na raiz do projeto, configure a conexão, inicialize o banco e inicie a API. Os exemplos abaixo usam PowerShell.
+### Configurar o Auth0
 
-   ```powershell
-   $env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=fitnessanalytics_dev;Username=postgres;Password=SUA_SENHA"
+Crie uma **Regular Web Application** no seu tenant e habilite a conexão de usuários desejada. Use o método de autenticação **POST** no endpoint de token. Configure a verificação de e-mail para novos cadastros e habilite a política de MFA desejada no tenant. O primeiro acesso exige e-mail verificado. [Aplicações web no Auth0](https://developer.auth0.com/resources/get-started/web-app/aspnet-core)
 
-   dotnet run --project FitnessAnalytics.Server --launch-profile http -- --init-dev-db
-   dotnet run --project FitnessAnalytics.Server --launch-profile http
-   ```
+| Configuração no Auth0 | Desenvolvimento |
+| --- | --- |
+| Allowed Callback URLs | `https://localhost:61869/api/auth/callback` |
+| Allowed Logout URLs | `https://localhost:61869/` |
 
-   O comando `--init-dev-db` cria o esquema em um banco vazio e cadastra o usuário de desenvolvimento definido em `FitnessAnalytics.Server/appsettings.Development.json`. Ele pode ser repetido no mesmo banco sem duplicar o usuário. Para usar um banco existente, o esquema deve corresponder ao modelo atual.
+Em produção, cadastre as URLs HTTPS equivalentes com o domínio público. Sirva o frontend e `/api` na mesma origem, encaminhando também `/api/auth/callback` à API. O logout encerra a sessão local e redireciona ao Auth0. [Logout no Auth0](https://auth0.com/docs/authenticate/login/logout/redirect-users-after-logout)
 
-3. Abra outro terminal na raiz do projeto e inicie o frontend.
+### Executar localmente
 
-   ```powershell
-   cd fitnessanalytics.client
-   npm ci
-   $env:VITE_DEV_HTTPS = "false"
-   npm run dev
-   ```
+Você precisa do SDK .NET 10, Node.js 22.12+ ou 24 e PostgreSQL. Na raiz do projeto, configure os valores abaixo com **user-secrets** em desenvolvimento. Substitua os exemplos pelos dados locais. Em produção, use o gerenciador de segredos da hospedagem ou as variáveis `Auth0__Authority`, `Auth0__ClientId`, `Auth0__ClientSecret`, `Auth0__PublicOrigin` e `ConnectionStrings__DefaultConnection`. Persista as chaves do ASP.NET Core Data Protection e compartilhe-as entre réplicas da API.
 
-4. Abra o [Fitness Analytics](http://localhost:61869). A [documentação interativa da API](http://localhost:5032/swagger) mostra as rotas e os formatos das requisições.
+```powershell
+dotnet dev-certs https --trust
+dotnet user-secrets set "Auth0:Authority" "https://SEU-TENANT.auth0.com" --project FitnessAnalytics.Server
+dotnet user-secrets set "Auth0:ClientId" "SEU_CLIENT_ID" --project FitnessAnalytics.Server
+dotnet user-secrets set "Auth0:ClientSecret" "SEU_CLIENT_SECRET" --project FitnessAnalytics.Server
+dotnet user-secrets set "Auth0:PublicOrigin" "https://localhost:61869" --project FitnessAnalytics.Server
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=fitnessanalytics_dev;Username=SEU_USUARIO;Password=SUA_SENHA" --project FitnessAnalytics.Server
+```
 
-O Vite encaminha as requisições de `/api` para a API. Se a porta do backend mudar, defina `VITE_API_PROXY_TARGET` no terminal do frontend antes de iniciar o Vite. O perfil `https` usa a API na porta `7112` e requer o certificado de desenvolvimento do .NET.
+**Banco existente.** Aplique a migração aditiva com um usuário que tenha permissão de criar a tabela. Ajuste host, usuário e banco ao seu ambiente. Se a senha de conexão que esteve no histórico do Git ainda estiver ativa, faça a rotação no Postgres e atualize o segredo da API.
 
-Nesta versão, o ambiente Development usa uma conta local definida em `DevUser:Email`. Mantenha a API de desenvolvimento acessível somente em ambiente local.
+```powershell
+psql -h localhost -U SEU_USUARIO -d fitnessanalytics_dev -W -v ON_ERROR_STOP=1 -f FitnessAnalytics.Server/Data/Sql/001_user_identities.sql
+```
 
-## Autenticação para uso com várias contas
+**Banco vazio de desenvolvimento.** Crie o banco e execute `dotnet run --project FitnessAnalytics.Server --launch-profile http -- --init-dev-db`. O comando cria o esquema completo. Em um banco já inicializado, use a migração acima.
 
-A prévia em `/` funciona no navegador, sem acessar a API. O importador e o treino pessoal usam a conta de desenvolvimento. O projeto ainda precisa de autenticação individual para receber usuários reais.
+**Perfis antigos.** O vínculo é identificado pelo par único `issuer` e `subject`. Contas novas são criadas no primeiro login. Se o e-mail já estiver cadastrado, o administrador deve comprovar a titularidade do perfil, obter o emissor exato (incluindo a barra final do Auth0) e o identificador do usuário no tenant, e inserir o vínculo com o `users.id` correto em `public.user_identities`. O histórico permanece associado ao mesmo perfil.
 
-Para esta aplicação React e ASP.NET Core, a proposta é usar **Auth0 Universal Login** com OpenID Connect. O Auth0 cuida do cadastro, login, recuperação da conta e segundo fator. O PostgreSQL existente continua armazenando fichas, sessões e avaliações. [Auth0 para ASP.NET Core](https://developer.auth0.com/resources/get-started/web-app/aspnet-core)
+Inicie a API em HTTPS na raiz do projeto.
 
-1. Registrar o backend como aplicação web no Auth0 e configurar os endereços HTTPS de callback e logout. Usar o fluxo de código com PKCE no ASP.NET Core e manter o segredo do cliente no servidor. Entregar ao navegador uma sessão por cookie `HttpOnly` e `Secure`. [OpenID Connect no ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0)
-2. Criar uma migração aditiva com uma tabela de identidades que ligue o par único `(issuer, subject)` ao `users.id`. Substituir `DevCurrentUserService` por uma implementação de `ICurrentUserService` que consulte esse vínculo após validar a identidade. Para vincular históricos antigos, exigir comprovação de titularidade antes de associar a conta.
-3. Exigir autorização nos controllers de dados, aplicar proteção antifalsificação às operações de escrita e servir React e API na mesma origem. Ao entrar pelo importador, devolver o usuário à importação após o login. Validar com duas contas que cada pessoa só consegue consultar e alterar os próprios registros.
-4. Fornecer `ConnectionStrings__DefaultConnection` e o segredo OIDC pelo ambiente ou por um gerenciador de segredos. A configuração versionada contém uma senha de conexão local. Se ela estiver em uso, substituí-la no PostgreSQL e removê-la da configuração versionada.
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet run --project FitnessAnalytics.Server --no-launch-profile --urls https://localhost:7112
+```
+
+Em outro terminal, inicie o frontend e abra o [Fitness Analytics](https://localhost:61869). A ficha de exemplo também funciona com o frontend isolado.
+
+```powershell
+cd fitnessanalytics.client
+npm ci
+$env:VITE_DEV_HTTPS = "true"
+npm run dev
+```
 
 ## Verificar o projeto
 
+O teste de integração usa um provedor OIDC simulado e um banco em memória. Para repetir o teste no PostgreSQL, defina `FITNESS_TEST_POSTGRES` com a conexão de um banco de testes com o esquema preparado. Cada execução grava duas contas e uma avaliação nesse banco.
+
 ```powershell
-dotnet build FitnessAnalytics.Server
+dotnet test FitnessAnalytics.Server.Tests
 cd fitnessanalytics.client
 npm run lint
 npm run build

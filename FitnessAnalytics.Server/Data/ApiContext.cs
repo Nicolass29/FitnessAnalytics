@@ -10,6 +10,7 @@ namespace FitnessAnalytics.Server.Data
         }
 
         public DbSet<User> Users => Set<User>();
+        public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
         public DbSet<BodyEvaluation> BodyEvaluations => Set<BodyEvaluation>();
 
         public DbSet<Diet> Diets => Set<Diet>();
@@ -37,6 +38,13 @@ namespace FitnessAnalytics.Server.Data
                 e.HasIndex(x => x.Email).IsUnique();
                 e.Property(x => x.HeightM).HasPrecision(3, 2);
                 e.Property(x => x.Sex).HasConversion<string>().HasMaxLength(10);
+            });
+
+            modelBuilder.Entity<UserIdentity>(e =>
+            {
+                e.ToTable("user_identities", "public");
+                e.HasKey(i => new { i.Issuer, i.Subject });
+                e.HasOne(i => i.User).WithMany().HasForeignKey(i => i.UserId);
             });
 
             // ---------- Peso e medidas ----------

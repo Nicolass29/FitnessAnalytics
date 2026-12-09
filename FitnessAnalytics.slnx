@@ -4,4 +4,5 @@
     <Deploy />
   </Project>
   <Project Path="FitnessAnalytics.Server/FitnessAnalytics.Server.csproj" />
+  <Project Path="FitnessAnalytics.Server.Tests/FitnessAnalytics.Server.Tests.csproj" />
 </Solution>
