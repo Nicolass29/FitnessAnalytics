@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.AspNetCore.Identity;
 
 namespace FitnessAnalytics.Server.Models;
 
@@ -14,11 +15,9 @@ public enum Sex
 // ---------------------------------------------------------------
 
 [Table("users")]
-public class User
+public class User : IdentityUser<int>
 {
-    public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
-    public string Email { get; set; } = string.Empty;
     public DateOnly? BirthDate { get; set; }
     public Sex? Sex { get; set; }
     public decimal? HeightM { get; set; }

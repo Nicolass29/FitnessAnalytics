@@ -2,11 +2,13 @@
 using FitnessAnalytics.Server.Dtos.Workouts.Import;
 using FitnessAnalytics.Server.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/workouts/import")]
 public class WorkoutImportController : ControllerBase
 {

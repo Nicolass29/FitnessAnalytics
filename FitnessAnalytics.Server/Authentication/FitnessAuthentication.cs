@@ -1,7 +1,8 @@
-using System.Security.Claims;
+﻿using FitnessAnalytics.Server.Data;
+using FitnessAnalytics.Server.Models;
 using FitnessAnalytics.Server.Services;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Identity;
 
 namespace FitnessAnalytics.Server.Authentication;
 
@@ -9,36 +10,56 @@ public sealed record LoginProvider(string Authority, string PublicOrigin, string
 
 public static class FitnessAuthentication
 {
+    internal const string ExternalSession = "fitness.external";
+
     public static void AddFitnessAuthentication(this IServiceCollection services, IConfiguration config)
     {
-        services.AddHttpContextAccessor();
+        services.AddIdentity<User, IdentityRole<int>>(options =>
+        {
+            options.User.RequireUniqueEmail = true;
+            options.Password.RequiredLength = 12;
+            options.Password.RequireDigit = true;
+            options.Password.RequireLowercase = true;
+            options.Password.RequireUppercase = true;
+            options.Password.RequireNonAlphanumeric = true;
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        }).AddEntityFrameworkStores<ApiContext>()
+            .AddErrorDescriber<PortugueseIdentityErrors>();
+
         services.AddAuthorization();
         services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-CSRF-Token";
             options.Cookie.Name = "__Host-fitness-csrf";
+            options.Cookie.Path = "/";
+            options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         });
-        var auth = services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-            .AddCookie(options =>
+
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.Cookie.Name = "__Host-fitness-session";
+            options.Cookie.Path = "/";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = false;
+            options.Events.OnRedirectToLogin = context =>
             {
-                options.Cookie.Name = "__Host-fitness-session";
-                options.Cookie.HttpOnly = true;
-                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-                options.Cookie.SameSite = SameSiteMode.Lax;
-                options.ExpireTimeSpan = TimeSpan.FromHours(8);
-                options.SlidingExpiration = false;
-                options.Events.OnRedirectToLogin = context =>
-                {
-                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                    return Task.CompletedTask;
-                };
-                options.Events.OnRedirectToAccessDenied = context =>
-                {
-                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    return Task.CompletedTask;
-                };
-            });
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.Headers.CacheControl = "no-store";
+                return context.Response.WriteAsJsonAsync(new { message = "Entre para continuar." });
+            };
+            options.Events.OnRedirectToAccessDenied = context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.Headers.CacheControl = "no-store";
+                return context.Response.WriteAsJsonAsync(new { message = "Você não tem permissão para acessar este recurso." });
+            };
+        });
 
         var section = config.GetSection("Auth0");
         if (!section.Exists()) return;
@@ -51,8 +72,9 @@ public static class FitnessAuthentication
             throw new InvalidOperationException("Configure Auth0:ClientId, Auth0:ClientSecret e a conexão PostgreSQL.");
 
         services.AddSingleton(new LoginProvider(authority, origin, clientId));
-        auth.AddOpenIdConnect(options =>
+        services.AddAuthentication().AddOpenIdConnect(options =>
         {
+            options.SignInScheme = IdentityConstants.ApplicationScheme;
             options.Authority = authority;
             options.ClientId = clientId;
             options.ClientSecret = secret;
@@ -68,27 +90,33 @@ public static class FitnessAuthentication
             };
             options.Events.OnTicketReceived = async context =>
             {
-                var principal = context.Principal!;
-                var subject = principal.FindFirst("sub");
-                if (subject != null && !string.IsNullOrEmpty(subject.Value))
+                var subject = context.Principal?.FindFirst("sub");
+                if (subject is not null && subject.Value.Length > 0)
                 {
-                    var registration = context.HttpContext.RequestServices.GetRequiredService<IdentityRegistration>();
-                    var id = await registration.ResolveAsync(subject.Issuer, subject.Value, principal, context.HttpContext.RequestAborted);
-                    if (id.HasValue)
+                    var scope = context.HttpContext.RequestServices;
+                    var registration = scope.GetRequiredService<IdentityRegistration>();
+                    var id = await registration.ResolveAsync(subject.Issuer, subject.Value, context.Principal!,
+                        context.HttpContext.RequestAborted);
+                    if (id is int userId)
                     {
-                        context.Principal = new ClaimsPrincipal(new ClaimsIdentity(
-                            [new Claim(ClaimTypes.NameIdentifier, id.Value.ToString())],
-                            CookieAuthenticationDefaults.AuthenticationScheme));
-                        return;
+                        var users = scope.GetRequiredService<UserManager<User>>();
+                        var user = await users.FindByIdAsync(userId.ToString());
+                        if (user is not null)
+                        {
+                            var signIn = scope.GetRequiredService<SignInManager<User>>();
+                            context.Principal = await signIn.CreateUserPrincipalAsync(user);
+                            context.Properties!.Items[ExternalSession] = "true";
+                            return;
+                        }
                     }
                 }
                 context.HandleResponse();
-                context.Response.Redirect("/entrar?erro=cadastro");
+                context.Response.Redirect("/login?erro=cadastro");
             };
             options.Events.OnRemoteFailure = context =>
             {
                 context.HandleResponse();
-                context.Response.Redirect("/entrar?erro=login");
+                context.Response.Redirect("/login?erro=login");
                 return Task.CompletedTask;
             };
         });

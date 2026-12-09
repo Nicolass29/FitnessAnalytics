@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -15,7 +16,7 @@ public sealed class CurrentUserService(IHttpContextAccessor http) : ICurrentUser
     }
 }
 
-public sealed class IdentityRegistration(ApiContext db)
+public sealed class IdentityRegistration(ApiContext db, ILookupNormalizer normalizer)
 {
     public async Task<int?> ResolveAsync(string issuer, string subject, ClaimsPrincipal principal, CancellationToken ct)
     {
@@ -29,9 +30,21 @@ public sealed class IdentityRegistration(ApiContext db)
             string.IsNullOrEmpty(email) || email.Length > 200) return null;
 
         // Um e-mail coincidente nunca concede acesso a um perfil anterior.
-        if (await db.Users.AnyAsync(u => u.Email.ToLower() == email, ct)) return await identity.SingleOrDefaultAsync(ct);
+        var normalizedEmail = normalizer.NormalizeEmail(email);
+        if (await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail || u.Email!.ToLower() == email, ct))
+            return await identity.SingleOrDefaultAsync(ct);
         var name = principal.FindFirstValue("name")?.Trim();
-        var user = new User { Email = email, Name = string.IsNullOrEmpty(name) ? email.Split('@')[0] : name };
+        var userName = Guid.NewGuid().ToString("N");
+        var user = new User
+        {
+            Email = email,
+            NormalizedEmail = normalizedEmail,
+            EmailConfirmed = true,
+            Name = string.IsNullOrEmpty(name) ? email.Split('@')[0] : name,
+            UserName = userName,
+            NormalizedUserName = normalizer.NormalizeName(userName),
+            SecurityStamp = Guid.NewGuid().ToString("N")
+        };
         if (user.Name.Length > 120) user.Name = user.Name[..120];
         db.UserIdentities.Add(new UserIdentity { Issuer = issuer, Subject = subject, User = user });
         try

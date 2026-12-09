@@ -17,6 +17,22 @@ namespace FitnessAnalytics.Server
             builder.Services.AddProblemDetails();
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+            var frontendOrigin = builder.Configuration["Frontend:Origin"];
+            builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+            {
+                if (string.IsNullOrWhiteSpace(frontendOrigin)) return;
+                if (!Uri.TryCreate(frontendOrigin, UriKind.Absolute, out var origin) ||
+                    origin.Scheme != Uri.UriSchemeHttps || origin.PathAndQuery != "/" ||
+                    origin.Fragment.Length != 0 || origin.UserInfo.Length != 0)
+                    throw new InvalidOperationException("Configure Frontend:Origin como uma origem HTTPS.");
+
+                policy.WithOrigins(origin.GetLeftPart(UriPartial.Authority))
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    .WithExposedHeaders("Content-Disposition")
+                    .AllowCredentials();
+            }));
+
             builder.Services.AddFitnessAuthentication(builder.Configuration);
             builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
             builder.Services.AddScoped<IdentityRegistration>();
@@ -34,7 +50,7 @@ namespace FitnessAnalytics.Server
             AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
             builder.Services.AddDbContext<ApiContext>(options =>
-                options.UseNpgsql(connectionString)
+                options.UseNpgsql(connectionString, postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", "public"))
                     .UseSnakeCaseNamingConvention());
             builder.Services.AddControllersWithViews(options =>
             {
@@ -65,6 +81,8 @@ namespace FitnessAnalytics.Server
             app.UseDefaultFiles();
             app.UseStaticFiles();
             app.UseExceptionHandler();
+            app.UseRouting();
+            app.UseCors();
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllers().RequireAuthorization();
@@ -81,7 +99,7 @@ namespace FitnessAnalytics.Server
 
             await using var scope = services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
-            await db.Database.EnsureCreatedAsync();
+            await db.Database.MigrateAsync();
 
             Console.WriteLine("Banco de desenvolvimento pronto.");
         }

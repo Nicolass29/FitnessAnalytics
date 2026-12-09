@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace FitnessAnalytics.Server.Controllers
 {
     [ApiController]
+    [Microsoft.AspNetCore.Authorization.Authorize]
     [Route("[controller]")]
     public class WeatherForecastController : ControllerBase
     {

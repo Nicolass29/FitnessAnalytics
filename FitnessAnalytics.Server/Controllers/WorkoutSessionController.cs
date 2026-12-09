@@ -1,12 +1,14 @@
 ﻿using FitnessAnalytics.Server.Dtos.WorkoutSessions;
 using FitnessAnalytics.Server.Dtos.WorkoutSessions.Adherence;
 using FitnessAnalytics.Server.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/workout-sessions")]
 public class WorkoutSessionController : ControllerBase
 {

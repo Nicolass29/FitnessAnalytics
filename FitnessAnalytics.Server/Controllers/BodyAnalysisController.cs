@@ -1,10 +1,12 @@
 ﻿using FitnessAnalytics.Server.Dtos.BodyAnalysis;
 using FitnessAnalytics.Server.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/body-analysis")]
 public class BodyAnalysisController : ControllerBase
 {

@@ -1,8 +1,9 @@
 import axios from 'axios';
 
 export const api = axios.create({
-    baseURL: '/',
+    baseURL: import.meta.env.VITE_API_BASE_URL || '/',
     timeout: 30000,
+    withCredentials: true,
 });
 
 export function getApiError(error, fallback = 'Não foi possível concluir a solicitação.') {

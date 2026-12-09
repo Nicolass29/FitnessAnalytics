@@ -1,11 +1,13 @@
 ﻿using FitnessAnalytics.Server.Dtos.Evaluations;
 using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Spreadsheets;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/evaluations")]
 public class EvaluationsController : ControllerBase
 {

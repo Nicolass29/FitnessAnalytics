@@ -3,11 +3,13 @@ using FitnessAnalytics.Server.Dtos.Diet;
 using FitnessAnalytics.Server.Dtos.DietImport;
 using FitnessAnalytics.Server.Service;
 using FitnessAnalytics.Server.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class DietSpreadsheetController : ControllerBase
 {

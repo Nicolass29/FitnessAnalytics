@@ -1,10 +1,12 @@
 ﻿using FitnessAnalytics.Server.Dtos.MealLogs;
 using FitnessAnalytics.Server.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api")]
 public class MealLogsController : ControllerBase
 {

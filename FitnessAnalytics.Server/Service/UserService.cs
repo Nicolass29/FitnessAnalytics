@@ -69,7 +69,7 @@ public class UserService : IUserService
     {
         Id = user.Id,
         Name = user.Name,
-        Email = user.Email,
+        Email = user.Email!,
         BirthDate = user.BirthDate,
         Age = CalculateAge(user.BirthDate),
         Sex = user.Sex?.ToString().ToLowerInvariant(),

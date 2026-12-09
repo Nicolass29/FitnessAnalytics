@@ -1,15 +1,16 @@
 ﻿using FitnessAnalytics.Server.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
 namespace FitnessAnalytics.Server.Data
 {
-    public class ApiContext: DbContext
+    public class ApiContext : IdentityDbContext<User, IdentityRole<int>, int>
     {
         public ApiContext(DbContextOptions<ApiContext> options) : base(options)
         {
         }
 
-        public DbSet<User> Users => Set<User>();
         public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
         public DbSet<BodyEvaluation> BodyEvaluations => Set<BodyEvaluation>();
 
@@ -28,6 +29,15 @@ namespace FitnessAnalytics.Server.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<IdentityRole<int>>().ToTable("identity_roles", "public");
+            modelBuilder.Entity<IdentityRoleClaim<int>>().ToTable("identity_role_claims", "public");
+            modelBuilder.Entity<IdentityUserClaim<int>>().ToTable("identity_user_claims", "public");
+            modelBuilder.Entity<IdentityUserLogin<int>>().ToTable("identity_user_logins", "public");
+            modelBuilder.Entity<IdentityUserRole<int>>().ToTable("identity_user_roles", "public");
+            modelBuilder.Entity<IdentityUserToken<int>>().ToTable("identity_user_tokens", "public");
+
             // ---------- Usuário ----------
             modelBuilder.Entity<User>(e =>
             {
@@ -36,6 +46,8 @@ namespace FitnessAnalytics.Server.Data
                 e.Property(x => x.Name).HasMaxLength(120).IsRequired();
                 e.Property(x => x.Email).HasMaxLength(200).IsRequired();
                 e.HasIndex(x => x.Email).IsUnique();
+                e.HasIndex(x => x.NormalizedEmail).IsUnique().HasDatabaseName("ix_users_normalized_email");
+                e.HasIndex(x => x.NormalizedUserName).HasDatabaseName("ix_users_normalized_user_name");
                 e.Property(x => x.HeightM).HasPrecision(3, 2);
                 e.Property(x => x.Sex).HasConversion<string>().HasMaxLength(10);
             });
