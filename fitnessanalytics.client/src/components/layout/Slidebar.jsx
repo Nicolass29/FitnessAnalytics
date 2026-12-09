@@ -10,7 +10,7 @@ import {
 import { Link, NavLink } from 'react-router-dom'
 
 const menuItems = [
-    { label: 'Visão geral', shortLabel: 'Início', path: '/', icon: LayoutDashboard },
+    { label: 'Visão geral', shortLabel: 'Resumo', path: '/dashboard', icon: LayoutDashboard },
     { label: 'Peso e medidas', shortLabel: 'Medidas', path: '/peso', icon: Scale },
     { label: 'Alimentação', shortLabel: 'Dieta', path: '/alimentacao', icon: Utensils },
     { label: 'Treinos', shortLabel: 'Treinos', path: '/treinos', icon: Dumbbell },

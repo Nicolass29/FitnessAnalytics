@@ -11,7 +11,6 @@ namespace FitnessAnalytics.Server.Services;
 public class WorkoutSessionService : IWorkoutSessionService
 {
     private const int WorkoutSessionLockScope = 53821;
-    private static readonly TimeZoneInfo WorkoutTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
 
     private readonly ApiContext _db;
     private readonly ICurrentUserService _currentUser;
@@ -35,7 +34,7 @@ public class WorkoutSessionService : IWorkoutSessionService
         await _db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock({WorkoutSessionLockScope}, {userId})", ct);
 
-        var date = Today();
+        var date = WorkoutSchedule.TodayDate();
         if (request.Date != default && request.Date != date)
             throw new ConflictException("A data do treino mudou. Atualize o treino do dia para continuar.");
 
@@ -224,7 +223,7 @@ public class WorkoutSessionService : IWorkoutSessionService
     public async Task<WorkoutScheduleResponse> GetScheduleAsync(CancellationToken ct)
     {
         var userId = await _currentUser.GetUserIdAsync(ct);
-        var date = Today();
+        var date = WorkoutSchedule.TodayDate();
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var (schedule, plan) = await ReadScheduleAsync(userId, date, ct);
 
@@ -326,6 +325,4 @@ public class WorkoutSessionService : IWorkoutSessionService
                     : s.Workout.Exercises.Sum(e => e.Exercise.Type.ToLower() == "cardio" ? 1 : e.TargetSets),
                 s.Sets.Count));
 
-    private static DateOnly Today() =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, WorkoutTimeZone));
 }

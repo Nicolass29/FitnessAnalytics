@@ -1,5 +1,6 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Slidebar from '../layout/Slidebar';
 import Header from '../layout/Header';
 
@@ -15,6 +16,11 @@ function getSavedTheme() {
 
 export default function MainLayout({ children }) {
     const [theme, setTheme] = useState(getSavedTheme);
+    const { pathname, hash } = useLocation();
+
+    useLayoutEffect(() => {
+        if (!hash) window.scrollTo(0, 0);
+    }, [pathname, hash]);
 
     useEffect(() => {
         document.documentElement.dataset.theme = theme;

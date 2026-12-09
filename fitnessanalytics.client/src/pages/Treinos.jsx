@@ -1,11 +1,24 @@
 import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, FileSpreadsheet } from 'lucide-react';
 import CurrentWorkout from '../components/treinos/CurrentWorkout';
 import WorkoutAdherence from '../components/treinos/WorkoutAdherence';
 import ImportTraining from '../components/treinos/ImportTraining';
 import PageHeading from '../components/layout/PageHeading';
 
+export function ImportarFicha() {
+    const navigate = useNavigate();
+    return (
+        <div className="page-content">
+            <PageHeading title="Importar minha ficha" description="Valide os exercícios da planilha antes de começar o treino." />
+            <ImportTraining onImported={() => navigate('/treinos', { replace: true, state: { imported: true } })} />
+            <Link to="/treinos" className="inline-block font-semibold text-accent underline">Voltar ao treino de hoje</Link>
+        </div>
+    );
+}
+
 export default function Treinos() {
+    const location = useLocation();
     const [workoutRevision, setWorkoutRevision] = useState(0);
     const [activityRevision, setActivityRevision] = useState(0);
 
@@ -19,7 +32,7 @@ export default function Treinos() {
     return (
         <div className="page-content">
             <PageHeading
-                title="Treinos"
+                title="Treino de hoje"
                 description="Registre o treino de hoje e acompanhe seu progresso na sequência."
                 actions={(
                     <div className="flex flex-wrap gap-2">
@@ -32,6 +45,7 @@ export default function Treinos() {
                     </div>
                 )}
             />
+            {location.state?.imported && <p role="status" className="text-success">Ficha importada com sucesso.</p>}
             <CurrentWorkout revision={workoutRevision} onSessionSaved={handleSessionSaved} />
             <WorkoutAdherence revision={activityRevision} />
             <ImportTraining onImported={refreshWorkouts} />

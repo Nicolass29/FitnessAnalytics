@@ -74,11 +74,13 @@ public class WorkoutService : IWorkoutService
 
         // Busca o histórico de séries desses exercícios,
         // considerando somente sessões do usuário atual.
+        var today = WorkoutSchedule.TodayDate();
         var history = await _db.SetLogs
             .AsNoTracking()
             .Where(s =>
                 exerciseIds.Contains(s.ExerciseId) &&
                 s.Session.UserId == userId &&
+                s.Session.Date < today &&
                 s.SetNumber.HasValue &&
                 s.WeightKg.HasValue &&
                 s.Reps.HasValue)
