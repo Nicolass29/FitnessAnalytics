@@ -66,20 +66,24 @@ dotnet ef database update --project FitnessAnalytics.Server
 
 ### Executar localmente
 
-Inicie a API em HTTPS na raiz do projeto.
+No VS Code, abra a pasta `FitnessAnalytics` com **Arquivo → Abrir Pasta**. Use **Terminal → Novo Terminal** para abrir dois terminais PowerShell. Na primeira configuração do banco, siga a seção anterior para aplicar as migrations.
+
+No primeiro terminal, a partir da raiz do projeto, inicie a API em HTTPS.
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet run --project FitnessAnalytics.Server --no-launch-profile --urls https://localhost:7112
 ```
 
-Em outro terminal, inicie o frontend e abra o [Fitness Analytics](https://localhost:61869).
+No segundo terminal, também a partir da raiz, inicie o frontend. Execute `npm.cmd ci` na primeira vez ou após mudanças nas dependências.
 
 ```powershell
 cd fitnessanalytics.client
-npm ci
-npm run dev
+npm.cmd ci
+npm.cmd run dev
 ```
+
+Mantenha os dois terminais abertos e acesse o [Fitness Analytics](https://localhost:61869). Se o frontend já estiver rodando, reutilize-o. Use `Ctrl+C` no terminal da API para encerrá-la antes de iniciá-la por outra sessão de depuração. Isso libera o executável de Debug para a próxima compilação.
 
 O Vite encaminha `/api` para a API durante o desenvolvimento. Se servir o frontend e a API em origens HTTPS distintas do mesmo site, informe a origem exata do frontend em `Frontend__Origin` no servidor e a origem da API em `VITE_API_BASE_URL` durante o build do frontend. Em produção, configure `ConnectionStrings__DefaultConnection` no gerenciador de segredos da hospedagem e persista as chaves do ASP.NET Core Data Protection entre reinicializações e réplicas.
 
