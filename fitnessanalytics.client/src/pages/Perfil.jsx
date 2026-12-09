@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { GoogleFeedback, GoogleLink } from '../auth/GoogleAccess';
+import { useAuth } from '../auth/useAuth';
 import { getApiError } from '../service/Api';
 import { getProfile, updateProfile } from '../service/profile';
 import PageHeading from '../components/layout/PageHeading';
@@ -6,6 +8,7 @@ import PageHeading from '../components/layout/PageHeading';
 const fieldClass = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white';
 
 export default function Perfil() {
+    const { user } = useAuth();
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -56,6 +59,9 @@ export default function Perfil() {
     return (
         <section className="page-content">
             <PageHeading title="Meu perfil" description="A altura, a data de nascimento e o sexo ajudam a calcular os indicadores corporais." />
+            {user?.avatarUrl && <img src={user.avatarUrl} alt="Foto do perfil" width={64} height={64}
+                className="rounded-full" referrerPolicy="no-referrer" />}
+            <GoogleFeedback />
             {loading && <p className="text-sm text-slate-400" role="status">Carregando perfil…</p>}
             {profile && (
                 <form onSubmit={handleSubmit} className="section-panel max-w-xl space-y-5">
@@ -95,6 +101,7 @@ export default function Perfil() {
                 </form>
             )}
             {!profile && message && <p className="mt-6 text-sm text-rose-300" role="alert">{message.text}</p>}
+            <GoogleLink />
         </section>
     );
 }

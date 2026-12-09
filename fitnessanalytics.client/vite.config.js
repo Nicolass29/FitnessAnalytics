@@ -31,7 +31,6 @@ export default defineConfig(({ command, mode, isPreview }) => {
         '/api': {
             target: settings.VITE_API_PROXY_TARGET || aspnetTarget || defaultTarget,
             secure: false,
-            changeOrigin: true,
         },
     };
 

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, getApiError } from '../service/Api';
+import { GoogleFeedback, GoogleSignIn } from './GoogleAccess';
 import { useAuth } from './useAuth';
 
 const fieldClass = 'mt-1 min-h-11 w-full rounded-xl border border-slate-600 bg-transparent px-3 py-2';
@@ -8,24 +9,14 @@ const passwordPattern = '(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+';
 const passwordRules = 'Use de 12 a 128 caracteres, incluindo maiúscula, minúscula, número e símbolo.';
 
 export default function AuthForm({ registration = false }) {
-    const { login, register } = useAuth();
+    const { login, register, providers } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
-    const [externalAvailable, setExternalAvailable] = useState(false);
     const externalError = new URLSearchParams(location.search).get('erro');
     const { from, email: registeredEmail } = location.state ?? {};
     const title = registration ? 'Criar conta' : 'Entrar';
-
-    useEffect(() => {
-        if (registration) return;
-        const controller = new AbortController();
-        api.get('/api/auth/providers', { signal: controller.signal }).then(({ data }) => {
-            if (!controller.signal.aborted) setExternalAvailable(data.externalLoginAvailable === true);
-        }).catch(() => {});
-        return () => controller.abort();
-    }, [registration]);
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -60,6 +51,8 @@ export default function AuthForm({ registration = false }) {
         <div className="page-content">
             <section className="section-panel mx-auto max-w-md space-y-5" aria-labelledby="auth-title">
                 <h1 id="auth-title" className="text-2xl font-semibold">{title}</h1>
+                <GoogleFeedback />
+                {!registration && <GoogleSignIn returnTo={from} />}
                 {registeredEmail && <p role="status">Conta criada. Entre com seu e-mail e senha.</p>}
                 {(error || externalError) && (
                     <p role="alert" className="font-medium">
@@ -108,7 +101,7 @@ export default function AuthForm({ registration = false }) {
                 <Link className="font-semibold text-accent underline" to={registration ? '/login' : '/register'} state={{ from }}>
                     {registration ? 'Já tenho conta' : 'Criar uma conta'}
                 </Link>
-                {externalAvailable && (
+                {!registration && providers?.externalLoginAvailable && (
                     <a className="block font-semibold text-accent underline"
                         href={api.getUri({ url: '/api/auth/login', params: { returnUrl: from || '/treinos' } })}>
                         Entrar com Auth0

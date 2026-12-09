@@ -34,7 +34,7 @@ A API usa um cookie de sessão HTTPS, `HttpOnly` e `SameSite=Lax`, com validade 
 | `GET /api/auth/csrf` | Retorna o token antifalsificação para a sessão atual |
 | `POST /api/auth/register` | Cria uma conta com `name`, `email` e `password`. Retorna `201` ou `409` se o e-mail já estiver em uso |
 | `POST /api/auth/login` | Autentica com `email` e `password`, define o cookie e retorna `204` |
-| `GET /api/auth/me` | Retorna `id`, `email`, `nome`, `roles` e `csrfToken`, ou `401` para visitantes |
+| `GET /api/auth/me` | Retorna `id`, `email`, `nome`, `avatarUrl`, `authenticated`, `googleLinked`, `roles` e `csrfToken`. Para visitantes, retorna `401` |
 | `POST /api/auth/logout` | Encerra a sessão. Retorna `204` no login local ou a URL de saída para sessões Auth0 |
 
 As rotas privadas retornam `401` em JSON quando a sessão está ausente ou expirada e `403` quando falta permissão. O frontend redireciona para o login ao receber `401` de uma rota privada.
@@ -85,6 +85,25 @@ O Vite encaminha `/api` para a API durante o desenvolvimento. Se servir o fronte
 
 Se a senha de conexão que esteve no histórico do Git ainda estiver ativa, troque-a no PostgreSQL e atualize o segredo da API.
 
+### Login com Google
+
+1. No Google Auth Platform, configure **Branding** e **Audience** para o Fitness Analytics. Escolha **External** se usuários de fora da sua organização Google Workspace puderem entrar. [Documentação do Console](https://support.google.com/cloud/answer/15544987)
+2. Em **Clients**, crie um cliente OAuth do tipo **Web application**. Em **Authorized redirect URIs**, cadastre exatamente `https://localhost:61869/api/auth/google/oauth-response` para o fluxo local com o proxy do Vite. Em produção, use o domínio HTTPS que recebe as requisições da API e o mesmo caminho. [Configuração de clientes OAuth](https://support.google.com/cloud/answer/15549257)
+3. Guarde o **Client ID** e o **Client secret** no backend. O fluxo usa os escopos `openid`, `profile` e `email`.
+
+```powershell
+dotnet user-secrets set "Authentication:Google:ClientId" "SEU_CLIENT_ID" --project FitnessAnalytics.Server
+dotnet user-secrets set "Authentication:Google:ClientSecret" "SEU_CLIENT_SECRET" --project FitnessAnalytics.Server
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef database update --project FitnessAnalytics.Server
+```
+
+Em produção, use `Authentication__Google__ClientId` e `Authentication__Google__ClientSecret`. Atrás de um proxy, preserve o host público e configure o encaminhamento HTTPS de forma que o ASP.NET Core reconheça a origem pública da API. Se usar `VITE_API_BASE_URL` para acessar uma API em outra origem do mesmo site, cadastre a URI do domínio da **API** no Google e configure `Frontend__Origin` para a origem do React.
+
+Depois de reiniciar o backend, abra `https://localhost:61869` e clique em **Entrar com Google**. O Google envia o código a `/api/auth/google/oauth-response`. O middleware troca o código no servidor e encaminha o navegador a `/api/auth/google/callback`, que conclui o login pelo Identity.
+
+O primeiro login com e-mail disponível cria um perfil. Se o e-mail já estiver em uso, entre com a conta Fitness Analytics existente e escolha **Meu perfil → Vincular Google**. O vínculo preserva o histórico e usa o identificador estável da conta Google.
+
 ### Acesso opcional pelo Auth0
 
 Perfis vinculados ao Auth0 continuam acessíveis por **Entrar com Auth0** enquanto o provedor estiver configurado. O vínculo usa o emissor e o identificador do usuário no provedor. O cadastro local só cria perfis com e-mails disponíveis. Se um usuário com perfil anterior precisar de um novo vínculo, o administrador deve confirmar a titularidade e registrar o par de emissor e identificador em `public.user_identities`.
@@ -100,7 +119,7 @@ dotnet user-secrets set "Auth0:PublicOrigin" "https://localhost:61869" --project
 
 ## Verificar o projeto
 
-Os testes de integração cobrem cadastro, login local e federado, logout, bloqueio por tentativas, CORS, CSRF e isolamento de dados. Por padrão, usam um banco em memória e um provedor OIDC simulado. Para rodar os testes no PostgreSQL, aplique as migrations em um banco de testes dedicado e defina `FITNESS_TEST_POSTGRES` com a conexão desse banco. Os testes gravam contas, uma role e avaliações.
+Os testes de integração cobrem cadastro, login local e federado, vínculo com o Google, logout, bloqueio por tentativas, CORS, CSRF e isolamento de dados. Por padrão, usam um banco em memória e provedores simulados. Para rodar os testes no PostgreSQL, aplique as migrations em um banco de testes dedicado e defina `FITNESS_TEST_POSTGRES` com a conexão desse banco. Os testes gravam contas, uma role e avaliações.
 
 ```powershell
 dotnet test FitnessAnalytics.Server.Tests

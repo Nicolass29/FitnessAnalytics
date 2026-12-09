@@ -8,6 +8,7 @@ const anonymousSession = { status: 'anonymous' };
 export function AuthProvider({ children }) {
     const navigate = useNavigate();
     const [session, setSession] = useState({ status: 'loading' });
+    const [providers, setProviders] = useState({});
     const csrfToken = useRef(null);
     const version = useRef(0);
 
@@ -52,6 +53,9 @@ export function AuthProvider({ children }) {
         });
         Promise.resolve().then(() => {
             if (!controller.signal.aborted) return checkSession(controller.signal);
+        }).catch(() => {});
+        api.get('/api/auth/providers', { signal: controller.signal }).then(({ data }) => {
+            if (!controller.signal.aborted) setProviders(data);
         }).catch(() => {});
         return () => {
             controller.abort();
@@ -108,5 +112,5 @@ export function AuthProvider({ children }) {
         return checkSession().catch(() => {});
     }
 
-    return <AuthContext.Provider value={{ ...session, login, register, logout, retry }}>{children}</AuthContext.Provider>;
+    return <AuthContext.Provider value={{ ...session, providers, login, register, logout, retry }}>{children}</AuthContext.Provider>;
 }

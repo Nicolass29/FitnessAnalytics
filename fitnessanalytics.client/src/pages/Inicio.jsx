@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ArrowRight, Dumbbell, FileSpreadsheet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
+import { GoogleFeedback, GoogleSignIn } from '../auth/GoogleAccess';
 import ExerciseLog from '../components/treinos/ExerciseLog';
 import { initialLogs, readActivity } from '../components/treinos/workoutLog';
 
@@ -50,6 +51,7 @@ export default function Inicio() {
                 <div>
                     <h1 className="max-w-xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">Acompanhe sua alimentação e seus treinos</h1>
                     <p className="my-5 max-w-lg text-slate-400">Planeje refeições, acompanhe calorias e proteína e registre as cargas dos treinos. Veja a evolução do seu peso e os treinos concluídos na visão geral.</p>
+                    <GoogleFeedback />
                     {status === 'signingOut' ? (
                         <p role="status" className="text-sm text-slate-400">Encerrando sessão…</p>
                     ) : status === 'logoutError' ? (
@@ -60,9 +62,10 @@ export default function Inicio() {
                     ) : status === 'authenticated' ? (
                         <Link className={primary} to="/dashboard">Abrir visão geral <ArrowRight size={16} aria-hidden="true" /></Link>
                     ) : (
-                        <div className="flex flex-wrap gap-3">
+                        <div className="mt-3 flex flex-wrap gap-3">
                             <Link className={primary} to="/login">Entrar <ArrowRight size={16} aria-hidden="true" /></Link>
                             <Link className={secondary} to="/register">Criar conta</Link>
+                            <GoogleSignIn />
                         </div>
                     )}
                 </div>

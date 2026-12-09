@@ -1,9 +1,11 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using FitnessAnalytics.Server.Authentication;
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Models;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -22,13 +24,15 @@ public sealed class AuthController(
     SignInManager<User> signIn,
     ApiContext db,
     IAntiforgery antiforgery,
-    LoginProvider? provider = null) : ControllerBase
+    GoogleAccounts googleAccounts,
+    LoginProvider? provider = null,
+    GoogleLoginConfiguration? google = null) : ControllerBase
 {
     [AllowAnonymous, HttpGet("csrf")]
     public IActionResult Csrf() => Ok(new { csrfToken = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
 
     [AllowAnonymous, HttpGet("providers")]
-    public IActionResult Providers() => Ok(new { externalLoginAvailable = provider is not null });
+    public IActionResult Providers() => Ok(new { externalLoginAvailable = provider is not null, googleLoginAvailable = google is not null });
 
     [AllowAnonymous, HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
@@ -92,13 +96,16 @@ public sealed class AuthController(
     public async Task<IActionResult> Me()
     {
         var user = await users.GetUserAsync(User);
-        if (user is null) return Unauthorized(new { message = "Entre para continuar." });
+        if (user is null) return Unauthorized(new { authenticated = false, message = "Entre para continuar." });
 
         return Ok(new
         {
             id = user.Id,
             email = user.Email,
             nome = user.Name,
+            avatarUrl = user.AvatarUrl,
+            authenticated = true,
+            googleLinked = google is not null && (await users.GetLoginsAsync(user)).Any(login => login.LoginProvider == GoogleDefaults.AuthenticationScheme),
             roles = await users.GetRolesAsync(user),
             csrfToken = antiforgery.GetAndStoreTokens(HttpContext).RequestToken
         });
@@ -111,6 +118,113 @@ public sealed class AuthController(
         var destination = Url.IsLocalUrl(returnUrl) ? returnUrl! : "/treinos";
         if (User.Identity?.IsAuthenticated == true) return LocalRedirect(destination);
         return Challenge(new AuthenticationProperties { RedirectUri = destination }, OpenIdConnectDefaults.AuthenticationScheme);
+    }
+
+    [AllowAnonymous, HttpGet("google/login")]
+    public IActionResult GoogleLogin([FromQuery] string? returnUrl)
+    {
+        if (google is null) return NotFound();
+        var destination = Url.IsLocalUrl(returnUrl) ? Url.Content(returnUrl)! : "/dashboard";
+        if (User.Identity?.IsAuthenticated == true) return GoogleRedirect(destination);
+        return GoogleChallenge(destination);
+    }
+
+    [HttpPost("google/link")]
+    public async Task<IActionResult> GoogleLink()
+    {
+        if (google is null) return NotFound();
+        var user = await signIn.ValidateSecurityStampAsync(User);
+        if (user is null) return Unauthorized(new { message = "Entre novamente para vincular sua conta Google." });
+        return GoogleChallenge("/perfil", await users.GetUserIdAsync(user));
+    }
+
+    [AllowAnonymous, HttpGet("google/callback")]
+    public async Task<IActionResult> GoogleCallback([FromQuery] string? flow, CancellationToken ct)
+    {
+        if (google is null) return NotFound();
+        var info = await signIn.GetExternalLoginInfoAsync();
+        if (info?.AuthenticationProperties is not { } properties ||
+            info.LoginProvider != GoogleDefaults.AuthenticationScheme || string.IsNullOrWhiteSpace(info.ProviderKey) ||
+            string.IsNullOrEmpty(flow) || properties.GetString(FitnessGoogleAuthentication.Flow) != flow)
+            return GoogleError("falha");
+
+        var linking = properties.GetString(FitnessGoogleAuthentication.Linking) == "true";
+        var current = linking ? await signIn.ValidateSecurityStampAsync(User) : null;
+        var validLink = current is not null &&
+            await signIn.GetExternalLoginInfoAsync(await users.GetUserIdAsync(current)) is not null;
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        if (linking && !validLink) return GoogleError("falha");
+
+        var email = info.Principal.FindFirstValue(ClaimTypes.Email)?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(email) || email.Length > 200 || !new EmailAddressAttribute().IsValid(email) ||
+            !bool.TryParse(info.Principal.FindFirstValue(FitnessGoogleAuthentication.VerifiedEmail), out var verified) || !verified)
+            return GoogleError("email-nao-verificado", linking);
+        var avatarUrl = ReadGoogleAvatar(info.Principal.FindFirstValue(FitnessGoogleAuthentication.Picture));
+
+        var existing = await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+        if (current is not null)
+        {
+            if (users.NormalizeEmail(current.Email) != users.NormalizeEmail(email))
+                return GoogleError("email-diferente", linking: true);
+
+            var linked = existing is not null
+                ? existing.Id == current.Id
+                : await googleAccounts.LinkAsync(current, info, avatarUrl);
+            return linked ? GoogleRedirect("/perfil?google=vinculado") : GoogleError("vinculo", linking: true);
+        }
+
+        if (User.Identity?.IsAuthenticated == true) return GoogleError("falha");
+        if (existing is null)
+        {
+            if (await googleAccounts.EmailExistsAsync(email, ct)) return GoogleError("conta-existente");
+            var name = info.Principal.FindFirstValue(ClaimTypes.Name)?.Trim();
+            if (string.IsNullOrEmpty(name)) name = email.Split('@')[0];
+            var length = Math.Min(name.Length, 120);
+            if (char.IsHighSurrogate(name[length - 1])) length--;
+            if (!await googleAccounts.CreateAsync(info, email, name[..length], avatarUrl, ct) &&
+                await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey) is null)
+                return GoogleError(await googleAccounts.EmailExistsAsync(email, ct) ? "conta-existente" : "falha");
+        }
+
+        var result = await signIn.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: false);
+        if (!result.Succeeded)
+        {
+            if (result.RequiresTwoFactor) await HttpContext.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+            return GoogleError("falha");
+        }
+
+        var destination = properties.GetString(FitnessGoogleAuthentication.Destination);
+        return GoogleRedirect(Url.IsLocalUrl(destination) ? Url.Content(destination)! : "/dashboard");
+    }
+
+    private IActionResult GoogleChallenge(string destination, string? userId = null)
+    {
+        var flow = Guid.NewGuid().ToString("N");
+        var callback = QueryHelpers.AddQueryString(Url.Action(nameof(GoogleCallback))!, "flow", flow);
+        var properties = signIn.ConfigureExternalAuthenticationProperties(GoogleDefaults.AuthenticationScheme, callback, userId);
+        properties.SetString(FitnessGoogleAuthentication.Flow, flow);
+        properties.SetString(FitnessGoogleAuthentication.Destination, destination);
+        if (userId is not null) properties.SetString(FitnessGoogleAuthentication.Linking, "true");
+        return Challenge(properties, GoogleDefaults.AuthenticationScheme);
+    }
+
+    private IActionResult GoogleError(string code, bool linking = false) =>
+        GoogleRedirect((linking ? "/perfil" : "/login") + "?google=" + code);
+
+    private IActionResult GoogleRedirect(string path)
+    {
+        var origin = google!.FrontendOrigin;
+        return origin.Length == 0 ? LocalRedirect(path) : Redirect(origin + path);
+    }
+
+    private static string? ReadGoogleAvatar(string? value)
+    {
+        if (value is null || value.Length > 2048 || !Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0)
+            return null;
+
+        return uri.Host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.EndsWith(".ggpht.com", StringComparison.OrdinalIgnoreCase) ? uri.AbsoluteUri : null;
     }
 
     private ConflictObjectResult DuplicateEmail() => Conflict(new { message = "Já existe um perfil com este e-mail." });

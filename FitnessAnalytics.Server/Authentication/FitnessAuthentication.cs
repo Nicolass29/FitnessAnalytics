@@ -51,7 +51,7 @@ public static class FitnessAuthentication
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 context.Response.Headers.CacheControl = "no-store";
-                return context.Response.WriteAsJsonAsync(new { message = "Entre para continuar." });
+                return context.Response.WriteAsJsonAsync(new { authenticated = false, message = "Entre para continuar." });
             };
             options.Events.OnRedirectToAccessDenied = context =>
             {
@@ -60,6 +60,8 @@ public static class FitnessAuthentication
                 return context.Response.WriteAsJsonAsync(new { message = "Você não tem permissão para acessar este recurso." });
             };
         });
+
+        services.AddFitnessGoogle(config);
 
         var section = config.GetSection("Auth0");
         if (!section.Exists()) return;
