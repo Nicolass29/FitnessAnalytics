@@ -1,5 +1,6 @@
 ﻿using FitnessAnalytics.Server.Dtos.Evaluations;
 using FitnessAnalytics.Server.Services;
+using FitnessAnalytics.Server.Middleware;
 using FitnessAnalytics.Server.Spreadsheets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -102,6 +103,7 @@ public class EvaluationsController : ControllerBase
         "Modelo_Avaliacoes.xlsx");
 
     [HttpPost("import/preview")]
+    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<EvaluationImportPreview>> PreviewImport(IFormFile file, CancellationToken ct)
@@ -123,6 +125,7 @@ public class EvaluationsController : ControllerBase
     }
 
     [HttpPost("import")]
+    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult> Import(IFormFile file, CancellationToken ct)

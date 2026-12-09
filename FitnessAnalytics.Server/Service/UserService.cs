@@ -74,6 +74,7 @@ public class UserService : IUserService
         Age = CalculateAge(user.BirthDate),
         Sex = user.Sex?.ToString().ToLowerInvariant(),
         HeightM = user.HeightM,
+        ProfileComplete = User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, DateOnly.FromDateTime(DateTime.Today)),
         CreatedAt = user.CreatedAt
     };
 

@@ -4,7 +4,7 @@ namespace FitnessAnalytics.Server.Dtos.Users;
 
 // Dados que o usuário pode editar no próprio perfil.
 // O e-mail não entra aqui: trocar e-mail é um fluxo de autenticação.
-public class UpdateProfileRequest
+public class UpdateProfileRequest : IValidatableObject
 {
     [Required(ErrorMessage = "O nome é obrigatório.")]
     [StringLength(120, ErrorMessage = "O nome pode ter no máximo 120 caracteres.")]
@@ -20,6 +20,12 @@ public class UpdateProfileRequest
     // Altura em metros (ex.: 1.87)
     [Range(0.5, 2.8, ErrorMessage = "A altura deve estar entre 0,50 m e 2,80 m.")]
     public decimal? HeightM { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (BirthDate > DateOnly.FromDateTime(DateTime.Today))
+            yield return new ValidationResult("A data de nascimento não pode estar no futuro.", [nameof(BirthDate)]);
+    }
 }
 
 // Dados devolvidos pela API
@@ -33,4 +39,5 @@ public class UserResponse
     public string? Sex { get; set; }
     public decimal? HeightM { get; set; }
     public DateTime CreatedAt { get; set; }
+    public bool ProfileComplete { get; set; }
 }

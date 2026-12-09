@@ -3,6 +3,7 @@ using FitnessAnalytics.Server.Dtos.Diet;
 using FitnessAnalytics.Server.Dtos.DietImport;
 using FitnessAnalytics.Server.Service;
 using FitnessAnalytics.Server.Services;
+using FitnessAnalytics.Server.Middleware;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -37,6 +38,7 @@ public class DietSpreadsheetController : ControllerBase
         );
     }
     [HttpPost("import/preview")]
+    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     public ActionResult<DietImportPreviewResponse> PreviewImport(
         IFormFile file)
@@ -85,6 +87,7 @@ public class DietSpreadsheetController : ControllerBase
     }
 
     [HttpPost]
+    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<DietResponse>> Import(
         IFormFile file,

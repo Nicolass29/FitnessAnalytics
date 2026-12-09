@@ -99,13 +99,16 @@ public sealed class AuthController(
     {
         var user = await users.GetUserAsync(User);
         if (user is null) return Unauthorized(new { authenticated = false, message = "Entre para continuar." });
+        var photoVersion = await db.ProfilePhotos.Where(photo => photo.UserId == user.Id)
+            .Select(photo => (Guid?)photo.Version).SingleOrDefaultAsync(HttpContext.RequestAborted);
 
         return Ok(new
         {
             id = user.Id,
             email = user.Email,
             nome = user.Name,
-            avatarUrl = user.AvatarUrl,
+            avatarUrl = photoVersion is Guid version ? ProfilePhoto.Url(version) : user.AvatarUrl,
+            profileComplete = Models.User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, DateOnly.FromDateTime(DateTime.Today)),
             authenticated = true,
             googleLinked = google is not null && (await users.GetLoginsAsync(user)).Any(login => login.LoginProvider == GoogleDefaults.AuthenticationScheme),
             roles = await users.GetRolesAsync(user),

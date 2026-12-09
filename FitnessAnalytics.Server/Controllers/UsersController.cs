@@ -11,10 +11,12 @@ namespace FitnessAnalytics.Server.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly IUserService _userService;
+    private readonly ProfilePhotoService _photos;
 
-    public UsersController(IUserService userService)
+    public UsersController(IUserService userService, ProfilePhotoService photos)
     {
         _userService = userService;
+        _photos = photos;
     }
 
     // GET api/users/me
@@ -38,5 +40,29 @@ public class UsersController : ControllerBase
     {
         var profile = await _userService.UpdateProfileAsync(request, ct);
         return Ok(profile);
+    }
+    [HttpGet("me/photo")]
+    public async Task<IActionResult> GetPhoto(CancellationToken ct)
+    {
+        var photo = await _photos.GetAsync(ct);
+        if (photo is null) return NotFound();
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(photo.Content, photo.ContentType);
+    }
+
+    [HttpPut("me/photo")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ProfilePhotoService.MaxRequestSize)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProfilePhotoService.MaxUploadSize)]
+    public async Task<IActionResult> UploadPhoto(IFormFile file, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(new { avatarUrl = await _photos.SaveAsync(file, ct) });
+        }
+        catch (InvalidDataException error)
+        {
+            return BadRequest(new { message = error.Message });
+        }
     }
 }

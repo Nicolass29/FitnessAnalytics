@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Download, FileSpreadsheet } from 'lucide-react';
+import SpreadsheetImportGate from '../layout/SpreadsheetImportGate';
 import { getApiError } from '../../service/Api';
 import { downloadEvaluationTemplate, uploadEvaluationSpreadsheet } from '../../service/body';
 import { formatEvaluationDate, formatMeasurement } from './format';
@@ -69,51 +70,53 @@ export default function ImportExcel({ onImported }) {
                 <Download size={16} /> {action === 'download' ? 'Baixando…' : 'Baixar modelo de avaliações'}
             </button>
 
-            <label className="block text-sm text-slate-300">
-                Planilha de avaliações (.xlsx, até 5 MB)
-                <input
-                    ref={input}
-                    type="file"
-                    accept=".xlsx"
-                    disabled={Boolean(action)}
-                    onChange={event => {
-                        const selected = event.target.files[0];
-                        const invalid = selected && (!/\.xlsx$/i.test(selected.name) || !selected.size || selected.size > 5 * 1024 * 1024);
-                        if (invalid) event.target.value = '';
-                        setFile(invalid ? null : selected ?? null);
-                        setError(invalid ? 'Selecione uma planilha .xlsx de até 5 MB.' : '');
-                        setPreview(null);
-                        setNotice('');
-                    }}
-                    className="mt-2 block w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-slate-200 disabled:opacity-50"
-                />
-            </label>
+            <SpreadsheetImportGate>
+                <label className="block text-sm text-slate-300">
+                    Planilha de avaliações (.xlsx, até 5 MB)
+                    <input
+                        ref={input}
+                        type="file"
+                        accept=".xlsx"
+                        disabled={Boolean(action)}
+                        onChange={event => {
+                            const selected = event.target.files[0];
+                            const invalid = selected && (!/\.xlsx$/i.test(selected.name) || !selected.size || selected.size > 5 * 1024 * 1024);
+                            if (invalid) event.target.value = '';
+                            setFile(invalid ? null : selected ?? null);
+                            setError(invalid ? 'Selecione uma planilha .xlsx de até 5 MB.' : '');
+                            setPreview(null);
+                            setNotice('');
+                        }}
+                        className="mt-2 block w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-slate-200 disabled:opacity-50"
+                    />
+                </label>
 
-            {error && <p role="alert" className="mt-4 text-sm text-rose-400">{error}</p>}
-            {notice && <p role="status" className="mt-4 text-sm text-success">{notice}</p>}
-            {preview && (
-                <div className="mt-4">
-                    {preview.errors.length > 0 && (
-                        <ul role="alert" className="mb-4 max-h-40 list-disc space-y-1 overflow-auto rounded-lg bg-rose-500/10 py-3 pl-8 pr-3 text-sm text-rose-300">
-                            {preview.errors.map(({ row, message }, index) => (
-                                <li key={`${row}-${index}`}>{row > 0 ? `Linha ${row} — ` : ''}{message}</li>
-                            ))}
-                        </ul>
-                    )}
-                    {preview.items.length > 0 && <EvaluationPreview items={preview.items} />}
-                </div>
-            )}
-
-            <div className="mt-4 flex flex-wrap gap-3">
-                <button type="button" onClick={() => handleUpload(true)} disabled={!file || Boolean(action)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
-                    {action === 'preview' ? 'Revisando…' : 'Revisar planilha'}
-                </button>
-                {preview?.isValid && (
-                    <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
-                        {action === 'import' ? 'Importando…' : 'Confirmar importação'}
-                    </button>
+                {notice && <p role="status" className="mt-4 text-sm text-success">{notice}</p>}
+                {preview && (
+                    <div className="mt-4">
+                        {preview.errors.length > 0 && (
+                            <ul role="alert" className="mb-4 max-h-40 list-disc space-y-1 overflow-auto rounded-lg bg-rose-500/10 py-3 pl-8 pr-3 text-sm text-rose-300">
+                                {preview.errors.map(({ row, message }, index) => (
+                                    <li key={`${row}-${index}`}>{row > 0 ? `Linha ${row} — ` : ''}{message}</li>
+                                ))}
+                            </ul>
+                        )}
+                        {preview.items.length > 0 && <EvaluationPreview items={preview.items} />}
+                    </div>
                 )}
-            </div>
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                    <button type="button" onClick={() => handleUpload(true)} disabled={!file || Boolean(action)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+                        {action === 'preview' ? 'Revisando…' : 'Revisar planilha'}
+                    </button>
+                    {preview?.isValid && (
+                        <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
+                            {action === 'import' ? 'Importando…' : 'Confirmar importação'}
+                        </button>
+                    )}
+                </div>
+            </SpreadsheetImportGate>
+            {error && <p role="alert" className="mt-4 text-sm text-rose-400">{error}</p>}
         </div>
     );
 }

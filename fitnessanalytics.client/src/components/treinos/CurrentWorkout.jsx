@@ -150,6 +150,8 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                 </p>
             )}
 
+            {schedule?.workouts.length > 0 && <WorkoutSequence schedule={schedule} activeId={activeWorkoutId} onSelect={setSelectedWorkoutId} />}
+
             {workout && (
                 <fieldset disabled={saving || loading} className="mt-5 min-w-0">
                     <div className="space-y-4">
@@ -186,7 +188,6 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                     </dl>
                 </fieldset>
             )}
-            {schedule?.workouts.length > 0 && <WorkoutSequence schedule={schedule} activeId={activeWorkoutId} onSelect={setSelectedWorkoutId} />}
         </section>
     );
 }

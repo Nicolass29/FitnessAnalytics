@@ -12,6 +12,7 @@ namespace FitnessAnalytics.Server.Data
         }
 
         public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
+        public DbSet<ProfilePhoto> ProfilePhotos => Set<ProfilePhoto>();
         public DbSet<BodyEvaluation> BodyEvaluations => Set<BodyEvaluation>();
 
         public DbSet<Diet> Diets => Set<Diet>();
@@ -51,6 +52,15 @@ namespace FitnessAnalytics.Server.Data
                 e.HasIndex(x => x.NormalizedUserName).HasDatabaseName("ix_users_normalized_user_name");
                 e.Property(x => x.HeightM).HasPrecision(3, 2);
                 e.Property(x => x.Sex).HasConversion<string>().HasMaxLength(10);
+            });
+
+            modelBuilder.Entity<ProfilePhoto>(e =>
+            {
+                e.ToTable("profile_photos", "public");
+                e.HasKey(photo => photo.UserId);
+                e.Property(photo => photo.UserId).ValueGeneratedNever();
+                e.Property(photo => photo.ContentType).HasMaxLength(20);
+                e.HasOne<User>().WithOne().HasForeignKey<ProfilePhoto>(photo => photo.UserId);
             });
 
             modelBuilder.Entity<UserIdentity>(e =>

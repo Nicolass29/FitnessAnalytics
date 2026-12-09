@@ -260,6 +260,33 @@ namespace FitnessAnalytics.Server.Data.Migrations
                     b.ToTable("meal_logs", (string)null);
                 });
 
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.ProfilePhoto", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("content_type");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_profile_photos");
+
+                    b.ToTable("profile_photos", "public");
+                });
+
             modelBuilder.Entity("FitnessAnalytics.Server.Models.SetLog", b =>
                 {
                     b.Property<int>("Id")
@@ -938,6 +965,16 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasConstraintName("fk_meal_logs_meals_meal_id");
 
                     b.Navigation("Meal");
+                });
+
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.ProfilePhoto", b =>
+                {
+                    b.HasOne("FitnessAnalytics.Server.Models.User", null)
+                        .WithOne()
+                        .HasForeignKey("FitnessAnalytics.Server.Models.ProfilePhoto", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_profile_photos_users_user_id");
                 });
 
             modelBuilder.Entity("FitnessAnalytics.Server.Models.SetLog", b =>

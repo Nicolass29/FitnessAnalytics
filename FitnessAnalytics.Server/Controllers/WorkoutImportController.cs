@@ -1,6 +1,7 @@
 ﻿
 using FitnessAnalytics.Server.Dtos.Workouts.Import;
 using FitnessAnalytics.Server.Services;
+using FitnessAnalytics.Server.Middleware;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +21,7 @@ public class WorkoutImportController : ControllerBase
     }
 
     [HttpPost("preview")]
+    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<WorkoutImportPreviewResponse>> Preview(
         IFormFile file,
@@ -54,6 +56,7 @@ public class WorkoutImportController : ControllerBase
     }
 
     [HttpPost]
+    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<WorkoutImportResultResponse>> Import(
         IFormFile file,

@@ -251,6 +251,89 @@ public sealed class AuthenticationTests
         Assert.False((await first.SendAsync(disallowed)).Headers.Contains("Access-Control-Allow-Origin"));
     }
 
+    [Fact]
+    public async Task Spreadsheet_imports_require_initial_profile_data_and_profile_photos_are_private()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, id);
+        });
+        var options = new WebApplicationFactoryClientOptions { BaseAddress = Origin, AllowAutoRedirect = false };
+        using var first = factory.CreateClient(options);
+        using var second = factory.CreateClient(options);
+        const string password = "Senha-Perfil123!";
+
+        async Task SignIn(HttpClient client, string email)
+        {
+            await AddCsrfAsync(client);
+            Assert.Equal(HttpStatusCode.Created,
+                (await client.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password })).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent,
+                (await client.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
+            var authenticated = (await client.GetFromJsonAsync<Session>("/api/auth/me"))!;
+            Assert.False(authenticated.ProfileComplete);
+            SetCsrf(client, authenticated.CsrfToken);
+        }
+
+        await SignIn(first, $"{id}-first@example.test");
+        await SignIn(second, $"{id}-second@example.test");
+        string[] importRoutes = [
+            "/api/evaluations/import/preview", "/api/evaluations/import",
+            "/api/DietSpreadsheet/import/preview", "/api/DietSpreadsheet",
+            "/api/workouts/import/preview", "/api/workouts/import"
+        ];
+        foreach (var route in importRoutes)
+        {
+            using var form = UploadForm([], "import.xlsx");
+            using var response = await first.PostAsync(route, form);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("profile_incomplete", (await response.Content.ReadFromJsonAsync<ProfileError>())!.Code);
+        }
+
+        using var futureProfile = await first.PutAsJsonAsync("/api/users/me",
+            new { name = "Pessoa", birthDate = "2999-05-10", sex = "other", heightM = 1.75m });
+        Assert.Equal(HttpStatusCode.BadRequest, futureProfile.StatusCode);
+        using var savedProfile = await first.PutAsJsonAsync("/api/users/me",
+            new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m });
+        Assert.Equal(HttpStatusCode.OK, savedProfile.StatusCode);
+        Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.ProfileComplete);
+        foreach (var route in importRoutes)
+        {
+            using var form = UploadForm([], "import.xlsx");
+            using var response = await first.PostAsync(route, form);
+            Assert.Contains(response.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.OK });
+        }
+
+        using var invalidPhoto = UploadForm("<svg/>"u8.ToArray(), "foto.png");
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsync("/api/users/me/photo", invalidPhoto)).StatusCode);
+        using var malformedPhoto = UploadForm([255, 216, 255], "foto.jpg");
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsync("/api/users/me/photo", malformedPhoto)).StatusCode);
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB9sAAAAASUVORK5CYII=");
+        using var photoForm = UploadForm(png, "perfil.png");
+        using var savedPhoto = await first.PutAsync("/api/users/me/photo", photoForm);
+        Assert.Equal(HttpStatusCode.OK, savedPhoto.StatusCode);
+        var photo = (await savedPhoto.Content.ReadFromJsonAsync<Avatar>())!;
+        Assert.Equal(photo.AvatarUrl, (await first.GetFromJsonAsync<Session>("/api/auth/me"))!.AvatarUrl);
+        using var ownPhoto = await first.GetAsync(photo.AvatarUrl);
+        Assert.Equal("image/png", ownPhoto.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", Assert.Single(ownPhoto.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal(HttpStatusCode.NotFound, (await second.GetAsync(photo.AvatarUrl)).StatusCode);
+
+        using var replacement = UploadForm(png, "outra.png");
+        using var replacedPhoto = await first.PutAsync("/api/users/me/photo", replacement);
+        Assert.Equal(HttpStatusCode.OK, replacedPhoto.StatusCode);
+        Assert.NotEqual(photo.AvatarUrl, (await replacedPhoto.Content.ReadFromJsonAsync<Avatar>())!.AvatarUrl);
+    }
+
+    private static MultipartFormDataContent UploadForm(byte[] bytes, string filename)
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(bytes), "file", filename);
+        return form;
+    }
+
     private static async Task AddCsrfAsync(HttpClient client)
     {
         var csrf = await client.GetFromJsonAsync<Csrf>("/api/auth/csrf");
@@ -277,7 +360,9 @@ public sealed class AuthenticationTests
     }
 
     private sealed record Profile(string Email, string Name);
-    private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken);
+    private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool ProfileComplete, string? AvatarUrl);
+    private sealed record ProfileError(string Code);
+    private sealed record Avatar(string AvatarUrl);
     private sealed record Csrf(string CsrfToken);
     private sealed record ApiMessage(string Message);
     private sealed record ExternalLogout(Uri RedirectUrl);

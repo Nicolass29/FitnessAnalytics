@@ -112,5 +112,11 @@ export function AuthProvider({ children }) {
         return checkSession().catch(() => {});
     }
 
-    return <AuthContext.Provider value={{ ...session, providers, login, register, logout, retry }}>{children}</AuthContext.Provider>;
+    function updateUser(userId, fields) {
+        setSession((current) => current.user?.id === userId
+            ? { ...current, user: { ...current.user, ...fields } }
+            : current);
+    }
+
+    return <AuthContext.Provider value={{ ...session, providers, login, register, logout, retry, updateUser }}>{children}</AuthContext.Provider>;
 }

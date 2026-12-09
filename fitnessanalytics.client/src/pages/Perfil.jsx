@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react';
+import { UserRound } from 'lucide-react';
 import { GoogleFeedback, GoogleLink } from '../auth/GoogleAccess';
 import { useAuth } from '../auth/useAuth';
-import { getApiError } from '../service/Api';
-import { getProfile, updateProfile } from '../service/profile';
+import { api, getApiError } from '../service/Api';
+import { toLocalDate } from '../service/dates';
+import { getProfile, updateProfile, uploadProfilePhoto } from '../service/profile';
 import PageHeading from '../components/layout/PageHeading';
 
 const fieldClass = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white';
 
 export default function Perfil() {
-    const { user } = useAuth();
+    const { user, updateUser } = useAuth();
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState(null);
+    const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    const [photoMessage, setPhotoMessage] = useState(null);
+    const avatarUrl = user?.avatarUrl?.startsWith('/') ? api.getUri({ url: user.avatarUrl }) : user?.avatarUrl;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -48,6 +53,7 @@ export default function Perfil() {
                 heightM: profile.heightM === '' || profile.heightM === null ? null : Number(profile.heightM),
             });
             setProfile(updated);
+            updateUser(updated.id, { nome: updated.name, profileComplete: updated.profileComplete });
             setMessage({ error: false, text: 'Perfil atualizado.' });
         } catch (error) {
             setMessage({ error: true, text: getApiError(error, 'Não foi possível salvar seu perfil.') });
@@ -56,15 +62,56 @@ export default function Perfil() {
         }
     }
 
+    async function handlePhotoChange(event) {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file || uploadingPhoto) return;
+        if (!/\.(jpe?g|png)$/i.test(file.name) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+            setPhotoMessage({ error: true, text: 'Escolha uma foto JPG ou PNG de até 5 MB.' });
+            return;
+        }
+
+        setUploadingPhoto(true);
+        setPhotoMessage(null);
+        try {
+            const { avatarUrl } = await uploadProfilePhoto(file);
+            updateUser(user.id, { avatarUrl });
+            setPhotoMessage({ text: 'Foto de perfil atualizada.' });
+        } catch (error) {
+            setPhotoMessage({ error: true, text: getApiError(error, 'Não foi possível enviar a foto.') });
+        } finally {
+            setUploadingPhoto(false);
+        }
+    }
+
     return (
         <section className="page-content">
             <PageHeading title="Meu perfil" description="A altura, a data de nascimento e o sexo ajudam a calcular os indicadores corporais." />
-            {user?.avatarUrl && <img src={user.avatarUrl} alt="Foto do perfil" width={64} height={64}
-                className="rounded-full" referrerPolicy="no-referrer" />}
+            <div className="section-panel max-w-xl space-y-3">
+                <div className="flex flex-wrap items-center gap-4">
+                    {avatarUrl
+                        ? <img src={avatarUrl} alt="Foto do perfil" width={72} height={72}
+                            className="size-18 rounded-full object-cover" referrerPolicy="no-referrer" />
+                        : <span className="grid size-18 place-items-center rounded-full bg-accent-soft text-accent">
+                            <UserRound size={28} aria-hidden="true" />
+                        </span>}
+                    <label className="min-w-0 space-y-2 text-sm">
+                        <span className="block font-semibold">Escolher foto do perfil</span>
+                        <input type="file" accept="image/jpeg,image/png" onChange={handlePhotoChange}
+                            disabled={uploadingPhoto} aria-describedby="profile-photo-formats"
+                            className="block w-full text-sm text-slate-400 file:mr-2 file:rounded-lg file:border-0 file:bg-accent-fill file:px-3 file:py-2 file:font-semibold file:text-on-accent disabled:opacity-60" />
+                        <span id="profile-photo-formats" className="block text-slate-400">JPG ou PNG de até 5 MB.</span>
+                    </label>
+                </div>
+                {uploadingPhoto && <p role="status" className="text-sm text-slate-400">Enviando foto…</p>}
+                {photoMessage && <p role={photoMessage.error ? 'alert' : 'status'}
+                    className={photoMessage.error ? 'text-sm text-rose-400' : 'text-sm text-success'}>{photoMessage.text}</p>}
+            </div>
             <GoogleFeedback />
             {loading && <p className="text-sm text-slate-400" role="status">Carregando perfil…</p>}
             {profile && (
                 <form onSubmit={handleSubmit} className="section-panel max-w-xl space-y-5">
+                    {!profile.profileComplete && <p className="text-sm text-slate-400">Preencha a data de nascimento, o sexo e a altura para liberar a importação de planilhas.</p>}
                     <fieldset disabled={saving} className="space-y-5">
                         <label className="block space-y-2 text-sm">
                             <span>Nome</span>
@@ -77,7 +124,7 @@ export default function Perfil() {
                         <div className="grid gap-5 sm:grid-cols-2">
                             <label className="block space-y-2 text-sm">
                                 <span>Data de nascimento</span>
-                                <input className={fieldClass} type="date" name="birthDate" value={profile.birthDate ?? ''} onChange={handleChange} />
+                                <input className={fieldClass} type="date" name="birthDate" max={toLocalDate()} value={profile.birthDate ?? ''} onChange={handleChange} />
                             </label>
                             <label className="block space-y-2 text-sm">
                                 <span>Sexo</span>
