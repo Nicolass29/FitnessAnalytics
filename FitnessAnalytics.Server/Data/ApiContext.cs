@@ -1,5 +1,6 @@
 ﻿using FitnessAnalytics.Server.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
@@ -51,7 +52,11 @@ namespace FitnessAnalytics.Server.Data
                 e.HasIndex(x => x.NormalizedEmail).IsUnique().HasDatabaseName("ix_users_normalized_email");
                 e.HasIndex(x => x.NormalizedUserName).HasDatabaseName("ix_users_normalized_user_name");
                 e.Property(x => x.HeightM).HasPrecision(3, 2);
-                e.Property(x => x.Sex).HasConversion<string>().HasMaxLength(10);
+                e.Property(x => x.Sex)
+                    .HasConversion(new ValueConverter<Sex, string>(
+                        sex => sex.ToString().ToLowerInvariant(),
+                        value => Enum.Parse<Sex>(value, true)))
+                    .HasMaxLength(10);
             });
 
             modelBuilder.Entity<ProfilePhoto>(e =>

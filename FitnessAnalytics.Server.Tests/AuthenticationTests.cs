@@ -31,6 +31,26 @@ public sealed class AuthenticationTests
     private const string ClientId = "fitness-test";
     private static readonly Uri Origin = new("https://fitness.example");
 
+    [Theory]
+    [InlineData(Sex.Male, "male", "Male")]
+    [InlineData(Sex.Female, "female", "Female")]
+    [InlineData(Sex.Other, "other", "Other")]
+    public void Profile_sex_uses_lowercase_for_writes_and_accepts_legacy_casing(Sex sex, string stored, string legacy)
+    {
+        var options = new DbContextOptionsBuilder<ApiContext>()
+            .UseNpgsql("Host=unused")
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        using var db = new ApiContext(options);
+        var converter = db.Model.FindEntityType(typeof(User))!.FindProperty(nameof(User.Sex))!.GetValueConverter()!;
+
+        Assert.Equal(stored, converter.ConvertToProvider(sex));
+        Assert.Equal(sex, converter.ConvertFromProvider(stored));
+        Assert.Equal(sex, converter.ConvertFromProvider(legacy));
+        Assert.Null(converter.ConvertToProvider(null));
+        Assert.Null(converter.ConvertFromProvider(null));
+    }
+
     [Fact]
     public async Task Login_isolates_profiles_requires_csrf_and_preserves_the_import_destination()
     {
