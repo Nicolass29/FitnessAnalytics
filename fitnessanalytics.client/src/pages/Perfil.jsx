@@ -56,7 +56,7 @@ export default function Perfil() {
         try {
             const updated = await updateProfile({
                 name: profile.name.trim(),
-                contactEmail: profile.canEditContactEmail ? profile.contactEmail.trim() : undefined,
+                contactEmail: (profile.contactEmail ?? profile.email).trim(),
                 weightKg: Number(profile.weightKg) === savedWeight ? undefined : Number(profile.weightKg),
                 birthDate: profile.birthDate || null,
                 sex: profile.sex || null,
@@ -129,15 +129,14 @@ export default function Perfil() {
                 <form onSubmit={handleSubmit} className="section-panel max-w-xl space-y-5">
                     <fieldset disabled={saving} className="space-y-5">
                         <label className="block space-y-2 text-sm">
-                            <span>Nome</span>
-                            <input className={fieldClass} name="name" value={profile.name} onChange={handleChange} required maxLength={120} />
+                            <span>Nome completo</span>
+                            <input className={fieldClass} name="name" autoComplete="name" value={profile.name} onChange={handleChange} required maxLength={120} />
                         </label>
                         <label className="block space-y-2 text-sm">
-                            <span>{profile.canEditContactEmail ? 'E-mail de contato' : 'E-mail da conta'}</span>
+                            <span>E-mail de contato</span>
                             <input className={fieldClass} type="email" name="contactEmail" autoComplete="email" maxLength={200}
-                                value={profile.canEditContactEmail ? profile.contactEmail : profile.email} onChange={handleChange}
-                                readOnly={!profile.canEditContactEmail} required />
-                            {profile.canEditContactEmail && <span className="block text-slate-400">Confira o endereço para contato. Seu login continua sendo {profile.email}.</span>}
+                                value={profile.contactEmail ?? profile.email} onChange={handleChange} required />
+                            <span className="block text-slate-400">Você continua entrando com {profile.email}.</span>
                         </label>
                         <div className="grid gap-5 sm:grid-cols-2">
                             <label className="block space-y-2 text-sm">
@@ -165,8 +164,8 @@ export default function Perfil() {
                         </label>
                         <label className="block space-y-2 text-sm">
                             <span>Qual é seu objetivo?</span>
-                            <select className={fieldClass} name="fitnessGoal" value={profile.fitnessGoal ?? ''} onChange={handleChange}>
-                                <option value="">Ainda não defini</option>
+                            <select className={fieldClass} name="fitnessGoal" value={profile.fitnessGoal ?? ''} onChange={handleChange} required>
+                                <option value="">Selecione seu objetivo</option>
                                 {Object.entries(fitnessGoals).map(([value, goal]) => (
                                     <option key={value} value={value}>{goal.label}</option>
                                 ))}

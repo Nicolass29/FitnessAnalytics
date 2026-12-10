@@ -78,7 +78,7 @@ export default function AuthForm({ registration = false }) {
                     <fieldset disabled={submitting} className="space-y-4">
                         {registration && (
                             <label className="block text-sm font-medium">
-                                Nome
+                                Nome completo
                                 <input className={fieldClass} name="name" autoComplete="name" maxLength={120} required />
                             </label>
                         )}

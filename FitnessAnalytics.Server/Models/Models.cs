@@ -32,6 +32,13 @@ public class User : IdentityUser<int>
         sex is Models.Sex.Male or Models.Sex.Female or Models.Sex.Other &&
         height is >= 0.5m and <= 2.8m;
 
+    public string? GetContactEmail() => ContactEmail ?? Email;
+
+    public bool HasCompleteOnboarding(decimal? weightKg, DateOnly today) =>
+        HasRequiredProfile(BirthDate, Sex, HeightM, today) &&
+        !string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(GetContactEmail()) &&
+        !string.IsNullOrWhiteSpace(FitnessGoal) && weightKg is >= 20m and <= 400m;
+
     public List<BodyEvaluation> Evaluations { get; set; } = new();
     public List<Diet> Diets { get; set; } = new();
     public List<Workout> Workouts { get; set; } = new();

@@ -104,12 +104,15 @@ public sealed class AuthenticationTests
 
         Assert.Equal("/treinos/importar", (await Login(first, "first", "first@example.test")).Headers.Location?.OriginalString);
         Assert.Equal("/treinos/importar", (await Login(second, "second", "second@example.test")).Headers.Location?.OriginalString);
-        var profile = new { name = "Primeira pessoa" };
+        var profile = new { name = "Primeira pessoa", contactEmail = "contato-federado@example.test" };
         Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsJsonAsync("/api/users/me", profile)).StatusCode);
         var session = await first.GetFromJsonAsync<Session>("/api/auth/me");
         first.DefaultRequestHeaders.Add("X-CSRF-Token", session!.CsrfToken);
         Assert.Equal(HttpStatusCode.OK, (await first.PutAsJsonAsync("/api/users/me", profile)).StatusCode);
-        Assert.Equal(profile.name, (await first.GetFromJsonAsync<Profile>("/api/users/me"))!.Name);
+        var updated = await first.GetFromJsonAsync<Profile>("/api/users/me");
+        Assert.Equal(profile.name, updated!.Name);
+        Assert.Equal(profile.contactEmail, updated.ContactEmail);
+        Assert.Equal(session.Email, updated.Email);
         Assert.Equal(database + "second@example.test", (await second.GetFromJsonAsync<Profile>("/api/users/me"))!.Email);
         Assert.NotEqual(profile.name, (await second.GetFromJsonAsync<Profile>("/api/users/me"))!.Name);
         var evaluation = await first.PostAsJsonAsync("/api/evaluations", new { date = "2025-01-01", weightKg = 70 });
@@ -317,10 +320,20 @@ public sealed class AuthenticationTests
             new { name = "Pessoa", birthDate = "2999-05-10", sex = "other", heightM = 1.75m });
         Assert.Equal(HttpStatusCode.BadRequest, futureProfile.StatusCode);
         using var savedProfile = await first.PutAsJsonAsync("/api/users/me",
-            new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m });
+            new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m, weightKg = 72.5m });
         Assert.Equal(HttpStatusCode.OK, savedProfile.StatusCode);
-        Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.ProfileComplete);
+        var pending = (await first.GetFromJsonAsync<Session>("/api/auth/me"))!;
+        Assert.True(pending.ProfileComplete);
+        Assert.False(pending.OnboardingCompleted);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
+            var legacy = await db.Users.SingleAsync(user => user.Id == pending.Id);
+            legacy.OnboardingCompleted = true;
+            await db.SaveChangesAsync();
+        }
         Assert.False((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
+        Assert.Equal(72.5m, (await first.GetFromJsonAsync<Profile>("/api/users/me"))!.WeightKg);
         var completed = new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m,
             weightKg = 72.5m, contactEmail = "contato@example.test", fitnessGoal = "reduce-body-fat" };
         for (var attempt = 0; attempt < 2; attempt++)

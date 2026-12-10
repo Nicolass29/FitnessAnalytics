@@ -14,7 +14,7 @@ const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-
 const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 py-2 font-semibold hover:bg-slate-800';
 
 export default function Inicio() {
-    const { status, message, logout } = useAuth();
+    const { status, message, logout, providers } = useAuth();
     const [session, setSession] = useState(0);
     const [logs, setLogs] = useState(() => initialLogs(exercises, []));
     const [history, setHistory] = useState({});
@@ -63,8 +63,10 @@ export default function Inicio() {
                         <Link className={primary} to="/dashboard">Abrir visão geral <ArrowRight size={16} aria-hidden="true" /></Link>
                     ) : (
                         <div className="mt-3 flex flex-wrap gap-3">
-                            <Link className={primary} to="/login">Entrar <ArrowRight size={16} aria-hidden="true" /></Link>
-                            <Link className={secondary} to="/register">Criar conta</Link>
+                            {!providers?.pilot && <>
+                                <Link className={primary} to="/login">Entrar <ArrowRight size={16} aria-hidden="true" /></Link>
+                                <Link className={secondary} to="/register">Criar conta</Link>
+                            </>}
                             <GoogleSignIn />
                         </div>
                     )}

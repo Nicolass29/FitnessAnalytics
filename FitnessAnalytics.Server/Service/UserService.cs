@@ -49,7 +49,7 @@ public class UserService : IUserService
         if (request.FitnessGoal is not null)
             user.FitnessGoal = request.FitnessGoal.Length == 0 ? null : request.FitnessGoal;
 
-        if (user.PasswordHash is not null && request.ContactEmail is not null)
+        if (request.ContactEmail is not null)
             user.ContactEmail = request.ContactEmail.Trim();
 
         var latest = await LatestEvaluations(userId).FirstOrDefaultAsync(ct);
@@ -64,8 +64,7 @@ public class UserService : IUserService
             latest.WeightKg = weight;
             latest.Bmi = EvaluationService.CalculateBmi(weight, user.HeightM);
         }
-        if (latest is not null && User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, today))
-            user.OnboardingCompleted = true;
+        user.OnboardingCompleted = user.HasCompleteOnboarding(latest?.WeightKg, today);
 
         try
         {
@@ -105,10 +104,10 @@ public class UserService : IUserService
         Sex = user.Sex?.ToString().ToLowerInvariant(),
         HeightM = user.HeightM,
         WeightKg = weight,
-        CanEditContactEmail = user.PasswordHash is not null,
-        ContactEmail = user.PasswordHash is null ? null : user.ContactEmail ?? user.Email,
+        CanEditContactEmail = true,
+        ContactEmail = user.GetContactEmail(),
         FitnessGoal = user.FitnessGoal,
-        OnboardingCompleted = user.OnboardingCompleted,
+        OnboardingCompleted = user.HasCompleteOnboarding(weight, DateOnly.FromDateTime(DateTime.Today)),
         ProfileComplete = User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, DateOnly.FromDateTime(DateTime.Today)),
         CreatedAt = user.CreatedAt
     };

@@ -25,7 +25,7 @@ Capturas do ambiente de desenvolvimento com dados fictícios.
 
 ## Autenticação e banco de dados
 
-No primeiro acesso, **Meu perfil** pede nome, data de nascimento, sexo, altura e peso. Quem usa senha pode confirmar ou editar o e-mail de contato e continua entrando com o endereço do cadastro. Ao salvar, o peso entra no histórico de medidas e a aplicação abre **Alimentação**. A pessoa pode distribuir as sugestões em três a seis refeições. A escolha fica salva no navegador para aquela conta. Nos próximos acessos, o perfil já preenchido libera a navegação direta.
+No primeiro acesso, **Meu perfil** pede nome completo, e-mail de contato, data de nascimento, sexo, altura, peso e objetivo. O e-mail de contato pode ser editado separadamente do endereço de login. Ao completar o perfil, o peso entra no histórico de medidas e a aplicação abre **Alimentação**. A pessoa pode distribuir as sugestões em três a seis refeições. A escolha fica salva no navegador para aquela conta. Nos próximos acessos, quem tem dados pendentes volta ao formulário com os campos já salvos preenchidos.
 
 A página inicial e a ficha de exemplo são públicas. As telas pessoais e o importador exigem uma sessão. Use `/register` para criar uma conta e `/login` para entrar com e-mail e senha. A senha deve ter de 12 a 128 caracteres, com maiúscula, minúscula, número e símbolo. O ASP.NET Core Identity armazena o hash da senha e bloqueia o login por 15 minutos depois de cinco tentativas malsucedidas. O identificador do perfil continua associado ao histórico de avaliações, refeições e treinos.
 

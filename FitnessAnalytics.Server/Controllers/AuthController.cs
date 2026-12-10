@@ -115,6 +115,10 @@ public sealed class AuthController(
         if (user is null) return Unauthorized(new { authenticated = false, message = "Entre para continuar." });
         var photoVersion = await db.ProfilePhotos.Where(photo => photo.UserId == user.Id)
             .Select(photo => (Guid?)photo.Version).SingleOrDefaultAsync(HttpContext.RequestAborted);
+        var weight = await db.BodyEvaluations.Where(evaluation => evaluation.UserId == user.Id)
+            .OrderByDescending(evaluation => evaluation.Date).Select(evaluation => (decimal?)evaluation.WeightKg)
+            .FirstOrDefaultAsync(HttpContext.RequestAborted);
+        var today = DateOnly.FromDateTime(DateTime.Today);
 
         return Ok(new
         {
@@ -122,8 +126,8 @@ public sealed class AuthController(
             email = user.Email,
             nome = user.Name,
             avatarUrl = photoVersion is Guid version ? ProfilePhoto.Url(version) : user.AvatarUrl,
-            profileComplete = Models.User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, DateOnly.FromDateTime(DateTime.Today)),
-            onboardingCompleted = user.OnboardingCompleted,
+            profileComplete = Models.User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, today),
+            onboardingCompleted = user.HasCompleteOnboarding(weight, today),
             authenticated = true,
             googleLinked = google is not null && (await users.GetLoginsAsync(user)).Any(login => login.LoginProvider == GoogleDefaults.AuthenticationScheme),
             roles = await users.GetRolesAsync(user),
