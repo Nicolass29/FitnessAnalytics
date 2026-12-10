@@ -114,7 +114,8 @@ public class EvaluationsController : ControllerBase
         if (preview.Items.Count > 0)
         {
             var history = await _evaluationService.GetAllAsync(ct);
-            var dates = history.Select(evaluation => evaluation.Date).ToHashSet();
+            var dates = history.Where(evaluation => !evaluation.IsProfileWeightOnly)
+                .Select(evaluation => evaluation.Date).ToHashSet();
             foreach (var item in preview.Items)
             {
                 if (dates.Contains(item.Evaluation.Date!.Value))

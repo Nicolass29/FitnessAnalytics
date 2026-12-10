@@ -53,6 +53,11 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("evaluated_on");
 
+                    b.Property<bool>("IsProfileWeightOnly")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_profile_weight_only");
+
                     b.Property<decimal?>("MuscleMassKg")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
@@ -409,6 +414,10 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("lockout_end");
 
+                    b.Property<bool>("MeasurementsImported")
+                        .HasColumnType("boolean")
+                        .HasColumnName("measurements_imported");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -460,6 +469,10 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("user_name");
+
+                    b.Property<bool>("WorkoutsImported")
+                        .HasColumnType("boolean")
+                        .HasColumnName("workouts_imported");
 
                     b.HasKey("Id")
                         .HasName("pk_users");

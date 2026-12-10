@@ -82,6 +82,7 @@ namespace FitnessAnalytics.Server.Data
             modelBuilder.Entity<BodyEvaluation>(e =>
             {
                 e.Property(x => x.WeightKg).HasPrecision(5, 2);
+                e.Property(x => x.IsProfileWeightOnly).IsConcurrencyToken();
                 e.Property(x => x.BodyFatPct).HasPrecision(4, 2);
                 e.Property(x => x.MuscleMassKg).HasPrecision(5, 2);
                 e.Property(x => x.WaistCm).HasPrecision(5, 2);

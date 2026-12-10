@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
+import { useImportProgress } from '../auth/useImportProgress';
 import { getApiError } from '../service/Api';
 import { getBodyAnalysis, getEvaluations, getEvaluationSummary } from '../service/body';
 import WeightChart from '../components/peso/WeightChart ';
@@ -16,6 +19,8 @@ const sections = [
 ];
 
 export default function Peso() {
+    const { user } = useAuth();
+    const completeImport = useImportProgress();
     const [data, setData] = useState({});
     const [revision, setRevision] = useState(0);
     const [editing, setEditing] = useState(null);
@@ -53,6 +58,22 @@ export default function Peso() {
         <div className="page-content">
             <PageHeading title="Peso e medidas" description="Compare suas avaliações e registre novas medidas manualmente ou por Excel." />
 
+            {(!user.measurementsImported || !user.onboardingCompleted) && (
+                <section className="section-panel space-y-2">
+                    <h2 className="font-semibold">Comece pelas suas medidas</h2>
+                    {!user.onboardingCompleted ? (
+                        <>
+                            <p className="text-sm text-slate-400">Complete seu perfil para preparar a importação e calcular os indicadores corporais.</p>
+                            <Link to="/perfil" className="text-sm font-semibold text-accent underline">Completar meu perfil</Link>
+                        </>
+                    ) : (
+                        <>
+                            <p className="text-sm text-slate-400">Importe a planilha de avaliações para avançar. Você também pode registrar medidas manualmente.</p>
+                            <a href="#importar-avaliacoes" className="text-sm font-semibold text-accent underline">Ir para a importação de avaliações</a>
+                        </>
+                    )}
+                </section>
+            )}
             {notice && <p role="status" className="rounded-lg bg-success-soft p-3 text-sm text-success">{notice}</p>}
 
             <SectionContent result={data.summary} onRetry={reload}>
@@ -74,7 +95,7 @@ export default function Peso() {
 
             <div className="grid gap-5 xl:grid-cols-2">
                 <ManualEvaluation onNew={() => setEditing({})} />
-                <ImportExcel onImported={reload} />
+                <ImportExcel onImported={() => { if (!completeImport('measurementsImported')) reload(); }} />
             </div>
 
             {editing && (

@@ -3,6 +3,7 @@ import { UserRound } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GoogleFeedback, GoogleLink } from '../auth/GoogleAccess';
 import { useAuth } from '../auth/useAuth';
+import { getSetupDestination } from '../auth/setupDestination';
 import { api, getApiError } from '../service/Api';
 import { toLocalDate } from '../service/dates';
 import { fitnessGoals } from '../service/fitnessGoals';
@@ -67,7 +68,7 @@ export default function Perfil() {
             setSavedProfile(updated);
             updateUser(updated.id, { nome: updated.name, profileComplete: updated.profileComplete, onboardingCompleted: updated.onboardingCompleted });
             if (firstAccess && updated.onboardingCompleted) {
-                navigate('/alimentacao', { replace: true });
+                navigate(getSetupDestination({ ...user, onboardingCompleted: true }) ?? '/dashboard', { replace: true });
                 return;
             }
             const goalChanged = updated.fitnessGoal !== savedProfile.fitnessGoal;
@@ -103,7 +104,7 @@ export default function Perfil() {
 
     return (
         <section className="page-content">
-            <PageHeading title="Meu perfil" description={firstAccess ? 'Complete seu cadastro para ver sugestões de refeições para o seu dia.' : 'Atualize seus dados e suas medidas.'} />
+            <PageHeading title="Meu perfil" description={firstAccess ? 'Complete seu perfil para continuar a configuração da conta.' : 'Atualize seus dados e suas medidas.'} />
             {!firstAccess && <div className="section-panel max-w-xl space-y-3">
                 <div className="flex flex-wrap items-center gap-4">
                     {avatarUrl
@@ -175,7 +176,7 @@ export default function Perfil() {
                             <span id="fitness-goal-help" className="block text-slate-400">Salve o perfil para atualizar as sugestões em Alimentação.</span>
                         </label>
                         <button className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60" type="submit">
-                            {saving ? 'Salvando…' : firstAccess ? 'Salvar e ver minha dieta' : 'Salvar perfil'}
+                            {saving ? 'Salvando…' : firstAccess ? 'Salvar e continuar' : 'Salvar perfil'}
                         </button>
                     </fieldset>
                     {message && <p role={message.error ? 'alert' : 'status'} className={`text-sm ${message.error ? 'text-rose-300' : 'text-success'}`}>

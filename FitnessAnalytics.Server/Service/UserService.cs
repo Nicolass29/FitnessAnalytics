@@ -58,7 +58,7 @@ public class UserService : IUserService
         {
             if (latest?.Date != today)
             {
-                latest = new BodyEvaluation { UserId = userId, Date = today };
+                latest = new BodyEvaluation { UserId = userId, Date = today, IsProfileWeightOnly = true };
                 _db.BodyEvaluations.Add(latest);
             }
             latest.WeightKg = weight;
@@ -69,6 +69,10 @@ public class UserService : IUserService
         try
         {
             await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("Uma medida foi alterada. Recarregue o perfil e tente novamente.");
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {

@@ -868,6 +868,10 @@ public class WorkoutImportService : IWorkoutImportService
                 importedWorkouts++;
             }
 
+            // Registra a importação mesmo quando a ficha já coincide com a versão atual.
+            var user = await _db.Users.SingleAsync(user => user.Id == userId, ct);
+            user.WorkoutsImported = true;
+
             // 9. Persiste as novas versões, treinos e exercícios.
             await _db.SaveChangesAsync(ct);
 

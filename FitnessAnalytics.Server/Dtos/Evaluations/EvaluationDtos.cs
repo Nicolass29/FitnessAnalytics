@@ -47,6 +47,7 @@ public class SaveEvaluationRequest : IValidatableObject
 public class EvaluationResponse
 {
     public int Id { get; set; }
+    public bool IsProfileWeightOnly { get; set; }
     public DateOnly Date { get; set; }
     public decimal WeightKg { get; set; }
     public decimal? BodyFatPct { get; set; }

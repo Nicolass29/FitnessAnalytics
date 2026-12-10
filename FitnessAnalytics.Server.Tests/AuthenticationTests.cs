@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using ClosedXML.Excel;
 using FitnessAnalytics.Server;
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.Diet;
@@ -346,12 +347,36 @@ public sealed class AuthenticationTests
         Assert.Equal($"{id}-first@example.test", firstProfile.Email);
         Assert.Equal(completed.weightKg, firstProfile.WeightKg);
         Assert.Equal(completed.fitnessGoal, firstProfile.FitnessGoal);
+        var beforeImport = (await first.GetFromJsonAsync<Session>("/api/auth/me"))!;
+        Assert.False(beforeImport.MeasurementsImported);
+        Assert.False(beforeImport.HasActiveDiet);
+        Assert.False(beforeImport.WorkoutsImported);
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("Avaliações");
+        string[] headers = ["Data", "Peso (kg)", "Gordura corporal (%)", "Massa muscular (kg)", "Cintura (cm)",
+            "IMC", "Metabolismo basal (kcal)"];
+        for (var index = 0; index < headers.Length; index++)
+            sheet.Cell(1, index + 1).Value = headers[index];
+        sheet.Cell("A2").Value = DateTime.Today;
+        sheet.Cell("B2").Value = 73;
+        sheet.Cell("C2").Value = 20;
+        using var spreadsheet = new MemoryStream();
+        workbook.SaveAs(spreadsheet);
+        using var importForm = UploadForm(spreadsheet.ToArray(), "avaliacoes.xlsx");
+        Assert.Equal(HttpStatusCode.Created, (await first.PostAsync("/api/evaluations/import", importForm)).StatusCode);
+        Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.MeasurementsImported);
+        Assert.Equal(73m, (await first.GetFromJsonAsync<Profile>("/api/users/me"))!.WeightKg);
+
+        using var duplicateForm = UploadForm(spreadsheet.ToArray(), "avaliacoes.xlsx");
+        Assert.Equal(HttpStatusCode.Conflict, (await first.PostAsync("/api/evaluations/import", duplicateForm)).StatusCode);
+        Assert.False((await second.GetFromJsonAsync<Session>("/api/auth/me"))!.MeasurementsImported);
         Assert.Null((await second.GetFromJsonAsync<Profile>("/api/users/me"))!.FitnessGoal);
         using var invalidGoal = await first.PutAsJsonAsync("/api/users/me", new { name = "Pessoa", fitnessGoal = "unknown" });
         Assert.Equal(HttpStatusCode.BadRequest, invalidGoal.StatusCode);
         Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
         Assert.False((await second.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
-        foreach (var route in importRoutes)
+        foreach (var route in importRoutes.Where(route => !route.StartsWith("/api/evaluations/", StringComparison.Ordinal)))
         {
             using var form = UploadForm([], "import.xlsx");
             using var response = await first.PostAsync(route, form);
@@ -421,7 +446,8 @@ public sealed class AuthenticationTests
     }
 
     private sealed record Profile(string Email, string Name, string? ContactEmail, decimal? WeightKg, string? FitnessGoal);
-    private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool ProfileComplete, string? AvatarUrl, bool OnboardingCompleted);
+    private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool ProfileComplete,
+        string? AvatarUrl, bool OnboardingCompleted, bool MeasurementsImported, bool HasActiveDiet, bool WorkoutsImported);
     private sealed record ProfileError(string Code);
     private sealed record Avatar(string AvatarUrl);
     private sealed record Csrf(string CsrfToken);

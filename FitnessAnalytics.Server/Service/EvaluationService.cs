@@ -63,15 +63,27 @@ public class EvaluationService : IEvaluationService
 
     public async Task<int> ImportAsync(IReadOnlyList<EvaluationImportItem> items, CancellationToken ct)
     {
+        if (items.Count == 0) return 0;
+
         var userId = await _currentUser.GetUserIdAsync(ct);
         var dates = items.Select(item => item.Evaluation.Date!.Value).ToArray();
-        if (await _db.BodyEvaluations.AnyAsync(e => e.UserId == userId && dates.Contains(e.Date), ct))
+        var existing = await _db.BodyEvaluations.Where(e => e.UserId == userId && dates.Contains(e.Date))
+            .ToDictionaryAsync(e => e.Date, ct);
+        if (existing.Values.Any(evaluation => !evaluation.IsProfileWeightOnly))
         {
             throw new ConflictException("Uma das datas da planilha já contém uma avaliação registrada. Revise a planilha novamente.");
         }
 
         var heightM = await GetHeightAsync(userId, ct);
-        _db.BodyEvaluations.AddRange(items.Select(item => ToEntity(item.Evaluation, userId, heightM)));
+        foreach (var item in items)
+        {
+            if (existing.TryGetValue(item.Evaluation.Date!.Value, out var evaluation))
+                ApplyEvaluation(evaluation, item.Evaluation, heightM);
+            else
+                _db.BodyEvaluations.Add(ToEntity(item.Evaluation, userId, heightM));
+        }
+        var user = await _db.Users.SingleAsync(user => user.Id == userId, ct);
+        user.MeasurementsImported = true;
         await SaveChangesAsync(ct);
         return items.Count;
     }
@@ -147,17 +159,10 @@ public class EvaluationService : IEvaluationService
             ?? throw EvaluationNotFound();
 
         var date = request.Date!.Value;
-        var weight = request.WeightKg!.Value;
 
         await EnsureDateIsAvailableAsync(userId, date, ignoreEvaluationId: id, ct);
 
-        evaluation.Date = date;
-        evaluation.WeightKg = weight;
-        evaluation.BodyFatPct = request.BodyFatPct;
-        evaluation.MuscleMassKg = request.MuscleMassKg;
-        evaluation.WaistCm = request.WaistCm;
-        evaluation.Bmi = request.Bmi ?? CalculateBmi(weight, await GetHeightAsync(userId, ct));
-        evaluation.BasalMetabolism = request.BasalMetabolism;
+        ApplyEvaluation(evaluation, request, request.Bmi is null ? await GetHeightAsync(userId, ct) : null);
 
         await SaveChangesAsync(ct);
 
@@ -218,17 +223,24 @@ public class EvaluationService : IEvaluationService
         return bmi < 100 ? bmi : null;
     }
 
-    private static BodyEvaluation ToEntity(SaveEvaluationRequest request, int userId, decimal? heightM) => new()
+    private static BodyEvaluation ToEntity(SaveEvaluationRequest request, int userId, decimal? heightM)
     {
-        UserId = userId,
-        Date = request.Date!.Value,
-        WeightKg = request.WeightKg!.Value,
-        BodyFatPct = request.BodyFatPct,
-        MuscleMassKg = request.MuscleMassKg,
-        WaistCm = request.WaistCm,
-        Bmi = request.Bmi ?? CalculateBmi(request.WeightKg.Value, heightM),
-        BasalMetabolism = request.BasalMetabolism
-    };
+        var evaluation = new BodyEvaluation { UserId = userId };
+        ApplyEvaluation(evaluation, request, heightM);
+        return evaluation;
+    }
+
+    private static void ApplyEvaluation(BodyEvaluation evaluation, SaveEvaluationRequest request, decimal? heightM)
+    {
+        evaluation.Date = request.Date!.Value;
+        evaluation.WeightKg = request.WeightKg!.Value;
+        evaluation.BodyFatPct = request.BodyFatPct;
+        evaluation.MuscleMassKg = request.MuscleMassKg;
+        evaluation.WaistCm = request.WaistCm;
+        evaluation.Bmi = request.Bmi ?? CalculateBmi(evaluation.WeightKg, heightM);
+        evaluation.BasalMetabolism = request.BasalMetabolism;
+        evaluation.IsProfileWeightOnly = false;
+    }
 
     // Trata o caso de duas requisições simultâneas na mesma data
     private async Task SaveChangesAsync(CancellationToken ct)
@@ -236,6 +248,10 @@ public class EvaluationService : IEvaluationService
         try
         {
             await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("A avaliação foi alterada. Recarregue os dados e tente novamente.");
         }
         catch (DbUpdateException ex)
             when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -250,6 +266,7 @@ public class EvaluationService : IEvaluationService
     private static EvaluationResponse ToResponse(BodyEvaluation e) => new()
     {
         Id = e.Id,
+        IsProfileWeightOnly = e.IsProfileWeightOnly,
         Date = e.Date,
         WeightKg = e.WeightKg,
         BodyFatPct = e.BodyFatPct,

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import MainLayout from '../components/layout/MainLayout';
 import { useAuth } from './useAuth';
+import { getSetupDestination } from './setupDestination';
 
 export default function ProtectedRoute({ guestsOnly = false }) {
     const auth = useAuth();
@@ -27,12 +28,10 @@ export default function ProtectedRoute({ guestsOnly = false }) {
         );
     }
 
-    if (auth.status === 'authenticated' && !auth.user.onboardingCompleted && location.pathname !== '/perfil') {
-        return <Navigate replace to="/perfil" />;
-    }
-
-    if (guestsOnly && auth.status === 'authenticated') {
-        return <Navigate replace to={location.state?.from || '/dashboard'} />;
+    if (auth.status === 'authenticated') {
+        const pending = getSetupDestination(auth.user);
+        if (guestsOnly) return <Navigate replace to={pending ?? (location.state?.from || '/dashboard')} />;
+        if (location.pathname === '/dashboard' && pending) return <Navigate replace to={pending} />;
     }
 
     if (!guestsOnly && auth.status === 'anonymous') {

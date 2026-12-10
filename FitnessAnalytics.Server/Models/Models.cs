@@ -21,6 +21,8 @@ public class User : IdentityUser<int>
     public string? ContactEmail { get; set; }
     public string? FitnessGoal { get; set; }
     public bool OnboardingCompleted { get; set; }
+    public bool MeasurementsImported { get; set; }
+    public bool WorkoutsImported { get; set; }
     public string? AvatarUrl { get; set; }
     public DateOnly? BirthDate { get; set; }
     public Sex? Sex { get; set; }
@@ -67,6 +69,7 @@ public class BodyEvaluation
 
     public DateOnly Date { get; set; }
     public decimal WeightKg { get; set; }
+    public bool IsProfileWeightOnly { get; set; }
     public decimal? BodyFatPct { get; set; }
     public decimal? MuscleMassKg { get; set; }
     public decimal? WaistCm { get; set; }

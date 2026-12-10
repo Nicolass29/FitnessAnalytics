@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useImportProgress } from '../auth/useImportProgress';
 import CurrentDiet from '../components/alimentacao/CurrentDiet';
 import MealSuggestions from '../components/alimentacao/MealSuggestions';
 import DietAdherence from '../components/alimentacao/DietAdherence';
@@ -14,6 +15,7 @@ import {
 } from '../service/nutrition';
 
 export default function Alimentacao() {
+    const completeImport = useImportProgress();
     const [revision, setRevision] = useState(0);
     const [data, setData] = useState({ revision: -1, diet: null, adherence: null });
     const [pendingMealId, setPendingMealId] = useState(null);
@@ -91,6 +93,7 @@ export default function Alimentacao() {
             setMealFeedback(null);
             setData((current) => ({ ...current, diet, dietError: null, adherence: null, adherenceError: null }));
             refresh();
+            completeImport('hasActiveDiet');
         } finally {
             setImporting(false);
         }

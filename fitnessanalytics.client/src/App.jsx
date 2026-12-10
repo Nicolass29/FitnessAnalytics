@@ -9,12 +9,14 @@ import Perfil from './pages/Perfil';
 import MainLayout from './components/layout/MainLayout';
 import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/useAuth';
+import { getSetupDestination } from './auth/setupDestination';
 import ProtectedRoute from './auth/ProtectedRoute';
 import AuthForm from './auth/AuthForm';
 
 function HomeRoute() {
     const { status, user } = useAuth();
-    if (status === 'authenticated' && !user.onboardingCompleted) return <Navigate replace to="/perfil" />;
+    const pending = status === 'authenticated' && getSetupDestination(user);
+    if (pending) return <Navigate replace to={pending} />;
     return <MainLayout showNavigation={status === 'authenticated'}><Inicio /></MainLayout>;
 }
 
