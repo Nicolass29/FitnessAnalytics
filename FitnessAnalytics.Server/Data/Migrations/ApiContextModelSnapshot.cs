@@ -391,6 +391,11 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("email_confirmed");
 
+                    b.Property<string>("FitnessGoal")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("fitness_goal");
+
                     b.Property<decimal?>("HeightM")
                         .HasPrecision(3, 2)
                         .HasColumnType("numeric(3,2)")

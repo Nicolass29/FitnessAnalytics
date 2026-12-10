@@ -46,6 +46,9 @@ public class UserService : IUserService
         user.Sex = NormalizeSex(request.Sex);
         user.HeightM = request.HeightM;
 
+        if (request.FitnessGoal is not null)
+            user.FitnessGoal = request.FitnessGoal.Length == 0 ? null : request.FitnessGoal;
+
         if (user.PasswordHash is not null && request.ContactEmail is not null)
             user.ContactEmail = request.ContactEmail.Trim();
 
@@ -104,6 +107,7 @@ public class UserService : IUserService
         WeightKg = weight,
         CanEditContactEmail = user.PasswordHash is not null,
         ContactEmail = user.PasswordHash is null ? null : user.ContactEmail ?? user.Email,
+        FitnessGoal = user.FitnessGoal,
         OnboardingCompleted = user.OnboardingCompleted,
         ProfileComplete = User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, DateOnly.FromDateTime(DateTime.Today)),
         CreatedAt = user.CreatedAt

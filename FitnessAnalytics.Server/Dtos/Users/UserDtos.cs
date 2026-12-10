@@ -13,6 +13,10 @@ public class UpdateProfileRequest : IValidatableObject
     [StringLength(200)]
     public string? ContactEmail { get; set; }
 
+    [RegularExpression("^(maintain-weight|lose-weight|gain-weight|reduce-body-fat|gain-muscle)$",
+        ErrorMessage = "Selecione um objetivo válido.")]
+    public string? FitnessGoal { get; set; }
+
     [Range(20, 400, ErrorMessage = "O peso deve estar entre 20 e 400 kg.")]
     public decimal? WeightKg { get; set; }
 
@@ -47,6 +51,7 @@ public class UserResponse
     public DateTime CreatedAt { get; set; }
     public string? ContactEmail { get; set; }
     public bool CanEditContactEmail { get; set; }
+    public string? FitnessGoal { get; set; }
     public decimal? WeightKg { get; set; }
     public bool OnboardingCompleted { get; set; }
     public bool ProfileComplete { get; set; }

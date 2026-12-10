@@ -19,6 +19,7 @@ public class User : IdentityUser<int>
 {
     public string Name { get; set; } = string.Empty;
     public string? ContactEmail { get; set; }
+    public string? FitnessGoal { get; set; }
     public bool OnboardingCompleted { get; set; }
     public string? AvatarUrl { get; set; }
     public DateOnly? BirthDate { get; set; }

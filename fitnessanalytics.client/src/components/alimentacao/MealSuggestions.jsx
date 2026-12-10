@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { getApiError } from '../../service/Api';
+import { fitnessGoals } from '../../service/fitnessGoals';
 import { getProfile } from '../../service/profile';
 
 const meals = [
@@ -12,13 +14,44 @@ const meals = [
     { name: 'Ceia', foods: 'Leite ou iogurte natural com uma fruta.', share: 7, minimum: 6 },
 ];
 
-// DRI de energia (2023), manutenção para adultos na categoria de atividade inativa.
-function estimateDailyEnergy({ age, weightKg, heightM, sex }) {
-    if (age == null || age < 19 || !weightKg || !heightM) return null;
-    const cm = heightM * 100;
-    if (sex === 'male') return 753.07 - 10.83 * age + 6.50 * cm + 14.10 * weightKg;
-    if (sex === 'female') return 584.90 - 7.01 * age + 5.72 * cm + 11.71 * weightKg;
-    return null;
+// DRI de energia (2023) para adultos na categoria de atividade inativa.
+const coefficients = {
+    male: { base: 753.07, age: 10.83, height: 6.50, weight: 14.10 },
+    female: { base: 584.90, age: 7.01, height: 5.72, weight: 11.71 },
+};
+const formatNumber = new Intl.NumberFormat('pt-BR').format;
+const roundedEnergy = value => formatNumber(Math.round(value / 10) * 10);
+
+function EnergyExplanation({ profile, energy, terms }) {
+    const heightCm = Math.round(profile.heightM * 100);
+    return (
+        <details className="rounded-xl border border-slate-700 p-4 text-sm text-slate-300">
+            <summary className="cursor-pointer font-semibold text-accent">Como calculamos a estimativa?</summary>
+            <div className="mt-3 space-y-3">
+                <p>Usamos as equações de referência de energia (DRI 2023) para estimar quantas calorias
+                    um adulto com pouca atividade física gasta por dia. A conta usa sua idade em anos,
+                    altura em centímetros e peso em quilos. Os coeficientes variam conforme o sexo informado.</p>
+                {energy > 0 ? (
+                    <p className="rounded-lg bg-slate-950 p-3 tabular-nums">
+                        {formatNumber(terms.base)} − ({formatNumber(terms.age)} × {profile.age} anos) +{' '}
+                        ({formatNumber(terms.height)} × {heightCm} cm) +{' '}
+                        ({formatNumber(terms.weight)} × {formatNumber(profile.weightKg)} kg)
+                        {' ≈ '}{roundedEnergy(energy)} kcal/dia
+                    </p>
+                ) : (
+                    <p>O cálculo nesta tela está disponível a partir de 19 anos, com peso, altura
+                        e sexo feminino ou masculino informados. Os exemplos de refeições continuam disponíveis.</p>
+                )}
+                <p>Ao mudar o número de refeições, redistribuímos o total diário. Almoço e jantar
+                    recebem uma parte maior, e arredondamos a referência de cada refeição para a dezena de kcal.
+                    As calorias dos pratos variam conforme as porções e o preparo.</p>
+                <p>A referência é de manutenção de peso e se aplica a adultos fora da gestação e da amamentação.</p>
+                <a className="text-accent underline" href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html">
+                    Tabela das equações de energia
+                </a>
+            </div>
+        </details>
+    );
 }
 
 export default function MealSuggestions() {
@@ -49,7 +82,11 @@ export default function MealSuggestions() {
 
     const selected = meals.filter(meal => count >= meal.minimum);
     const totalShare = selected.reduce((total, meal) => total + meal.share, 0);
-    const energy = profile && estimateDailyEnergy(profile);
+    const terms = coefficients[profile?.sex];
+    const energy = terms && profile.age >= 19 && profile.weightKg > 0 && profile.heightM > 0
+        ? terms.base - terms.age * profile.age + terms.height * Math.round(profile.heightM * 100) + terms.weight * profile.weightKg
+        : null;
+    const goal = fitnessGoals[profile?.fitnessGoal];
     return (
         <section className="section-panel space-y-5" aria-labelledby="suggestions-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -68,25 +105,42 @@ export default function MealSuggestions() {
             {error && <p role="alert">{error}{' '}
                 <button className="text-accent underline" onClick={() => { setError(''); setAttempt(attempt + 1); }}>Tentar novamente</button>
             </p>}
-            {energy > 0 && <p className="text-sm text-slate-300">
-                Com {profile.weightKg.toLocaleString('pt-BR')} kg e {profile.heightM.toLocaleString('pt-BR')} m, a referência
-                de manutenção é de cerca de <strong>{(Math.round(energy / 10) * 10).toLocaleString('pt-BR')} kcal/dia</strong> para
-                uma rotina sedentária. A estimativa considera sua idade e sexo e se aplica a adultos fora da gestação e da amamentação.
-            </p>}
+            {profile && (
+                <div className="space-y-3">
+                    {goal && <div className="space-y-1">
+                        <h3 className="font-semibold">{goal.label}</h3>
+                        <p className="text-sm text-slate-300">{goal.suggestion}</p>
+                    </div>}
+                    <Link className="text-sm text-accent underline" to="/perfil">{goal ? 'Editar objetivo' : 'Definir objetivo no perfil'}</Link>
+                    {energy > 0 && <p className="text-sm text-slate-300">
+                        Estimativa de manutenção para uma rotina sedentária · <strong>{roundedEnergy(energy)} kcal/dia</strong>
+                    </p>}
+                    <EnergyExplanation profile={profile} energy={energy} terms={terms} />
+                </div>
+            )}
             <ol className="grid gap-3 sm:grid-cols-2" aria-live="polite">
                 {selected.map(meal => (
                     <li key={meal.name} className="rounded-xl border border-slate-700 p-4">
                         <h3 className="font-semibold">{meal.name}</h3>
                         <p className="mt-1 text-sm text-slate-300">{meal.foods}</p>
                         {energy > 0 && <p className="mt-2 text-xs text-accent">Referência para a refeição ·
-                            {' '}{Math.round(energy * meal.share / totalShare / 10) * 10} kcal</p>}
+                            {' '}{roundedEnergy(energy * meal.share / totalShare)} kcal</p>}
                     </li>
                 ))}
             </ol>
-            <p className="text-xs text-slate-400">As calorias de cada prato variam conforme as porções e o preparo.{' '}
-                <a className="underline" href="https://www.gov.br/saude/pt-br/composicao/saps/ecv/publicacoes/guia-alimentar-para-populacao-brasileira">Guia Alimentar</a>
-                {' · '}<a className="underline" href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html">Cálculo da estimativa</a>
-            </p>
+            <details className="rounded-xl border border-slate-700 p-4 text-sm text-slate-300">
+                <summary className="cursor-pointer font-semibold text-accent">Mais ideias para o lanche</summary>
+                <ul className="mt-3 space-y-2">
+                    <li>Banana-prata (80 g) com aveia em flocos finos (15 g) · cerca de <strong>143 kcal</strong></li>
+                    <li>Vitamina de leite integral, banana, mamão, maçã e aveia (240 mL) · cerca de <strong>198 kcal</strong></li>
+                    <li>Panqueca de banana e aveia (80 g) · cerca de <strong>259 kcal</strong></li>
+                </ul>
+                <p className="mt-3 text-xs text-slate-400">Valores por porção da{' '}
+                    <a className="underline" href="https://www.tbca.net.br/">Tabela Brasileira de Composição de Alimentos</a>.
+                </p>
+            </details>
+            <a className="text-sm text-accent underline" href="https://www.gov.br/saude/pt-br/composicao/saps/ecv/publicacoes/guia-alimentar-para-populacao-brasileira"
+                target="_blank" rel="noopener noreferrer">Guia Alimentar<span className="sr-only"> (abre em nova aba)</span></a>
         </section>
     );
 }

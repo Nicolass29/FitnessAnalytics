@@ -322,7 +322,7 @@ public sealed class AuthenticationTests
         Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.ProfileComplete);
         Assert.False((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
         var completed = new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m,
-            weightKg = 72.5m, contactEmail = "contato@example.test" };
+            weightKg = 72.5m, contactEmail = "contato@example.test", fitnessGoal = "reduce-body-fat" };
         for (var attempt = 0; attempt < 2; attempt++)
         {
             using var update = await first.PutAsJsonAsync("/api/users/me", completed);
@@ -332,6 +332,10 @@ public sealed class AuthenticationTests
         Assert.Equal(completed.contactEmail, firstProfile!.ContactEmail);
         Assert.Equal($"{id}-first@example.test", firstProfile.Email);
         Assert.Equal(completed.weightKg, firstProfile.WeightKg);
+        Assert.Equal(completed.fitnessGoal, firstProfile.FitnessGoal);
+        Assert.Null((await second.GetFromJsonAsync<Profile>("/api/users/me"))!.FitnessGoal);
+        using var invalidGoal = await first.PutAsJsonAsync("/api/users/me", new { name = "Pessoa", fitnessGoal = "unknown" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidGoal.StatusCode);
         Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
         Assert.False((await second.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
         foreach (var route in importRoutes)
@@ -403,7 +407,7 @@ public sealed class AuthenticationTests
         });
     }
 
-    private sealed record Profile(string Email, string Name, string? ContactEmail, decimal? WeightKg);
+    private sealed record Profile(string Email, string Name, string? ContactEmail, decimal? WeightKg, string? FitnessGoal);
     private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool ProfileComplete, string? AvatarUrl, bool OnboardingCompleted);
     private sealed record ProfileError(string Code);
     private sealed record Avatar(string AvatarUrl);

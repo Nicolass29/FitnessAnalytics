@@ -5,6 +5,7 @@ import { GoogleFeedback, GoogleLink } from '../auth/GoogleAccess';
 import { useAuth } from '../auth/useAuth';
 import { api, getApiError } from '../service/Api';
 import { toLocalDate } from '../service/dates';
+import { fitnessGoals } from '../service/fitnessGoals';
 import { getProfile, updateProfile, uploadProfilePhoto } from '../service/profile';
 import PageHeading from '../components/layout/PageHeading';
 
@@ -59,6 +60,7 @@ export default function Perfil() {
                 weightKg: Number(profile.weightKg) === savedWeight ? undefined : Number(profile.weightKg),
                 birthDate: profile.birthDate || null,
                 sex: profile.sex || null,
+                fitnessGoal: profile.fitnessGoal ?? '',
                 heightM: profile.heightM === '' || profile.heightM === null ? null : Number(profile.heightM),
             });
             setProfile(updated);
@@ -160,6 +162,15 @@ export default function Perfil() {
                             <span>Peso atual (kg)</span>
                             <input className={fieldClass} type="number" name="weightKg" value={profile.weightKg ?? ''} onChange={handleChange}
                                 min="20" max="400" step="0.01" required />
+                        </label>
+                        <label className="block space-y-2 text-sm">
+                            <span>Qual é seu objetivo?</span>
+                            <select className={fieldClass} name="fitnessGoal" value={profile.fitnessGoal ?? ''} onChange={handleChange}>
+                                <option value="">Ainda não defini</option>
+                                {Object.entries(fitnessGoals).map(([value, goal]) => (
+                                    <option key={value} value={value}>{goal.label}</option>
+                                ))}
+                            </select>
                         </label>
                         <button className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60" type="submit">
                             {saving ? 'Salvando…' : firstAccess ? 'Salvar e ver minha dieta' : 'Salvar perfil'}
