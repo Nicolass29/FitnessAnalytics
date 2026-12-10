@@ -4,7 +4,6 @@ import {
     Utensils,
     Dumbbell,
     UserRound,
-    Activity,
 } from 'lucide-react'
 
 import { Link, NavLink } from 'react-router-dom'
@@ -20,9 +19,7 @@ const menuItems = [
 export function Brand() {
     return (
         <Link to="/" className="inline-flex min-w-0 items-center gap-2.5 text-base font-semibold tracking-tight sm:text-lg">
-            <span className="shrink-0 rounded-xl bg-accent-fill p-2 text-on-accent">
-                <Activity size={20} aria-hidden="true" />
-            </span>
+            <img src="/favicon-64.png" alt="" width={36} height={36} className="shrink-0 rounded-xl" />
             Fitness Analytics
         </Link>
     );
