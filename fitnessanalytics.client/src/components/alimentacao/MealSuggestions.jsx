@@ -46,8 +46,9 @@ function EnergyExplanation({ profile, energy, terms }) {
                     recebem uma parte maior, e arredondamos a referência de cada refeição para a dezena de kcal.
                     As calorias dos pratos variam conforme as porções e o preparo.</p>
                 <p>A referência é de manutenção de peso e se aplica a adultos fora da gestação e da amamentação.</p>
-                <a className="text-accent underline" href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html">
-                    Tabela das equações de energia
+                <a className="text-accent underline" href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html"
+                    target="_blank" rel="noopener noreferrer">
+                    Tabela das equações de energia<span className="sr-only"> (abre em nova aba)</span>
                 </a>
             </div>
         </details>
@@ -136,7 +137,13 @@ export default function MealSuggestions() {
                     <li>Panqueca de banana e aveia (80 g) · cerca de <strong>259 kcal</strong></li>
                 </ul>
                 <p className="mt-3 text-xs text-slate-400">Valores por porção da{' '}
-                    <a className="underline" href="https://www.tbca.net.br/">Tabela Brasileira de Composição de Alimentos</a>.
+                    <a className="underline" href="https://www.tbca.net.br/" target="_blank" rel="noopener noreferrer">
+                        Tabela Brasileira de Composição de Alimentos (TBCA)<span className="sr-only"> (abre em nova aba)</span>
+                    </a>. Consulte também a{' '}
+                    <a className="underline" href="https://nepa.unicamp.br/wp-content/uploads/sites/27/2023/10/taco_4_edicao_ampliada_e_revisada.pdf"
+                        target="_blank" rel="noopener noreferrer">
+                        TACO (Unicamp)<span className="sr-only"> (abre em nova aba)</span>
+                    </a>.
                 </p>
             </details>
             <a className="text-sm text-accent underline" href="https://www.gov.br/saude/pt-br/composicao/saps/ecv/publicacoes/guia-alimentar-para-populacao-brasileira"

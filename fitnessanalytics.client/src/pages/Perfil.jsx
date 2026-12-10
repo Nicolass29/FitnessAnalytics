@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UserRound } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { GoogleFeedback, GoogleLink } from '../auth/GoogleAccess';
 import { useAuth } from '../auth/useAuth';
 import { api, getApiError } from '../service/Api';
@@ -16,7 +16,7 @@ export default function Perfil() {
     const navigate = useNavigate();
     const firstAccess = !user.onboardingCompleted;
     const [profile, setProfile] = useState(null);
-    const [savedWeight, setSavedWeight] = useState(null);
+    const [savedProfile, setSavedProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState(null);
@@ -29,7 +29,7 @@ export default function Perfil() {
         getProfile(controller.signal)
             .then(data => {
                 setProfile(data);
-                setSavedWeight(data.weightKg);
+                setSavedProfile(data);
             })
             .catch((error) => {
                 if (!controller.signal.aborted) {
@@ -57,20 +57,21 @@ export default function Perfil() {
             const updated = await updateProfile({
                 name: profile.name.trim(),
                 contactEmail: (profile.contactEmail ?? profile.email).trim(),
-                weightKg: Number(profile.weightKg) === savedWeight ? undefined : Number(profile.weightKg),
+                weightKg: Number(profile.weightKg) === savedProfile.weightKg ? undefined : Number(profile.weightKg),
                 birthDate: profile.birthDate || null,
                 sex: profile.sex || null,
                 fitnessGoal: profile.fitnessGoal ?? '',
                 heightM: profile.heightM === '' || profile.heightM === null ? null : Number(profile.heightM),
             });
             setProfile(updated);
-            setSavedWeight(updated.weightKg);
+            setSavedProfile(updated);
             updateUser(updated.id, { nome: updated.name, profileComplete: updated.profileComplete, onboardingCompleted: updated.onboardingCompleted });
             if (firstAccess && updated.onboardingCompleted) {
                 navigate('/alimentacao', { replace: true });
                 return;
             }
-            setMessage({ error: false, text: 'Perfil atualizado.' });
+            const goalChanged = updated.fitnessGoal !== savedProfile.fitnessGoal;
+            setMessage({ error: false, text: goalChanged ? 'Objetivo atualizado.' : 'Perfil atualizado.', goalChanged });
         } catch (error) {
             setMessage({ error: true, text: getApiError(error, 'Não foi possível salvar seu perfil.') });
         } finally {
@@ -164,18 +165,23 @@ export default function Perfil() {
                         </label>
                         <label className="block space-y-2 text-sm">
                             <span>Qual é seu objetivo?</span>
-                            <select className={fieldClass} name="fitnessGoal" value={profile.fitnessGoal ?? ''} onChange={handleChange} required>
+                            <select className={fieldClass} name="fitnessGoal" value={profile.fitnessGoal ?? ''} onChange={handleChange}
+                                aria-describedby="fitness-goal-help" required>
                                 <option value="">Selecione seu objetivo</option>
                                 {Object.entries(fitnessGoals).map(([value, goal]) => (
                                     <option key={value} value={value}>{goal.label}</option>
                                 ))}
                             </select>
+                            <span id="fitness-goal-help" className="block text-slate-400">Salve o perfil para atualizar as sugestões em Alimentação.</span>
                         </label>
                         <button className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60" type="submit">
                             {saving ? 'Salvando…' : firstAccess ? 'Salvar e ver minha dieta' : 'Salvar perfil'}
                         </button>
                     </fieldset>
-                    {message && <p role={message.error ? 'alert' : 'status'} className={`text-sm ${message.error ? 'text-rose-300' : 'text-success'}`}>{message.text}</p>}
+                    {message && <p role={message.error ? 'alert' : 'status'} className={`text-sm ${message.error ? 'text-rose-300' : 'text-success'}`}>
+                        {message.text}
+                        {message.goalChanged && <> <Link className="text-accent underline" to="/alimentacao">Ver sugestões</Link></>}
+                    </p>}
                 </form>
             )}
             {!profile && message && <p className="mt-6 text-sm text-rose-300" role="alert">{message.text}</p>}
