@@ -3,12 +3,18 @@
 namespace FitnessAnalytics.Server.Dtos.Users;
 
 // Dados que o usuário pode editar no próprio perfil.
-// O e-mail não entra aqui: trocar e-mail é um fluxo de autenticação.
 public class UpdateProfileRequest : IValidatableObject
 {
     [Required(ErrorMessage = "O nome é obrigatório.")]
     [StringLength(120, ErrorMessage = "O nome pode ter no máximo 120 caracteres.")]
     public string Name { get; set; } = string.Empty;
+
+    [EmailAddress(ErrorMessage = "Informe um e-mail de contato válido.")]
+    [StringLength(200)]
+    public string? ContactEmail { get; set; }
+
+    [Range(20, 400, ErrorMessage = "O peso deve estar entre 20 e 400 kg.")]
+    public decimal? WeightKg { get; set; }
 
     public DateOnly? BirthDate { get; set; }
 
@@ -39,5 +45,9 @@ public class UserResponse
     public string? Sex { get; set; }
     public decimal? HeightM { get; set; }
     public DateTime CreatedAt { get; set; }
+    public string? ContactEmail { get; set; }
+    public bool CanEditContactEmail { get; set; }
+    public decimal? WeightKg { get; set; }
+    public bool OnboardingCompleted { get; set; }
     public bool ProfileComplete { get; set; }
 }

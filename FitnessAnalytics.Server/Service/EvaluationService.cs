@@ -207,7 +207,7 @@ public class EvaluationService : IEvaluationService
             .Select(u => u.HeightM)
             .FirstOrDefaultAsync(ct);
 
-    private static decimal? CalculateBmi(decimal weightKg, decimal? heightM)
+    internal static decimal? CalculateBmi(decimal weightKg, decimal? heightM)
     {
         if (heightM is null or <= 0)
         {

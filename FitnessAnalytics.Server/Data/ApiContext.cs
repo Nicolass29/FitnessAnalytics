@@ -46,6 +46,8 @@ namespace FitnessAnalytics.Server.Data
                 e.ToTable("users", "public");
 
                 e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+                e.Property(x => x.ContactEmail).HasMaxLength(200);
+                e.Property(x => x.OnboardingCompleted).HasDefaultValue(false);
                 e.Property(x => x.AvatarUrl).HasMaxLength(2048);
                 e.Property(x => x.Email).HasMaxLength(200).IsRequired();
                 e.HasIndex(x => x.Email).IsUnique();

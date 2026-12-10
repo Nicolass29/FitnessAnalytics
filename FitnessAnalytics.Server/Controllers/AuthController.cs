@@ -123,6 +123,7 @@ public sealed class AuthController(
             nome = user.Name,
             avatarUrl = photoVersion is Guid version ? ProfilePhoto.Url(version) : user.AvatarUrl,
             profileComplete = Models.User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, DateOnly.FromDateTime(DateTime.Today)),
+            onboardingCompleted = user.OnboardingCompleted,
             authenticated = true,
             googleLinked = google is not null && (await users.GetLoginsAsync(user)).Any(login => login.LoginProvider == GoogleDefaults.AuthenticationScheme),
             roles = await users.GetRolesAsync(user),

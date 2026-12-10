@@ -13,7 +13,8 @@ import ProtectedRoute from './auth/ProtectedRoute';
 import AuthForm from './auth/AuthForm';
 
 function HomeRoute() {
-    const { status } = useAuth();
+    const { status, user } = useAuth();
+    if (status === 'authenticated' && !user.onboardingCompleted) return <Navigate replace to="/perfil" />;
     return <MainLayout showNavigation={status === 'authenticated'}><Inicio /></MainLayout>;
 }
 

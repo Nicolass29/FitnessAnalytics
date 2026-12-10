@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import CurrentDiet from '../components/alimentacao/CurrentDiet';
+import MealSuggestions from '../components/alimentacao/MealSuggestions';
 import DietAdherence from '../components/alimentacao/DietAdherence';
 import ImportDiet from '../components/alimentacao/ImportDiet';
 import PageHeading from '../components/layout/PageHeading';
@@ -102,6 +103,7 @@ export default function Alimentacao() {
         <div className="page-content">
             <PageHeading title="Alimentação" description="Consulte o plano de refeições, registre o que comeu hoje e acompanhe a semana." />
 
+            <MealSuggestions />
             <CurrentDiet
                 diet={data.diet}
                 error={data.dietError}

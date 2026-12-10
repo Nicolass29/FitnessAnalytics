@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UserRound } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { GoogleFeedback, GoogleLink } from '../auth/GoogleAccess';
 import { useAuth } from '../auth/useAuth';
 import { api, getApiError } from '../service/Api';
@@ -11,7 +12,10 @@ const fieldClass = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 
 
 export default function Perfil() {
     const { user, updateUser } = useAuth();
+    const navigate = useNavigate();
+    const firstAccess = !user.onboardingCompleted;
     const [profile, setProfile] = useState(null);
+    const [savedWeight, setSavedWeight] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState(null);
@@ -22,7 +26,10 @@ export default function Perfil() {
     useEffect(() => {
         const controller = new AbortController();
         getProfile(controller.signal)
-            .then(setProfile)
+            .then(data => {
+                setProfile(data);
+                setSavedWeight(data.weightKg);
+            })
             .catch((error) => {
                 if (!controller.signal.aborted) {
                     setMessage({ error: true, text: getApiError(error, 'Não foi possível carregar seu perfil.') });
@@ -48,12 +55,19 @@ export default function Perfil() {
         try {
             const updated = await updateProfile({
                 name: profile.name.trim(),
+                contactEmail: profile.canEditContactEmail ? profile.contactEmail.trim() : undefined,
+                weightKg: Number(profile.weightKg) === savedWeight ? undefined : Number(profile.weightKg),
                 birthDate: profile.birthDate || null,
                 sex: profile.sex || null,
                 heightM: profile.heightM === '' || profile.heightM === null ? null : Number(profile.heightM),
             });
             setProfile(updated);
-            updateUser(updated.id, { nome: updated.name, profileComplete: updated.profileComplete });
+            setSavedWeight(updated.weightKg);
+            updateUser(updated.id, { nome: updated.name, profileComplete: updated.profileComplete, onboardingCompleted: updated.onboardingCompleted });
+            if (firstAccess && updated.onboardingCompleted) {
+                navigate('/alimentacao', { replace: true });
+                return;
+            }
             setMessage({ error: false, text: 'Perfil atualizado.' });
         } catch (error) {
             setMessage({ error: true, text: getApiError(error, 'Não foi possível salvar seu perfil.') });
@@ -86,8 +100,8 @@ export default function Perfil() {
 
     return (
         <section className="page-content">
-            <PageHeading title="Meu perfil" description="A altura, a data de nascimento e o sexo ajudam a calcular os indicadores corporais." />
-            <div className="section-panel max-w-xl space-y-3">
+            <PageHeading title="Meu perfil" description={firstAccess ? 'Complete seu cadastro para ver sugestões de refeições para o seu dia.' : 'Atualize seus dados e suas medidas.'} />
+            {!firstAccess && <div className="section-panel max-w-xl space-y-3">
                 <div className="flex flex-wrap items-center gap-4">
                     {avatarUrl
                         ? <img src={avatarUrl} alt="Foto do perfil" width={72} height={72}
@@ -106,29 +120,31 @@ export default function Perfil() {
                 {uploadingPhoto && <p role="status" className="text-sm text-slate-400">Enviando foto…</p>}
                 {photoMessage && <p role={photoMessage.error ? 'alert' : 'status'}
                     className={photoMessage.error ? 'text-sm text-rose-400' : 'text-sm text-success'}>{photoMessage.text}</p>}
-            </div>
+            </div>}
             <GoogleFeedback />
             {loading && <p className="text-sm text-slate-400" role="status">Carregando perfil…</p>}
             {profile && (
                 <form onSubmit={handleSubmit} className="section-panel max-w-xl space-y-5">
-                    {!profile.profileComplete && <p className="text-sm text-slate-400">Preencha a data de nascimento, o sexo e a altura para liberar a importação de planilhas.</p>}
                     <fieldset disabled={saving} className="space-y-5">
                         <label className="block space-y-2 text-sm">
                             <span>Nome</span>
                             <input className={fieldClass} name="name" value={profile.name} onChange={handleChange} required maxLength={120} />
                         </label>
                         <label className="block space-y-2 text-sm">
-                            <span>E-mail</span>
-                            <input className={fieldClass} type="email" value={profile.email} readOnly />
+                            <span>{profile.canEditContactEmail ? 'E-mail de contato' : 'E-mail da conta'}</span>
+                            <input className={fieldClass} type="email" name="contactEmail" autoComplete="email" maxLength={200}
+                                value={profile.canEditContactEmail ? profile.contactEmail : profile.email} onChange={handleChange}
+                                readOnly={!profile.canEditContactEmail} required />
+                            {profile.canEditContactEmail && <span className="block text-slate-400">Confira o endereço para contato. Seu login continua sendo {profile.email}.</span>}
                         </label>
                         <div className="grid gap-5 sm:grid-cols-2">
                             <label className="block space-y-2 text-sm">
                                 <span>Data de nascimento</span>
-                                <input className={fieldClass} type="date" name="birthDate" max={toLocalDate()} value={profile.birthDate ?? ''} onChange={handleChange} />
+                                <input className={fieldClass} type="date" name="birthDate" max={toLocalDate()} value={profile.birthDate ?? ''} onChange={handleChange} required />
                             </label>
                             <label className="block space-y-2 text-sm">
                                 <span>Sexo</span>
-                                <select className={fieldClass} name="sex" value={profile.sex ?? ''} onChange={handleChange}>
+                                <select className={fieldClass} name="sex" value={profile.sex ?? ''} onChange={handleChange} required>
                                     <option value="">Selecione</option>
                                     <option value="female">Feminino</option>
                                     <option value="male">Masculino</option>
@@ -138,17 +154,22 @@ export default function Perfil() {
                         </div>
                         <label className="block space-y-2 text-sm">
                             <span>Altura (m)</span>
-                            <input className={fieldClass} type="number" name="heightM" value={profile.heightM ?? ''} onChange={handleChange} min="0.50" max="2.80" step="0.01" />
+                            <input className={fieldClass} type="number" name="heightM" value={profile.heightM ?? ''} onChange={handleChange} min="0.50" max="2.80" step="0.01" required />
+                        </label>
+                        <label className="block space-y-2 text-sm">
+                            <span>Peso atual (kg)</span>
+                            <input className={fieldClass} type="number" name="weightKg" value={profile.weightKg ?? ''} onChange={handleChange}
+                                min="20" max="400" step="0.01" required />
                         </label>
                         <button className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60" type="submit">
-                            {saving ? 'Salvando…' : 'Salvar perfil'}
+                            {saving ? 'Salvando…' : firstAccess ? 'Salvar e ver minha dieta' : 'Salvar perfil'}
                         </button>
                     </fieldset>
                     {message && <p role={message.error ? 'alert' : 'status'} className={`text-sm ${message.error ? 'text-rose-300' : 'text-success'}`}>{message.text}</p>}
                 </form>
             )}
             {!profile && message && <p className="mt-6 text-sm text-rose-300" role="alert">{message.text}</p>}
-            <GoogleLink />
+            {!firstAccess && <GoogleLink />}
         </section>
     );
 }

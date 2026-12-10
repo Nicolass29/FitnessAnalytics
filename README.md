@@ -25,6 +25,8 @@ Capturas do ambiente de desenvolvimento com dados fictícios.
 
 ## Autenticação e banco de dados
 
+No primeiro acesso, **Meu perfil** pede nome, data de nascimento, sexo, altura e peso. Quem usa senha pode confirmar ou editar o e-mail de contato e continua entrando com o endereço do cadastro. Ao salvar, o peso entra no histórico de medidas e a aplicação abre **Alimentação**. A pessoa pode distribuir as sugestões em três a seis refeições. A escolha fica salva no navegador para aquela conta. Nos próximos acessos, o perfil já preenchido libera a navegação direta.
+
 A página inicial e a ficha de exemplo são públicas. As telas pessoais e o importador exigem uma sessão. Use `/register` para criar uma conta e `/login` para entrar com e-mail e senha. A senha deve ter de 12 a 128 caracteres, com maiúscula, minúscula, número e símbolo. O ASP.NET Core Identity armazena o hash da senha e bloqueia o login por 15 minutos depois de cinco tentativas malsucedidas. O identificador do perfil continua associado ao histórico de avaliações, refeições e treinos.
 
 A API usa um cookie de sessão HTTPS, `HttpOnly` e `SameSite=Lax`, com validade de oito horas. O frontend consulta `GET /api/auth/me` ao abrir a aplicação. Para chamar a API diretamente, obtenha um token de `GET /api/auth/csrf` e envie-o no cabeçalho `X-CSRF-Token` junto com o cookie nas operações de alteração, incluindo cadastro, login e logout. Após o login, use o token retornado por `GET /api/auth/me`, que pertence à sessão autenticada.

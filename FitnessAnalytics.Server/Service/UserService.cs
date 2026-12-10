@@ -3,6 +3,8 @@ using FitnessAnalytics.Server.Dtos.Users;
 using FitnessAnalytics.Server.Exceptions;
 using FitnessAnalytics.Server.Models;
 using Microsoft.EntityFrameworkCore;
+using FitnessAnalytics.Server.Helpers;
+using Npgsql;
 
 namespace FitnessAnalytics.Server.Services;
 
@@ -27,7 +29,8 @@ public class UserService : IUserService
             .FirstOrDefaultAsync(u => u.Id == userId, ct)
             ?? throw new NotFoundException("Usuário não encontrado.");
 
-        return ToResponse(user);
+        var weight = await LatestEvaluations(userId).Select(e => (decimal?)e.WeightKg).FirstOrDefaultAsync(ct);
+        return ToResponse(user, weight);
     }
 
     public async Task<UserResponse> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct)
@@ -43,14 +46,38 @@ public class UserService : IUserService
         user.Sex = NormalizeSex(request.Sex);
         user.HeightM = request.HeightM;
 
-        await _db.SaveChangesAsync(ct);
+        if (user.PasswordHash is not null && request.ContactEmail is not null)
+            user.ContactEmail = request.ContactEmail.Trim();
 
-        return ToResponse(user);
+        var latest = await LatestEvaluations(userId).FirstOrDefaultAsync(ct);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (request.WeightKg is decimal weight && latest?.WeightKg != weight)
+        {
+            if (latest?.Date != today)
+            {
+                latest = new BodyEvaluation { UserId = userId, Date = today };
+                _db.BodyEvaluations.Add(latest);
+            }
+            latest.WeightKg = weight;
+            latest.Bmi = EvaluationService.CalculateBmi(weight, user.HeightM);
+        }
+        if (latest is not null && User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, today))
+            user.OnboardingCompleted = true;
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new ConflictException("Uma medida foi salva ao mesmo tempo. Recarregue o perfil e tente novamente.");
+        }
+
+        return ToResponse(user, latest?.WeightKg);
     }
 
-    // ---------------------------------------------------------------
-    // Métodos auxiliares
-    // ---------------------------------------------------------------
+    private IOrderedQueryable<BodyEvaluation> LatestEvaluations(int userId) =>
+        _db.BodyEvaluations.Where(e => e.UserId == userId).OrderByDescending(e => e.Date);
 
     private static Sex? NormalizeSex(string? sex)
     {
@@ -65,35 +92,20 @@ public class UserService : IUserService
     }
 
     // Converte a entidade do banco no DTO que a API devolve
-    private static UserResponse ToResponse(User user) => new()
+    private static UserResponse ToResponse(User user, decimal? weight) => new()
     {
         Id = user.Id,
         Name = user.Name,
         Email = user.Email!,
         BirthDate = user.BirthDate,
-        Age = CalculateAge(user.BirthDate),
+        Age = AgeCalculator.FromBirthDate(user.BirthDate),
         Sex = user.Sex?.ToString().ToLowerInvariant(),
         HeightM = user.HeightM,
+        WeightKg = weight,
+        CanEditContactEmail = user.PasswordHash is not null,
+        ContactEmail = user.PasswordHash is null ? null : user.ContactEmail ?? user.Email,
+        OnboardingCompleted = user.OnboardingCompleted,
         ProfileComplete = User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, DateOnly.FromDateTime(DateTime.Today)),
         CreatedAt = user.CreatedAt
     };
-
-    private static int? CalculateAge(DateOnly? birthDate)
-    {
-        if (birthDate is null)
-        {
-            return null;
-        }
-
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var age = today.Year - birthDate.Value.Year;
-
-        // Ainda não fez aniversário este ano
-        if (birthDate.Value > today.AddYears(-age))
-        {
-            age--;
-        }
-
-        return age;
-    }
 }

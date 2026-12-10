@@ -294,6 +294,7 @@ public sealed class AuthenticationTests
                 (await client.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
             var authenticated = (await client.GetFromJsonAsync<Session>("/api/auth/me"))!;
             Assert.False(authenticated.ProfileComplete);
+            Assert.False(authenticated.OnboardingCompleted);
             SetCsrf(client, authenticated.CsrfToken);
         }
 
@@ -319,6 +320,20 @@ public sealed class AuthenticationTests
             new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m });
         Assert.Equal(HttpStatusCode.OK, savedProfile.StatusCode);
         Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.ProfileComplete);
+        Assert.False((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
+        var completed = new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m,
+            weightKg = 72.5m, contactEmail = "contato@example.test" };
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var update = await first.PutAsJsonAsync("/api/users/me", completed);
+            Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        }
+        var firstProfile = await first.GetFromJsonAsync<Profile>("/api/users/me");
+        Assert.Equal(completed.contactEmail, firstProfile!.ContactEmail);
+        Assert.Equal($"{id}-first@example.test", firstProfile.Email);
+        Assert.Equal(completed.weightKg, firstProfile.WeightKg);
+        Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
+        Assert.False((await second.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
         foreach (var route in importRoutes)
         {
             using var form = UploadForm([], "import.xlsx");
@@ -388,8 +403,8 @@ public sealed class AuthenticationTests
         });
     }
 
-    private sealed record Profile(string Email, string Name);
-    private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool ProfileComplete, string? AvatarUrl);
+    private sealed record Profile(string Email, string Name, string? ContactEmail, decimal? WeightKg);
+    private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool ProfileComplete, string? AvatarUrl, bool OnboardingCompleted);
     private sealed record ProfileError(string Code);
     private sealed record Avatar(string AvatarUrl);
     private sealed record Csrf(string CsrfToken);

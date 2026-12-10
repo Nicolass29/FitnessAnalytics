@@ -27,6 +27,10 @@ export default function ProtectedRoute({ guestsOnly = false }) {
         );
     }
 
+    if (auth.status === 'authenticated' && !auth.user.onboardingCompleted && location.pathname !== '/perfil') {
+        return <Navigate replace to="/perfil" />;
+    }
+
     if (guestsOnly && auth.status === 'authenticated') {
         return <Navigate replace to={location.state?.from || '/dashboard'} />;
     }
