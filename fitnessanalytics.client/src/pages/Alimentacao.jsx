@@ -28,9 +28,9 @@ export default function Alimentacao() {
         ]).then(([diet, adherence]) => {
             if (controller.signal.aborted) return;
 
-            setData({
+            setData((current) => ({
                 revision,
-                diet: diet.value ?? null,
+                diet: diet.status === 'fulfilled' ? diet.value : current.diet,
                 adherence: adherence.value ?? null,
                 dietError: diet.status === 'rejected'
                     ? getApiError(diet.reason, 'Não foi possível carregar a dieta.')
@@ -38,7 +38,7 @@ export default function Alimentacao() {
                 adherenceError: adherence.status === 'rejected'
                     ? getApiError(adherence.reason, 'Não foi possível carregar a adesão.')
                     : null,
-            });
+            }));
         });
 
         return () => controller.abort();
@@ -89,7 +89,7 @@ export default function Alimentacao() {
         try {
             const diet = await importDiet(file);
             setMealFeedback(null);
-            setData((current) => ({ ...current, diet, dietError: null, adherence: null }));
+            setData((current) => ({ ...current, diet, dietError: null, adherence: null, adherenceError: null }));
             refresh();
         } finally {
             setImporting(false);
@@ -98,30 +98,44 @@ export default function Alimentacao() {
 
     const loading = data.revision !== revision;
     const saving = pendingMealId !== null || importing;
+    const hasActiveDiet = Boolean(data.diet);
 
     return (
         <div className="page-content">
             <PageHeading title="Alimentação" description="Consulte o plano de refeições, registre o que comeu hoje e acompanhe a semana." />
 
-            <MealSuggestions />
-            <CurrentDiet
-                diet={data.diet}
-                error={data.dietError}
-                loading={loading}
-                disabled={loading || saving}
-                pendingMealId={pendingMealId}
-                feedback={mealFeedback}
-                onToggleMeal={handleMealToggle}
-                onRetry={refresh}
-            />
-            <DietAdherence
-                adherence={data.adherence}
-                error={data.adherenceError}
-                loading={loading}
-                disabled={saving}
-                onRetry={refresh}
-            />
-            <ImportDiet onImport={handleImport} disabled={loading || saving} hasActiveDiet={Boolean(data.diet)} />
+            {hasActiveDiet && (
+                <>
+                    <CurrentDiet
+                        diet={data.diet}
+                        error={data.dietError}
+                        loading={loading}
+                        disabled={loading || saving}
+                        pendingMealId={pendingMealId}
+                        feedback={mealFeedback}
+                        onToggleMeal={handleMealToggle}
+                        onRetry={refresh}
+                    />
+                    <DietAdherence
+                        adherence={data.adherence}
+                        error={data.adherenceError}
+                        loading={loading}
+                        disabled={saving}
+                        onRetry={refresh}
+                    />
+                </>
+            )}
+            {!hasActiveDiet && loading && <p role="status" className="text-sm text-slate-400">Carregando dieta…</p>}
+            {!hasActiveDiet && !loading && data.dietError && (
+                <div className="section-panel flex flex-wrap items-center gap-3 text-sm">
+                    <p role="alert" className="text-red-400">{data.dietError}</p>
+                    <button type="button" onClick={refresh} disabled={saving} className="text-accent underline disabled:opacity-50">
+                        Tentar novamente
+                    </button>
+                </div>
+            )}
+            {!hasActiveDiet && !loading && !data.dietError && <MealSuggestions />}
+            <ImportDiet onImport={handleImport} disabled={loading || saving} hasActiveDiet={hasActiveDiet} />
         </div>
     );
 }
