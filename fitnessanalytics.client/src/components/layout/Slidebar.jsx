@@ -20,7 +20,7 @@ export function Brand() {
     return (
         <Link to="/" className="inline-flex min-w-0 items-center gap-2.5 text-base font-semibold tracking-tight sm:text-lg">
             <img src="/favicon-64.png" alt="" width={36} height={36} className="shrink-0 rounded-xl" />
-            Fitness Analytics
+            Ritmado
         </Link>
     );
 }

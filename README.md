@@ -1,4 +1,4 @@
-# Fitness Analytics
+# Ritmado
 
 Aplicação web para acompanhar peso, medidas corporais, alimentação e treinos. Cada conta tem seu próprio histórico. O frontend em React consulta a API ASP.NET Core, que usa Identity para autenticação e PostgreSQL para persistência.
 
@@ -83,7 +83,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Mantenha os dois terminais abertos e acesse o [Fitness Analytics](https://localhost:61869). Se o frontend já estiver rodando, reutilize-o. Use `Ctrl+C` no terminal da API para encerrá-la antes de iniciá-la por outra sessão de depuração. Isso libera o executável de Debug para a próxima compilação.
+Mantenha os dois terminais abertos e acesse o [Ritmado](https://localhost:61869). Se o frontend já estiver rodando, reutilize-o. Use `Ctrl+C` no terminal da API para encerrá-la antes de iniciá-la por outra sessão de depuração. Isso libera o executável de Debug para a próxima compilação.
 
 O Vite encaminha `/api` para a API durante o desenvolvimento. Se servir o frontend e a API em origens HTTPS distintas do mesmo site, informe a origem exata do frontend em `Frontend__Origin` no servidor e a origem da API em `VITE_API_BASE_URL` durante o build do frontend. Em produção, configure `ConnectionStrings__DefaultConnection` no gerenciador de segredos da hospedagem e persista as chaves do ASP.NET Core Data Protection entre reinicializações e réplicas.
 
@@ -91,7 +91,7 @@ Se a senha de conexão que esteve no histórico do Git ainda estiver ativa, troq
 
 ### Login com Google
 
-1. No Google Auth Platform, configure **Branding** e **Audience** para o Fitness Analytics. Escolha **External** se usuários de fora da sua organização Google Workspace puderem entrar. [Documentação do Console](https://support.google.com/cloud/answer/15544987)
+1. No Google Auth Platform, configure **Ritmado** como o nome do app em **Branding**. Em **Audience**, escolha **External** se usuários de fora da sua organização Google Workspace puderem entrar. [Documentação do Console](https://support.google.com/cloud/answer/15544987)
 2. Em **Clients**, crie um cliente OAuth do tipo **Web application**. Em **Authorized redirect URIs**, cadastre exatamente `https://localhost:61869/api/auth/google/oauth-response` para o fluxo local com o proxy do Vite. Em produção, use o domínio HTTPS que recebe as requisições da API e o mesmo caminho. [Configuração de clientes OAuth](https://support.google.com/cloud/answer/15549257)
 3. Guarde o **Client ID** e o **Client secret** no backend. O fluxo usa os escopos `openid`, `profile` e `email`.
 
@@ -106,7 +106,7 @@ Em produção, use `Authentication__Google__ClientId` e `Authentication__Google_
 
 Depois de reiniciar o backend, abra `https://localhost:61869` e clique em **Entrar com Google**. O Google envia o código a `/api/auth/google/oauth-response`. O middleware troca o código no servidor e encaminha o navegador a `/api/auth/google/callback`, que conclui o login pelo Identity.
 
-O primeiro login com e-mail disponível cria um perfil. Se o e-mail já estiver em uso, entre com a conta Fitness Analytics existente e escolha **Meu perfil → Vincular Google**. O vínculo preserva o histórico e usa o identificador estável da conta Google.
+O primeiro login com e-mail disponível cria um perfil. Se o e-mail já estiver em uso, entre com a conta Ritmado existente e escolha **Meu perfil → Vincular Google**. O vínculo preserva o histórico e usa o identificador estável da conta Google.
 
 ### Acesso opcional pelo Auth0
 

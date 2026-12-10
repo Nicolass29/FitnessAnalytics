@@ -7,7 +7,7 @@ const messages = new Map([
     ['falha', 'O login com Google foi interrompido. Tente novamente.'],
     ['email-nao-verificado', 'Confirme seu e-mail no Google antes de continuar.'],
     ['convite', 'Use a conta Google que recebeu o convite para o piloto.'],
-    ['conta-existente', 'Este e-mail já tem uma conta no Fitness Analytics. Entre pelo método que já usa e selecione Vincular Google em Meu perfil.'],
+    ['conta-existente', 'Este e-mail já tem uma conta no Ritmado. Entre pelo método que já usa e selecione Vincular Google em Meu perfil.'],
     ['email-diferente', 'Selecione no Google o mesmo e-mail do seu perfil.'],
     ['vinculo', 'Não foi possível vincular essa conta Google. Verifique se ela já está vinculada a outro perfil.'],
     ['vinculado', 'Conta Google vinculada. Você já pode entrar com ela.'],
