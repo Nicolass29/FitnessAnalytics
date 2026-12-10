@@ -63,6 +63,21 @@ internal static class FitnessGoogleAuthentication
             options.ClaimActions.MapJsonKey(Picture, Picture);
             options.Events.OnRemoteFailure = context =>
             {
+                var reason = context.Failure?.Data["error"] switch
+                {
+                    "invalid_client" => "invalid_client",
+                    "invalid_grant" => "invalid_grant",
+                    "access_denied" => "access_denied",
+                    "redirect_uri_mismatch" => "redirect_uri_mismatch",
+                    _ when context.Failure is HttpRequestException { StatusCode: null } => "provider_connection_failed",
+                    _ when context.Failure is HttpRequestException => "provider_http_error",
+                    _ when context.Failure?.Message == "Correlation failed." => "correlation_failed",
+                    _ => "remote_authentication_failed"
+                };
+
+                // A exceção do provedor pode conter o corpo da resposta. Registre só a categoria.
+                var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<GoogleLoginConfiguration>>();
+                logger.LogWarning("O login com Google falhou. Motivo {Reason}.", reason);
                 context.HandleResponse();
                 context.Response.Headers.CacheControl = "no-store";
                 context.Response.Redirect(frontendOrigin + "/?google=falha");

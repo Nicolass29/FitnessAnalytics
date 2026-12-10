@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using FitnessAnalytics.Server;
+using FitnessAnalytics.Server.Authentication;
 using FitnessAnalytics.Server.Data;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Hosting;
@@ -13,6 +14,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace FitnessAnalytics.Server.Tests;
@@ -23,6 +25,33 @@ public sealed class GoogleAuthenticationTests
     private const string Avatar = "https://lh3.googleusercontent.com/a/profile";
     private const string Password = "Teste-Seguro123!";
     private static readonly Uri Origin = new("https://fitness.example");
+
+    [Fact]
+    public async Task Google_token_rejection_logs_only_the_known_error_code()
+    {
+        const string privateDescription = "Descrição privada do provedor";
+        using var google = new GoogleBackchannel { TokenErrorDescription = privateDescription };
+        var logger = new OAuthTestLogger();
+        using var factory = CreateFactory(Guid.NewGuid().ToString("N"), google)
+            .WithWebHostBuilder(host => host.ConfigureServices(services =>
+                services.AddSingleton<ILogger<GoogleLoginConfiguration>>(logger)));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = Origin,
+            AllowAutoRedirect = false
+        });
+
+        using var start = await client.GetAsync("/api/auth/google/login");
+        var query = QueryHelpers.ParseQuery(start.Headers.Location!.Query);
+        google.Prepare("unused", "unused@example.test", true, query["code_challenge"].ToString());
+        using var callback = await client.GetAsync(QueryHelpers.AddQueryString(CallbackPath,
+            new Dictionary<string, string?> { ["state"] = query["state"].ToString(), ["code"] = "google-code" }));
+
+        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        Assert.Equal("/?google=falha", callback.Headers.Location?.OriginalString);
+        Assert.Equal("O login com Google falhou. Motivo invalid_client.", logger.Message);
+        Assert.Null(logger.Exception);
+    }
 
     [Fact]
     public async Task Google_callback_uses_the_configured_https_origin_behind_the_edge_proxy()
@@ -232,8 +261,25 @@ public sealed class GoogleAuthenticationTests
     private sealed record Session(int Id, string Email, string Nome, string? AvatarUrl, bool Authenticated, bool GoogleLinked, string CsrfToken);
     private sealed record Csrf(string CsrfToken);
 
+    private sealed class OAuthTestLogger : ILogger<GoogleLoginConfiguration>
+    {
+        public string? Message { get; private set; }
+        public Exception? Exception { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Message = formatter(state, exception);
+            Exception = exception;
+        }
+    }
+
     private sealed class GoogleBackchannel : HttpMessageHandler
     {
+        public string? TokenErrorDescription { get; init; }
         private string sub = "";
         private string email = "";
         private string challenge = "";
@@ -256,6 +302,12 @@ public sealed class GoogleAuthenticationTests
                 Assert.Equal(Origin.GetLeftPart(UriPartial.Authority) + CallbackPath, form["redirect_uri"].ToString());
                 var verifier = SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"].ToString()));
                 Assert.Equal(challenge, WebEncoders.Base64UrlEncode(verifier));
+                if (TokenErrorDescription is { } description)
+                    return new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                    {
+                        Content = JsonContent.Create(new { error = "invalid_client", error_description = description })
+                    };
+
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = JsonContent.Create(new { access_token = "fixture", token_type = "Bearer" })
