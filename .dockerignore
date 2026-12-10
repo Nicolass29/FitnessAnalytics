@@ -1,0 +1,13 @@
+.git
+.vs
+.aws
+.agents
+.codex
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env*
+**/*.user
+**/*.pfx
+**/appsettings.Development.json

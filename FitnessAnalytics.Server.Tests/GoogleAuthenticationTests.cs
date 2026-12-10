@@ -25,6 +25,79 @@ public sealed class GoogleAuthenticationTests
     private static readonly Uri Origin = new("https://fitness.example");
 
     [Fact]
+    public async Task Google_callback_uses_the_configured_https_origin_behind_the_edge_proxy()
+    {
+        using var factory = CreateFactory(Guid.NewGuid().ToString("N"), new GoogleBackchannel())
+            .WithWebHostBuilder(host => host.UseSetting("Hosting:PublicOrigin", Origin.GetLeftPart(UriPartial.Authority)));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("http://fitness.example"),
+            AllowAutoRedirect = false
+        });
+
+        using var response = await client.GetAsync("/api/auth/google/login");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var query = QueryHelpers.ParseQuery(response.Headers.Location!.Query);
+        Assert.Equal(Origin.GetLeftPart(UriPartial.Authority) + CallbackPath, query["redirect_uri"].ToString());
+    }
+
+    [Fact]
+    public async Task Pilot_admits_only_invited_verified_google_accounts_and_rejects_local_registration()
+    {
+        var testId = Guid.NewGuid().ToString("N");
+        var email = testId + "@gmail.com";
+        var google = new GoogleBackchannel();
+        using var factory = CreateFactory(testId, google, invitedEmail: email.ToUpperInvariant());
+        using var visitor = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = Origin,
+            AllowAutoRedirect = false
+        });
+
+        using var health = await visitor.GetAsync("/healthz");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+
+        var csrf = (await visitor.GetFromJsonAsync<Csrf>("/api/auth/csrf"))!;
+        visitor.DefaultRequestHeaders.Add("X-CSRF-Token", csrf.CsrfToken);
+        using var registration = await visitor.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password = Password });
+        using var login = await visitor.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.Forbidden, registration.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
+
+        async Task<string?> SignIn(string address, bool verified)
+        {
+            using var start = await visitor.GetAsync("/api/auth/google/login");
+            Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+            var query = QueryHelpers.ParseQuery(start.Headers.Location!.Query);
+            google.Prepare(testId + address, address, verified, query["code_challenge"].ToString());
+            using var remote = await visitor.GetAsync(QueryHelpers.AddQueryString(CallbackPath,
+                new Dictionary<string, string?> { ["state"] = query["state"].ToString(), ["code"] = "google-code" }));
+            Assert.Equal(HttpStatusCode.Redirect, remote.StatusCode);
+            using var finish = await visitor.GetAsync(remote.Headers.Location);
+            return finish.Headers.Location?.OriginalString;
+        }
+
+        Assert.Equal("/login?google=convite", await SignIn("outside-" + email, verified: true));
+        Assert.Equal("/login?google=email-nao-verificado", await SignIn(email, verified: false));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal("/dashboard", await SignIn(email, verified: true));
+        Assert.Equal(email, (await visitor.GetFromJsonAsync<Session>("/api/auth/me"))!.Email);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
+        Assert.False(await db.Users.AnyAsync(user => user.Email == "outside-" + email));
+
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            using var unavailable = await visitor.GetAsync("/api/auth/login");
+            Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+        }
+
+        using var throttled = await visitor.GetAsync("/api/auth/google/login");
+        Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
+    }
+
+    [Fact]
     public async Task Google_uses_verified_subject_and_requires_consent_from_the_existing_profile()
     {
         var testId = Guid.NewGuid().ToString("N");
@@ -130,12 +203,17 @@ public sealed class GoogleAuthenticationTests
         return client.SendAsync(request);
     }
 
-    private static WebApplicationFactory<Program> CreateFactory(string database, HttpMessageHandler backchannel) =>
+    private static WebApplicationFactory<Program> CreateFactory(string database, HttpMessageHandler backchannel, string? invitedEmail = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment("Testing");
             host.UseSetting("Authentication:Google:ClientId", "google-test");
             host.UseSetting("Authentication:Google:ClientSecret", "fixture-only");
+            if (invitedEmail is not null)
+            {
+                host.UseSetting("Pilot:Enabled", "true");
+                host.UseSetting("Pilot:AllowedEmails:0", invitedEmail);
+            }
             var postgres = Environment.GetEnvironmentVariable("FITNESS_TEST_POSTGRES");
             host.UseSetting("ConnectionStrings:DefaultConnection", postgres ?? "Host=unused");
             host.ConfigureServices(services =>

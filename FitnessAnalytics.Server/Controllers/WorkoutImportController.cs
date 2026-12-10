@@ -3,14 +3,15 @@ using FitnessAnalytics.Server.Dtos.Workouts.Import;
 using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Middleware;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/workouts/import")]
+[EnableRateLimiting(RequestLimits.Imports)]
 public class WorkoutImportController : ControllerBase
 {
     private readonly IWorkoutImportService _service;

@@ -6,6 +6,7 @@ using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Middleware;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FitnessAnalytics.Server.Controllers;
 
@@ -38,6 +39,7 @@ public class DietSpreadsheetController : ControllerBase
         );
     }
     [HttpPost("import/preview")]
+    [EnableRateLimiting(RequestLimits.Imports)]
     [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     public ActionResult<DietImportPreviewResponse> PreviewImport(
@@ -87,6 +89,7 @@ public class DietSpreadsheetController : ControllerBase
     }
 
     [HttpPost]
+    [EnableRateLimiting(RequestLimits.Imports)]
     [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<DietResponse>> Import(

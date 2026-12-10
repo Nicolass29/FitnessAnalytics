@@ -12,6 +12,7 @@ internal static class FitnessGoogleAuthentication
     internal const string Linking = "fitness.google.linking";
     internal const string Flow = "fitness.google.flow";
     internal const string VerifiedEmail = "email_verified";
+    internal const string HostedDomain = "hd";
     internal const string Picture = "picture";
 
     internal static void AddFitnessGoogle(this IServiceCollection services, IConfiguration config)
@@ -58,6 +59,7 @@ internal static class FitnessGoogleAuthentication
             options.ClaimActions.MapJsonKey(ClaimTypes.Name, "name");
             options.ClaimActions.MapJsonKey(ClaimTypes.Email, "email");
             options.ClaimActions.MapJsonKey(VerifiedEmail, VerifiedEmail);
+            options.ClaimActions.MapJsonKey(HostedDomain, HostedDomain);
             options.ClaimActions.MapJsonKey(Picture, Picture);
             options.Events.OnRemoteFailure = context =>
             {

@@ -46,7 +46,7 @@ Instale o SDK .NET 10, Node.js 22.12+ ou 24 e PostgreSQL. Configure a conexão l
 ```powershell
 dotnet dev-certs https --trust
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=fitnessanalytics_dev;Username=SEU_USUARIO;Password=SUA_SENHA" --project FitnessAnalytics.Server
-dotnet tool install --global dotnet-ef --version 10.0.12
+dotnet tool install --global dotnet-ef --version 10.0.16
 ```
 
 Para um banco vazio, execute as migrations abaixo. Em Development, o comando `dotnet run --project FitnessAnalytics.Server --launch-profile http -- --init-dev-db` também aplica as migrations.
@@ -120,6 +120,52 @@ dotnet user-secrets set "Auth0:ClientId" "SEU_CLIENT_ID" --project FitnessAnalyt
 dotnet user-secrets set "Auth0:ClientSecret" "SEU_CLIENT_SECRET" --project FitnessAnalytics.Server
 dotnet user-secrets set "Auth0:PublicOrigin" "https://localhost:61869" --project FitnessAnalytics.Server
 ```
+
+## Publicar um piloto fechado
+
+### Railway
+
+1. Crie um projeto com um serviço **Postgres** e um serviço ligado a este repositório. Deixe o PostgreSQL na rede privada do projeto e a raiz do repositório como diretório de build da API. O [Dockerfile](Dockerfile) publica React e ASP.NET Core na mesma imagem Linux, com o runtime .NET `10.0.16` incluído.
+2. Gere um domínio público apenas para a aplicação. Cadastre no Google o callback `https://SEU-DOMINIO/api/auth/google/oauth-response`. Se o aplicativo OAuth estiver em modo de teste, adicione os convidados também à lista de usuários de teste do Google. Use as variáveis abaixo no serviço da aplicação e preencha os segredos no painel do Railway.
+
+| Variável | Valor |
+| --- | --- |
+| `ConnectionStrings__DefaultConnection` | `Host=${{Postgres.PGHOST}};Port=${{Postgres.PGPORT}};Database=${{Postgres.PGDATABASE}};Username=${{Postgres.PGUSER}};Password=${{Postgres.PGPASSWORD}};SSL Mode=Require;GSS Encryption Mode=Disable` |
+| `Hosting__PublicOrigin` | `https://SEU-DOMINIO` |
+| `AllowedHosts` | `SEU-DOMINIO;healthcheck.railway.app` |
+| `Authentication__Google__ClientId` | Identificador do cliente OAuth |
+| `Authentication__Google__ClientSecret` | Segredo do cliente OAuth |
+| `Pilot__Enabled` | `true` |
+| `Pilot__AllowedEmails__0` | E-mail de teste convidado. Use índices adicionais para os demais convidados. |
+
+Substitua `Postgres` nas referências se o serviço tiver outro nome. A aplicação escuta a porta `PORT` atribuída pelo Railway. A origem pública configurada faz os redirecionamentos OAuth usarem HTTPS quando o Railway termina o TLS. Se for configurar o IP real para os limites de autenticação, use `Hosting__TrustedProxy` apenas com um proxy conhecido. Sem essa configuração, clientes que chegam pelo mesmo endereço de proxy compartilham o limite.
+
+3. O [railway.json](railway.json) aplica as migrations antes de iniciar a versão e verifica `/healthz` antes de liberar o tráfego. Se usar credenciais distintas, configure `ConnectionStrings__Migrations` para o usuário de migração e mantenha a conexão de execução na variável padrão.
+4. Se o plano permitir, adicione um volume à aplicação montado em `/var/lib/fitnessanalytics`. A inicialização prepara o diretório privado de chaves e executa a API com um usuário sem privilégios. Em um teste curto com dados fictícios, é possível iniciar sem esse volume, ciente de que sessões podem expirar após reiniciar ou publicar.
+5. Teste o login com um e-mail convidado e outro fora da lista. Valide também a gravação no PostgreSQL, o isolamento entre contas e a restauração de um backup antes de coletar dados reais. Guarde uma cópia do backup fora do Railway antes de acabar o trial. [PostgreSQL no Railway](https://docs.railway.com/databases/postgresql) · [Verificação de disponibilidade no deploy do Railway](https://docs.railway.com/deployments/healthchecks)
+
+### Hospedagem e acesso
+
+1. Use o runtime ASP.NET Core .NET 10 com o patch `10.0.16` ou posterior. Execute `dotnet publish FitnessAnalytics.Server -c Release` para publicar a API junto com o frontend. Inicie o artefato com `ASPNETCORE_ENVIRONMENT=Production` e sirva o React e a API no mesmo domínio HTTPS.
+2. Crie um PostgreSQL dedicado em rede privada, com backup automático e conexão protegida conforme a hospedagem. Use um usuário de migração e um usuário de execução com os privilégios que a aplicação precisa. Se a credencial que apareceu no Git ainda for válida, revogue-a e atualize os consumidores autorizados. Guarde a conexão em `ConnectionStrings__DefaultConnection` no gerenciador de segredos. Aplique as migrations ao banco dedicado antes de iniciar a API.
+3. Configure `AllowedHosts` com o domínio do piloto. Se o proxy terminar o TLS, restrinja o acesso à porta da API ao proxy, preserve o cabeçalho `Host` e encaminhe o esquema HTTPS e o IP do cliente. Configure `Hosting__TrustedProxy` com o IP do proxy que se conecta à API. Use `Hosting__DataProtectionKeysDirectory` para apontar a um diretório absoluto, persistente e fora da raiz web, com acesso restrito e armazenamento criptografado. Separe as chaves por ambiente.
+4. Configure o [login com Google](#login-com-google) para o domínio público. Defina `Pilot__Enabled=true` e `Pilot__AllowedEmails__0`, `Pilot__AllowedEmails__1` e outros índices com os e-mails convidados. Reinicie a API após alterar a lista. O piloto aceita contas Gmail ou Google Workspace verificadas da lista, usa um cookie de sessão próprio e desativa autenticação local e Auth0. Para fechar também a página de apresentação, configure um controle de acesso no proxy ou na hospedagem e mantenha o callback do Google funcional.
+
+A aplicação limita as rotas de início de autenticação a 30 solicitações por minuto por IP e prévias e importações de planilhas a 12 por minuto por conta, por instância. Os limites retornam `429` quando atingidos. Configure monitoramento para `GET /healthz`, que retorna `200` quando consegue conectar ao PostgreSQL e `503` quando a conexão falha. Configure alertas para respostas `5xx` e limite o acesso e a retenção dos logs. Evite registrar corpos de requisições, cookies, senhas ou métricas corporais.
+
+### Validação no ambiente publicado
+
+- Verifique os patches com `dotnet --list-runtimes` e rode `dotnet package list --project FitnessAnalytics.Server --vulnerable --include-transitive`. Use `npm audit --omit=dev` na pasta do frontend.
+- Com contas de teste, confirme que um e-mail convidado entra pelo Google e um e-mail de fora da lista fica sem sessão. Confirme que o cadastro local está bloqueado e que duas contas convidadas só acessam os próprios perfis, fotos, avaliações, treinos e refeições. Teste o upload, a importação e a reabertura da sessão após reiniciar a API.
+- Restaure um backup em um banco isolado, valide os dados e o acesso com a versão publicada, e registre quanto tempo a recuperação levou. Limpe os dados fictícios antes de convidar participantes.
+
+### Privacidade do piloto
+
+Antes de aceitar dados reais, informe aos convidados quem é o responsável e qual é seu canal de contato, a finalidade e a base legal do tratamento, os dados coletados, com quem são compartilhados e os prazos de retenção da conta e dos backups. Revise a classificação das avaliações corporais conforme a finalidade e o contexto. Peça apenas os dados necessários ao teste.
+
+Para um grupo pequeno, receba solicitações de acesso ou exclusão pelo canal informado. Confirme a identidade do solicitante, localize os dados pelo identificador da conta e registre o atendimento com o mínimo de dados pessoais. Entregue cópias por um canal privado ao titular verificado.
+
+Para apagar uma conta do piloto, remova primeiro o convite e reinicie a API para bloquear novas sessões e invalidar as existentes para aquele e-mail. No banco dedicado, use uma transação e o identificador verificado da conta. Exclua as sessões de treino antes de excluir a conta, pois elas têm uma chave estrangeira restritiva. Confirme a exclusão das fotos, dos vínculos de login, das avaliações, dos treinos e das refeições antes de concluir o atendimento. Se um backup anterior à exclusão for restaurado, reaplique as exclusões registradas antes de liberar o ambiente. Valide esse procedimento com uma conta fictícia antes do piloto. [Guia de segurança da ANPD](https://www.gov.br/anpd/pt-br/assuntos/noticias/anpd-publica-guia-de-seguranca-para-agentes-de-tratamento-de-pequeno-porte)
 
 ## Verificar o projeto
 

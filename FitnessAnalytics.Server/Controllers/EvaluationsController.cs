@@ -4,6 +4,7 @@ using FitnessAnalytics.Server.Middleware;
 using FitnessAnalytics.Server.Spreadsheets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
 namespace FitnessAnalytics.Server.Controllers;
 
@@ -103,6 +104,7 @@ public class EvaluationsController : ControllerBase
         "Modelo_Avaliacoes.xlsx");
 
     [HttpPost("import/preview")]
+    [EnableRateLimiting(RequestLimits.Imports)]
     [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
@@ -125,6 +127,7 @@ public class EvaluationsController : ControllerBase
     }
 
     [HttpPost("import")]
+    [EnableRateLimiting(RequestLimits.Imports)]
     [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]

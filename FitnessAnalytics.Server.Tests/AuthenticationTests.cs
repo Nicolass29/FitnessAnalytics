@@ -345,6 +345,15 @@ public sealed class AuthenticationTests
         using var replacedPhoto = await first.PutAsync("/api/users/me/photo", replacement);
         Assert.Equal(HttpStatusCode.OK, replacedPhoto.StatusCode);
         Assert.NotEqual(photo.AvatarUrl, (await replacedPhoto.Content.ReadFromJsonAsync<Avatar>())!.AvatarUrl);
+
+        const string importRoute = "/api/evaluations/import/preview";
+        using var blockedForm = UploadForm([], "import.xlsx");
+        using var blocked = await first.PostAsync(importRoute, blockedForm);
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+
+        using var otherForm = UploadForm([], "import.xlsx");
+        using var otherResponse = await second.PostAsync(importRoute, otherForm);
+        Assert.Equal(HttpStatusCode.Conflict, otherResponse.StatusCode);
     }
 
     private static MultipartFormDataContent UploadForm(byte[] bytes, string filename)

@@ -18,6 +18,19 @@ export default function AuthForm({ registration = false }) {
     const { from, email: registeredEmail } = location.state ?? {};
     const title = registration ? 'Criar conta' : 'Entrar';
 
+    if (providers?.pilot) {
+        return (
+            <div className="page-content">
+                <section className="section-panel mx-auto max-w-md space-y-5" aria-labelledby="auth-title">
+                    <h1 id="auth-title" className="text-2xl font-semibold">Entrar no piloto</h1>
+                    <p>Use a conta Google que recebeu o convite.</p>
+                    <GoogleFeedback />
+                    <GoogleSignIn returnTo={from} />
+                </section>
+            </div>
+        );
+    }
+
     async function handleSubmit(event) {
         event.preventDefault();
         if (submitting) return;

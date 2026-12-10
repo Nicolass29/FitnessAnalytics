@@ -3,6 +3,7 @@ using FitnessAnalytics.Server.Models;
 using FitnessAnalytics.Server.Services;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
 
 namespace FitnessAnalytics.Server.Authentication;
 
@@ -14,6 +15,9 @@ public static class FitnessAuthentication
 
     public static void AddFitnessAuthentication(this IServiceCollection services, IConfiguration config)
     {
+        var pilot = new PilotAccess(config);
+        services.AddSingleton(pilot);
+
         services.AddIdentity<User, IdentityRole<int>>(options =>
         {
             options.User.RequireUniqueEmail = true;
@@ -40,13 +44,25 @@ public static class FitnessAuthentication
 
         services.ConfigureApplicationCookie(options =>
         {
-            options.Cookie.Name = "__Host-fitness-session";
+            options.Cookie.Name = pilot.Enabled ? "__Host-fitness-pilot-session" : "__Host-fitness-session";
             options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
             options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = false;
+            if (pilot.Enabled)
+            {
+                options.Events.OnValidatePrincipal = async context =>
+                {
+                    await SecurityStampValidator.ValidatePrincipalAsync(context);
+                    if (!pilot.Allows(context.Principal?.FindFirstValue(ClaimTypes.Email)))
+                    {
+                        context.RejectPrincipal();
+                    }
+                };
+            }
+
             options.Events.OnRedirectToLogin = context =>
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -62,6 +78,7 @@ public static class FitnessAuthentication
         });
 
         services.AddFitnessGoogle(config);
+        if (pilot.Enabled) return;
 
         var section = config.GetSection("Auth0");
         if (!section.Exists()) return;

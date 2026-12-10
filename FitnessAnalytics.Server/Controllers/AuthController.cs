@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using FitnessAnalytics.Server.Authentication;
 using FitnessAnalytics.Server.Data;
+using FitnessAnalytics.Server.Middleware;
 using FitnessAnalytics.Server.Models;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -25,6 +27,7 @@ public sealed class AuthController(
     ApiContext db,
     IAntiforgery antiforgery,
     GoogleAccounts googleAccounts,
+    PilotAccess pilot,
     LoginProvider? provider = null,
     GoogleLoginConfiguration? google = null) : ControllerBase
 {
@@ -34,11 +37,19 @@ public sealed class AuthController(
     public IActionResult Csrf() => Ok(new { csrfToken = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
 
     [AllowAnonymous, HttpGet("providers")]
-    public IActionResult Providers() => Ok(new { externalLoginAvailable = provider is not null, googleLoginAvailable = google is not null });
+    public IActionResult Providers() => Ok(new
+    {
+        externalLoginAvailable = provider is not null,
+        googleLoginAvailable = google is not null,
+        pilot = pilot.Enabled
+    });
 
     [AllowAnonymous, HttpPost("register")]
+    [EnableRateLimiting(RequestLimits.Authentication)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
     {
+        if (pilot.Enabled) return PilotSignInRequired();
+
         var email = request.Email.ToLowerInvariant();
         var normalizedEmail = users.NormalizeEmail(email);
         if (await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail || u.Email!.ToLower() == email, ct))
@@ -69,8 +80,11 @@ public sealed class AuthController(
     }
 
     [AllowAnonymous, HttpPost("login")]
+    [EnableRateLimiting(RequestLimits.Authentication)]
     public async Task<IActionResult> Login(LoginRequest request)
     {
+        if (pilot.Enabled) return PilotSignInRequired();
+
         var user = await users.FindByEmailAsync(request.Email.Trim());
         if (user?.PasswordHash is not null)
         {
@@ -117,6 +131,7 @@ public sealed class AuthController(
     }
 
     [AllowAnonymous, HttpGet("login")]
+    [EnableRateLimiting(RequestLimits.Authentication)]
     public IActionResult ExternalLogin([FromQuery] string? returnUrl)
     {
         if (provider is null) return NotFound();
@@ -126,6 +141,7 @@ public sealed class AuthController(
     }
 
     [AllowAnonymous, HttpGet("google/login")]
+    [EnableRateLimiting(RequestLimits.Authentication)]
     public IActionResult GoogleLogin([FromQuery] string? returnUrl)
     {
         if (google is null) return NotFound();
@@ -164,9 +180,15 @@ public sealed class AuthController(
         if (string.IsNullOrEmpty(email) || email.Length > 200 || !new EmailAddressAttribute().IsValid(email) ||
             !bool.TryParse(info.Principal.FindFirstValue(FitnessGoogleAuthentication.VerifiedEmail), out var verified) || !verified)
             return GoogleError("email-nao-verificado", linking);
+        if (!pilot.AllowsGoogleSignIn(email, info.Principal.FindFirstValue(FitnessGoogleAuthentication.HostedDomain)))
+            return GoogleError("convite", linking);
+
         var avatarUrl = ReadGoogleAvatar(info.Principal.FindFirstValue(FitnessGoogleAuthentication.Picture));
 
         var existing = await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+        if (pilot.Enabled && existing is not null && users.NormalizeEmail(existing.Email) != users.NormalizeEmail(email))
+            return GoogleError("convite", linking);
+
         if (current is not null)
         {
             if (users.NormalizeEmail(current.Email) != users.NormalizeEmail(email))
@@ -186,9 +208,14 @@ public sealed class AuthController(
             if (string.IsNullOrEmpty(name)) name = email.Split('@')[0];
             var length = Math.Min(name.Length, 120);
             if (char.IsHighSurrogate(name[length - 1])) length--;
-            if (!await googleAccounts.CreateAsync(info, email, name[..length], avatarUrl, ct) &&
-                await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey) is null)
-                return GoogleError(await googleAccounts.EmailExistsAsync(email, ct) ? "conta-existente" : "falha");
+            if (!await googleAccounts.CreateAsync(info, email, name[..length], avatarUrl, ct))
+            {
+                existing = await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+                if (existing is null)
+                    return GoogleError(await googleAccounts.EmailExistsAsync(email, ct) ? "conta-existente" : "falha");
+                if (pilot.Enabled && users.NormalizeEmail(existing.Email) != users.NormalizeEmail(email))
+                    return GoogleError("convite");
+            }
         }
 
         var result = await signIn.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: false);
@@ -233,6 +260,9 @@ public sealed class AuthController(
     }
 
     private ConflictObjectResult DuplicateEmail() => Conflict(new { message = "Já existe um perfil com este e-mail." });
+
+    private ObjectResult PilotSignInRequired() =>
+        StatusCode(StatusCodes.Status403Forbidden, new { message = "Entre com a conta Google que recebeu o convite." });
 }
 
 public sealed record RegisterRequest(
