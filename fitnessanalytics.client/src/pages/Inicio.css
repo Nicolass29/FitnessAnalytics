@@ -1,0 +1,194 @@
+.inicio {
+    container-type: inline-size;
+    --inicio-surface: #f8faff;
+    --inicio-paper: #fff;
+    --inicio-ink: #18283e;
+    --inicio-wash: #e4edf9;
+    --inicio-button: #245386;
+    --inicio-button-hover: #1c426e;
+}
+
+:root[data-theme="dark"] .inicio {
+    --inicio-surface: #1d293b;
+    --inicio-paper: #25344a;
+    --inicio-ink: #f4f7fb;
+    --inicio-wash: #2a3d58;
+    --inicio-button: #9ac7ff;
+    --inicio-button-hover: #bfdcff;
+}
+
+.inicio-hero {
+    display: grid;
+    align-items: center;
+    gap: clamp(1.75rem, 4vw, 3.75rem);
+    padding: clamp(1.125rem, 4vw, 3.5rem);
+    border: 1px solid var(--color-slate-800);
+    border-radius: 1.5rem;
+    background: linear-gradient(150deg, var(--inicio-surface) 40%, var(--inicio-wash));
+}
+
+.inicio-intro {
+    display: grid;
+    justify-items: start;
+    gap: 1.25rem;
+    min-width: 0;
+}
+
+.inicio-title {
+    max-width: 13ch;
+    color: var(--inicio-ink);
+    font-size: clamp(2rem, 1.25rem + 3.35vw, 4.25rem);
+    font-weight: 750;
+    line-height: 1.05;
+    letter-spacing: -0.05em;
+    text-wrap: balance;
+}
+
+.inicio-description {
+    max-width: 47ch;
+    color: var(--color-slate-400);
+    font-size: clamp(1rem, 0.9rem + 0.35vw, 1.125rem);
+    line-height: 1.65;
+    text-wrap: pretty;
+}
+
+.inicio-preview {
+    container: ficha / inline-size;
+    --ficha-padding: clamp(0.875rem, 2vw, 1.5rem);
+    min-width: 0;
+    border: 1px solid var(--color-slate-800);
+    border-radius: 1.125rem;
+    background: var(--inicio-paper);
+    box-shadow: 0 1rem 2.5rem -1.45rem #15274070;
+}
+
+.inicio-preview-photo {
+    display: block;
+    width: 100%;
+    height: clamp(6.25rem, 15vw, 10.5rem);
+    border-radius: 1.0625rem 1.0625rem 0 0;
+    object-fit: cover;
+    object-position: 44% center;
+    background: #25344a;
+}
+
+.inicio-preview-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    min-block-size: 21rem;
+    padding: var(--ficha-padding);
+}
+
+.inicio-demo-stage {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.inicio-demo-import {
+    padding: 0 var(--ficha-padding) var(--ficha-padding);
+}
+
+.inicio-demo-import a {
+    width: 100%;
+}
+
+.inicio-preview-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--inicio-ink);
+}
+
+.inicio-workout-icon {
+    display: grid;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border-radius: 0.75rem;
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+}
+
+.inicio-preview-table {
+    width: 100%;
+    text-align: left;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.inicio-preview-table :is(th, td) {
+    padding: 0.5rem 0.25rem;
+}
+
+.inicio-preview-table tr > :not(:first-child) {
+    text-align: right;
+}
+
+.inicio-preview-table thead {
+    color: var(--color-slate-400);
+}
+
+.inicio-preview-table th {
+    font-weight: 600;
+}
+
+.inicio-preview-table tbody tr {
+    border-top: 1px solid var(--color-slate-800);
+}
+
+.inicio-demo-action {
+    margin-block-start: auto;
+    background: var(--inicio-button);
+}
+
+.inicio-demo-action:hover {
+    background: var(--inicio-button-hover);
+}
+
+.inicio-demo-input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-slate-700);
+    border-radius: 0.625rem;
+    background: var(--inicio-surface);
+    color: var(--inicio-ink);
+    font-size: 1rem;
+}
+
+.inicio-demo-summary {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.875rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--color-accent-soft);
+    color: var(--inicio-ink);
+    overflow-wrap: anywhere;
+}
+
+.inicio :where(button, a) {
+    touch-action: manipulation;
+}
+
+/* Reserve room for wrapped instructions, validation and the result on narrow screens. */
+@container ficha (width < 16rem) {
+    .inicio-preview-body {
+        min-block-size: 25.5rem;
+    }
+}
+
+@container ficha (width < 13.5rem) {
+    .inicio-preview-body {
+        min-block-size: 27rem;
+    }
+}
+
+@container (width >= 50rem) {
+    .inicio-hero {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
