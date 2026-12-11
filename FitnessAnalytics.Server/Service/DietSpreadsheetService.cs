@@ -569,5 +569,6 @@ public class DietSpreadsheetService : IDietSpreadsheetService
         header.Style.Font.Bold = true;
         header.Style.Font.FontColor = XLColor.White;
         header.Style.Fill.BackgroundColor = HeaderColor;
+        PdfImport.ConfigurePrintLayout(header.Worksheet);
     }
 }

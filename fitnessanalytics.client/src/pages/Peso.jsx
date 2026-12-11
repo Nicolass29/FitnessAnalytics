@@ -56,7 +56,7 @@ export default function Peso() {
 
     return (
         <div className="page-content">
-            <PageHeading title="Peso e medidas" description="Compare suas avaliações e registre novas medidas manualmente ou por Excel." />
+            <PageHeading title="Peso e medidas" description="Compare suas avaliações e registre novas medidas manualmente ou por Excel e PDF." />
 
             {(!user.measurementsImported || !user.onboardingCompleted) && (
                 <section className="section-panel space-y-2">
@@ -68,7 +68,7 @@ export default function Peso() {
                         </>
                     ) : (
                         <>
-                            <p className="text-sm text-slate-400">Importe a planilha de avaliações para avançar. Você também pode registrar medidas manualmente.</p>
+                            <p className="text-sm text-slate-400">Importe uma avaliação em Excel ou PDF para avançar. Você também pode registrar medidas manualmente.</p>
                             <a href="#importar-avaliacoes" className="text-sm font-semibold text-accent underline">Ir para a importação de avaliações</a>
                         </>
                     )}

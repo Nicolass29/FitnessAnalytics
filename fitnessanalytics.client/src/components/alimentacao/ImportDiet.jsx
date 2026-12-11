@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, FileSpreadsheet, UploadCloud, X } from 'lucide-react';
+import { FileSpreadsheet, UploadCloud, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import SpreadsheetImportGate from '../layout/SpreadsheetImportGate';
+import ImportTemplateActions from '../layout/ImportTemplateActions';
 import { getApiError } from '../../service/Api';
 import { downloadDietTemplate, previewDietImport } from '../../service/nutrition';
+import { downloadPdfTemplate } from '../../service/pdfTemplates';
 
 export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
     const { hash } = useLocation();
@@ -34,20 +36,21 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
         setError(null);
         setSuccess(null);
 
-        if (!selected.name.toLowerCase().endsWith('.xlsx') || selected.size === 0 || selected.size > 5 * 1024 * 1024) {
+        if (!/\.(xlsx|pdf)$/i.test(selected.name) || selected.size === 0 || selected.size > 5 * 1024 * 1024) {
             clearFile();
-            setError('Selecione uma planilha .xlsx de até 5 MB com conteúdo.');
+            setError('Selecione um arquivo .xlsx ou .pdf de até 5 MB com conteúdo.');
             return;
         }
 
         setFile(selected);
     }
 
-    async function handleDownload() {
+    async function handleDownload(format) {
         setOperation('download');
         setError(null);
         try {
-            await downloadDietTemplate();
+            if (format === 'pdf') await downloadPdfTemplate('diet');
+            else await downloadDietTemplate();
         } catch (error) {
             setError(getApiError(error, 'Não foi possível baixar o modelo.'));
         } finally {
@@ -62,7 +65,7 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
         try {
             setPreview(await previewDietImport(file));
         } catch (error) {
-            setError(getApiError(error, 'Não foi possível validar a planilha.'));
+            setError(getApiError(error, 'Não foi possível validar o arquivo.'));
         } finally {
             setOperation(null);
         }
@@ -100,15 +103,7 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
                         Preencha o modelo e confira a prévia antes de salvar.
                     </p>
                 </div>
-                <button
-                    type="button"
-                    onClick={handleDownload}
-                    disabled={operation !== null}
-                    className="button-secondary"
-                >
-                    <Download size={16} aria-hidden="true" />
-                    {operation === 'download' ? 'Baixando…' : 'Baixar modelo'}
-                </button>
+                <ImportTemplateActions onDownload={handleDownload} disabled={operation !== null} />
             </div>
 
             <SpreadsheetImportGate>
@@ -124,12 +119,13 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
                     }}
                 >
                     <UploadCloud size={27} className="text-accent" aria-hidden="true" />
-                    <span className="font-medium text-white">Selecione ou arraste sua planilha</span>
-                    <span className="text-sm text-slate-400">Arquivo .xlsx de até 5 MB</span>
+                    <span className="font-medium text-white">Escolher dieta</span>
+                    <span className="text-sm text-slate-400">Selecione ou arraste um Excel ou PDF de até 5 MB</span>
                     <input
                         ref={inputRef}
                         type="file"
-                        accept=".xlsx"
+                        accept=".xlsx,.pdf"
+                        aria-label="Escolher dieta"
                         disabled={operation !== null}
                         onChange={(event) => selectFile(event.target.files[0])}
                         className="sr-only"
@@ -172,7 +168,7 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
 
                 {preview && !preview.isValid && (
                     <div role="alert" className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
-                        <p className="font-semibold">Corrija a planilha antes de importar.</p>
+                        <p className="font-semibold">Corrija o arquivo antes de importar.</p>
                         <ul className="mt-2 list-disc space-y-1 pl-5">
                             {preview.errors.map((item, index) => (
                                 <li key={index}>
@@ -192,7 +188,7 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
                         disabled={!file || preview?.isValid || operation !== null}
                         className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                     >
-                        {operation === 'preview' ? 'Validando…' : 'Conferir planilha'}
+                        {operation === 'preview' ? 'Revisando…' : 'Revisar dieta'}
                     </button>
                     {preview?.isValid && (
                         <button

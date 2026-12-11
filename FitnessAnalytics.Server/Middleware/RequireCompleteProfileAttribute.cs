@@ -29,7 +29,7 @@ public sealed class RequireCompleteProfileAttribute : TypeFilterAttribute
 
             context.Result = new ConflictObjectResult(new
             {
-                message = "Preencha a data de nascimento, o sexo e a altura em Meu perfil para importar planilhas.",
+                message = "Preencha a data de nascimento, o sexo e a altura em Meu perfil para importar arquivos.",
                 code = "profile_incomplete"
             });
         }

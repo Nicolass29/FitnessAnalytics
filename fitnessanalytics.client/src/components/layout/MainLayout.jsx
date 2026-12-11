@@ -1,8 +1,9 @@
 
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Slidebar from '../layout/Slidebar';
 import Header from '../layout/Header';
+import { ThemeContext } from './ThemeContext';
 
 const themeKey = 'fitnessanalytics.theme';
 
@@ -22,7 +23,7 @@ export default function MainLayout({ children, showNavigation = false }) {
         if (!hash) window.scrollTo(0, 0);
     }, [pathname, hash]);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         document.documentElement.dataset.theme = theme;
     }, [theme]);
 
@@ -43,10 +44,10 @@ export default function MainLayout({ children, showNavigation = false }) {
             {showNavigation && <Slidebar />}
 
             <div className={showNavigation ? 'min-w-0 lg:ml-64' : 'min-w-0'}>
-                <Header theme={theme} onThemeChange={changeTheme} showNavigation={showNavigation} />
+                <Header showNavigation={showNavigation} />
 
                 <main id="main-content" tabIndex={-1} className={showNavigation ? 'app-main' : undefined}>
-                    {children}
+                    <ThemeContext.Provider value={{ theme, changeTheme }}>{children}</ThemeContext.Provider>
                 </main>
             </div>
         </div>

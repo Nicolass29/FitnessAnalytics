@@ -110,7 +110,7 @@ public class EvaluationsController : ControllerBase
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<EvaluationImportPreview>> PreviewImport(IFormFile file, CancellationToken ct)
     {
-        var preview = ReadSpreadsheet(file, ct);
+        var preview = ReadImport(file, ct);
         if (preview.Items.Count > 0)
         {
             var history = await _evaluationService.GetAllAsync(ct);
@@ -134,30 +134,34 @@ public class EvaluationsController : ControllerBase
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult> Import(IFormFile file, CancellationToken ct)
     {
-        var preview = ReadSpreadsheet(file, ct);
+        var preview = ReadImport(file, ct);
         if (!preview.IsValid) return BadRequest(preview);
 
         var imported = await _evaluationService.ImportAsync(preview.Items, ct);
         return Created("/api/evaluations", new { imported });
     }
 
-    private static EvaluationImportPreview ReadSpreadsheet(IFormFile file, CancellationToken ct)
+    private static EvaluationImportPreview ReadImport(IFormFile file, CancellationToken ct)
     {
         if (file.Length > 0 && file.Length <= 5 * 1024 * 1024
-            && Path.GetExtension(file.FileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+            && PdfImport.IsSupported(file.FileName))
         {
             try
             {
-                using var stream = file.OpenReadStream();
+                using var stream = PdfImport.Open(file, ImportDocument.Evaluations, ct);
                 return EvaluationSpreadsheet.Preview(stream, ct);
+            }
+            catch (InvalidDataException ex)
+            {
+                return SpreadsheetError(ex.Message);
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException)
             {
-                return SpreadsheetError("Não foi possível ler a planilha. Verifique o arquivo e use o modelo de avaliações.");
+                return SpreadsheetError("Não foi possível ler o arquivo. Verifique o formato e use o modelo de avaliações.");
             }
         }
 
-        return SpreadsheetError("Envie um arquivo .xlsx de até 5 MB.");
+        return SpreadsheetError("Envie um arquivo Excel (.xlsx) ou PDF de até 5 MB.");
     }
 
     private static EvaluationImportPreview SpreadsheetError(string message)

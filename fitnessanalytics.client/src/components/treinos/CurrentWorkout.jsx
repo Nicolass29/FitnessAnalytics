@@ -126,7 +126,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
             )}
             {!schedule && !loadError && <p role="status" className="text-sm text-slate-400">Buscando seu treino do dia…</p>}
             {schedule?.workouts.length === 0 && !schedule.recordedWorkoutName && (
-                <p className="text-sm text-slate-400">Importe uma planilha de treino para começar.</p>
+                <p className="text-sm text-slate-400">Importe um arquivo de treino para começar.</p>
             )}
             {schedule?.isDayCompleted && (
                 <div role="status" className="mb-5 flex items-start gap-3 rounded-xl bg-success-soft p-4 text-success">

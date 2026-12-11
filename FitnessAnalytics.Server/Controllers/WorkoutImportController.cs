@@ -2,6 +2,7 @@
 using FitnessAnalytics.Server.Dtos.Workouts.Import;
 using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Middleware;
+using FitnessAnalytics.Server.Spreadsheets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -24,6 +25,7 @@ public class WorkoutImportController : ControllerBase
     [HttpPost("preview")]
     [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(11 * 1024 * 1024)]
     public async Task<ActionResult<WorkoutImportPreviewResponse>> Preview(
         IFormFile file,
         CancellationToken ct)
@@ -35,7 +37,7 @@ public class WorkoutImportController : ControllerBase
 
         try
         {
-            await using var stream = file.OpenReadStream();
+            await using var stream = PdfImport.Open(file, ImportDocument.Workouts, ct);
 
             var result = await _service.PreviewAsync(stream, ct);
 
@@ -48,7 +50,7 @@ public class WorkoutImportController : ControllerBase
         catch (ArgumentException)
         {
             return BadRequest(
-                "Não foi possível interpretar o arquivo. Verifique se ele é um Excel válido.");
+                "Não foi possível interpretar o arquivo. Verifique se ele segue o modelo de treinos.");
         }
         catch (FormatException)
         {
@@ -59,6 +61,7 @@ public class WorkoutImportController : ControllerBase
     [HttpPost]
     [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(11 * 1024 * 1024)]
     public async Task<ActionResult<WorkoutImportResultResponse>> Import(
         IFormFile file,
         CancellationToken ct)
@@ -70,7 +73,7 @@ public class WorkoutImportController : ControllerBase
 
         try
         {
-            await using var stream = file.OpenReadStream();
+            await using var stream = PdfImport.Open(file, ImportDocument.Workouts, ct);
 
             var result = await _service.ImportAsync(stream, ct);
 
@@ -86,7 +89,7 @@ public class WorkoutImportController : ControllerBase
         catch (ArgumentException)
         {
             return BadRequest(
-                "Não foi possível interpretar o arquivo. Verifique se ele é um Excel válido.");
+                "Não foi possível interpretar o arquivo. Verifique se ele segue o modelo de treinos.");
         }
         catch (FormatException)
         {
@@ -113,12 +116,11 @@ public class WorkoutImportController : ControllerBase
     private static string? ValidateFile(IFormFile file)
     {
         if (file == null || file.Length == 0)
-            return "Envie um arquivo Excel válido.";
+            return "Envie um arquivo Excel (.xlsx) ou PDF com conteúdo.";
 
-        if (!Path.GetExtension(file.FileName)
-                .Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+        if (!PdfImport.IsSupported(file.FileName))
         {
-            return "O arquivo precisa estar no formato .xlsx.";
+            return "O arquivo precisa estar no formato .xlsx ou .pdf.";
         }
 
         const long maxFileSize = 10 * 1024 * 1024;

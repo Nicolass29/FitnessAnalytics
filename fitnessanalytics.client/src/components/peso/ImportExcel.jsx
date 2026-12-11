@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { Download, FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet, UploadCloud } from 'lucide-react';
+import ImportTemplateActions from '../layout/ImportTemplateActions';
 import SpreadsheetImportGate from '../layout/SpreadsheetImportGate';
 import { getApiError } from '../../service/Api';
 import { downloadEvaluationTemplate, uploadEvaluationSpreadsheet } from '../../service/body';
+import { downloadPdfTemplate } from '../../service/pdfTemplates';
 import { formatEvaluationDate, formatMeasurement } from './format';
 
 export default function ImportExcel({ onImported }) {
@@ -13,11 +15,12 @@ export default function ImportExcel({ onImported }) {
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
 
-    async function handleDownload() {
+    async function handleDownload(format) {
         setAction('download');
         setError('');
         try {
-            await downloadEvaluationTemplate();
+            if (format === 'pdf') await downloadPdfTemplate('evaluations');
+            else await downloadEvaluationTemplate();
         } catch (error) {
             setError(getApiError(error, 'Não foi possível baixar o modelo.'));
         } finally {
@@ -47,7 +50,7 @@ export default function ImportExcel({ onImported }) {
                 setPreview(result);
             } else {
                 setPreview(null);
-                setError(getApiError(error, 'Não foi possível processar a planilha de avaliações.'));
+                setError(getApiError(error, 'Não foi possível processar o arquivo de avaliações.'));
             }
         } finally {
             setAction('');
@@ -66,30 +69,34 @@ export default function ImportExcel({ onImported }) {
                 </div>
             </div>
 
-            <button type="button" onClick={handleDownload} disabled={Boolean(action)} className="button-tonal mb-4 max-w-full">
-                <Download size={16} /> {action === 'download' ? 'Baixando…' : 'Baixar modelo de avaliações'}
-            </button>
+            <div className="mb-4">
+                <ImportTemplateActions onDownload={handleDownload} disabled={Boolean(action)} />
+            </div>
 
             <SpreadsheetImportGate>
-                <label className="block text-sm text-slate-300">
-                    Planilha de avaliações (.xlsx, até 5 MB)
+                <div className="flex flex-wrap items-center gap-3">
+                    <button type="button" onClick={() => input.current.click()} disabled={Boolean(action)} className="button-secondary">
+                        <UploadCloud size={17} aria-hidden="true" /> Escolher avaliação
+                    </button>
+                    <span className="min-w-0 break-all text-sm text-slate-400">{file?.name ?? 'Excel ou PDF de até 5 MB'}</span>
                     <input
                         ref={input}
                         type="file"
-                        accept=".xlsx"
+                        accept=".xlsx,.pdf"
                         disabled={Boolean(action)}
+                        hidden
                         onChange={event => {
                             const selected = event.target.files[0];
-                            const invalid = selected && (!/\.xlsx$/i.test(selected.name) || !selected.size || selected.size > 5 * 1024 * 1024);
+                            const invalid = selected && (!/\.(xlsx|pdf)$/i.test(selected.name) || !selected.size || selected.size > 5 * 1024 * 1024);
                             if (invalid) event.target.value = '';
                             setFile(invalid ? null : selected ?? null);
-                            setError(invalid ? 'Selecione uma planilha .xlsx de até 5 MB.' : '');
+                            setError(invalid ? 'Selecione um arquivo .xlsx ou .pdf de até 5 MB.' : '');
                             setPreview(null);
                             setNotice('');
                         }}
-                        className="mt-2 block w-full text-sm text-slate-300 file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-accent-soft file:px-3 file:py-2 file:font-semibold file:text-accent disabled:opacity-50"
                     />
-                </label>
+                </div>
+                <p className="mt-2 text-sm text-slate-400">Se usar o modelo PDF, preencha os campos e salve o arquivo antes de enviar.</p>
 
                 {notice && <p role="status" className="mt-4 text-sm text-success">{notice}</p>}
                 {preview && (
@@ -107,7 +114,7 @@ export default function ImportExcel({ onImported }) {
 
                 <div className="mt-4 flex flex-wrap gap-3">
                     <button type="button" onClick={() => handleUpload(true)} disabled={!file || Boolean(action)} className="button-secondary">
-                        {action === 'preview' ? 'Revisando…' : 'Revisar planilha'}
+                        {action === 'preview' ? 'Revisando…' : 'Revisar avaliação'}
                     </button>
                     {preview?.isValid && (
                         <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="button-primary">

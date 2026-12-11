@@ -13,7 +13,7 @@ export function ImportarFicha() {
     const completeImport = useImportProgress();
     return (
         <div className="page-content">
-            <PageHeading title="Importar minha ficha" description="Valide os exercícios da planilha antes de começar o treino." />
+            <PageHeading title="Importar minha ficha" description="Valide os exercícios do arquivo antes de começar o treino." />
             <ImportTraining onImported={() => {
                 if (!completeImport('workoutsImported')) navigate('/treinos', { replace: true, state: { imported: true } });
             }} />
@@ -47,7 +47,7 @@ export default function Treinos() {
                             <CalendarDays size={16} aria-hidden="true" /> Ver histórico
                         </a>
                         <a href="#importar-treinos" className="button-secondary bg-slate-900">
-                            <FileSpreadsheet size={16} aria-hidden="true" /> Importar planilha
+                            <FileSpreadsheet size={16} aria-hidden="true" /> Importar treino
                         </a>
                     </div>
                 )}
@@ -60,7 +60,7 @@ export default function Treinos() {
                         <li>Musculação: organize os exercícios em treinos por grupo muscular, como membros superiores e inferiores.</li>
                         <li>Cardio: use caminhada ou bicicleta como opções para a sua ficha.</li>
                     </ul>
-                    <a href="#importar-treinos" className="text-sm font-semibold text-accent underline">Baixar o modelo ou importar minha planilha</a>
+                    <a href="#importar-treinos" className="text-sm font-semibold text-accent underline">Baixar o modelo ou importar meu treino</a>
                 </section>
             )}
             <CurrentWorkout revision={workoutRevision} onSessionSaved={handleSessionSaved} />

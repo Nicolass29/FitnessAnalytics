@@ -124,6 +124,7 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
 
         sheet.SheetView.FreezeRows(
             WorkoutSheetLayout.WorkoutsHeaderRow);
+        PdfImport.ConfigurePrintLayout(sheet);
     }
 
     // ---------------------------------------------------------------
@@ -135,20 +136,8 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
             WorkoutSheetLayout.ExercisesSheet);
 
         // Cabeçalhos
-        var headers = new[]
-        {
-            WorkoutSheetLayout.ExerciseWorkoutHeader,
-            WorkoutSheetLayout.ExerciseNameHeader,
-            WorkoutSheetLayout.ExerciseTypeHeader,
-            WorkoutSheetLayout.TargetSetsHeader,
-            WorkoutSheetLayout.TargetRepsHeader,
-            WorkoutSheetLayout.RestSecondsHeader,
-            WorkoutSheetLayout.TargetDurationHeader,
-            WorkoutSheetLayout.TargetDistanceHeader,
-            WorkoutSheetLayout.TargetSpeedHeader,
-            WorkoutSheetLayout.TargetInclineHeader,
-            WorkoutSheetLayout.SortOrderHeader
-        };
+        var headers = WorkoutSheetLayout.ExerciseHeaders;
+        PdfImport.ConfigurePrintLayout(sheet);
 
         for (var i = 0; i < headers.Length; i++)
         {
@@ -423,6 +412,6 @@ public class WorkoutSpreadsheetService : IWorkoutSpreadsheetService
             XLAlignmentVerticalValues.Center;
 
         header.Style.Alignment.Horizontal =
-            XLAlignmentHorizontalValues.Center;
+            XLAlignmentHorizontalValues.Left;
     }
 }

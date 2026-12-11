@@ -47,6 +47,13 @@ public static class WorkoutSheetLayout
     // Ordem
     public const string SortOrderHeader = "Ordem";
 
+    internal static readonly string[] ExerciseHeaders =
+    [
+        ExerciseWorkoutHeader, ExerciseNameHeader, ExerciseTypeHeader, TargetSetsHeader, TargetRepsHeader,
+        RestSecondsHeader, TargetDurationHeader, TargetDistanceHeader, TargetSpeedHeader, TargetInclineHeader,
+        SortOrderHeader
+    ];
+
     // Linhas
     public const int ExercisesHeaderRow = 1;
     public const int ExercisesFirstDataRow = 2;

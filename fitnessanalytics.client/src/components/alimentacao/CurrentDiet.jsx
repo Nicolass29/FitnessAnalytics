@@ -63,7 +63,7 @@ export default function CurrentDiet({
             )}
             {!diet && !loading && !error && (
                 <div className="mt-4 space-y-3">
-                    <p className="text-sm text-slate-400">Você ainda não tem uma dieta ativa. Importe uma planilha para definir suas metas e refeições.</p>
+                    <p className="text-sm text-slate-400">Você ainda não tem uma dieta ativa. Importe um arquivo para definir suas metas e refeições.</p>
                     <a href="#configurar-dieta" className="button-primary">
                         Configurar dieta
                     </a>

@@ -7,10 +7,10 @@ namespace FitnessAnalytics.Server.Spreadsheets;
 
 internal static class EvaluationSpreadsheet
 {
-    private const string SheetName = "Avaliações";
+    internal const string SheetName = "Avaliações";
     private const int MaxRows = 1000;
     private static readonly CultureInfo Brazilian = CultureInfo.GetCultureInfo("pt-BR");
-    private static readonly string[] Headers =
+    internal static readonly string[] Headers =
     [
         "Data", "Peso (kg)", "Gordura corporal (%)", "Massa muscular (kg)",
         "Cintura (cm)", "IMC", "Metabolismo basal (kcal)"
@@ -34,6 +34,7 @@ internal static class EvaluationSpreadsheet
         sheet.Column(7).Style.NumberFormat.Format = "0";
         sheet.Columns(1, Headers.Length).AdjustToContents();
         sheet.Column(1).Width = 15;
+        PdfImport.ConfigurePrintLayout(sheet);
 
         var instructions = workbook.Worksheets.Add("Instruções");
         instructions.Cell("A1").Value = "Como preencher o modelo";

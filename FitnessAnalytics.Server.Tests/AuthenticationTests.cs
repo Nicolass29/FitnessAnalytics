@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using ClosedXML.Excel;
 using FitnessAnalytics.Server;
 using FitnessAnalytics.Server.Data;
@@ -16,12 +17,17 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Writer;
 using Xunit;
 
 namespace FitnessAnalytics.Server.Tests;
@@ -413,6 +419,121 @@ public sealed class AuthenticationTests
         Assert.Equal(HttpStatusCode.Conflict, otherResponse.StatusCode);
     }
 
+    [Fact]
+    public async Task Imports_preview_pdf_tables_preserve_empty_cells_and_reject_unrecognized_pages()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, id, ignoreInMemoryTransactions: true);
+        });
+        using var client = factory.CreateClient(new() { BaseAddress = Origin, AllowAutoRedirect = false });
+        var email = $"{id}@example.test";
+        const string password = "Senha-Perfil123!";
+        await AddCsrfAsync(client);
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await client.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
+        var session = (await client.GetFromJsonAsync<Session>("/api/auth/me"))!;
+        SetCsrf(client, session.CsrfToken);
+        using var profile = await client.PutAsJsonAsync("/api/users/me",
+            new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m });
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+
+        async Task<JsonElement> Preview(string url, byte[] bytes, string filename = "import.PDF")
+        {
+            using var form = UploadForm(bytes, filename);
+            using var response = await client.PostAsync(url, form);
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.True(response.IsSuccessStatusCode, body);
+            return JsonSerializer.Deserialize<JsonElement>(body);
+        }
+
+        const string evaluationPreview = "/api/evaluations/import/preview";
+        string[] headers = ["Data", "Peso (kg)", "Gordura corporal (%)", "Massa muscular (kg)",
+            "Cintura (cm)", "IMC", "Metabolismo basal (kcal)"];
+        string[] january = ["17/01/2025", "72,4", "", "30,5", "", "", "1600"];
+        string[] february = ["17/02/2025", "71,4"];
+        var evaluations = PdfTables([headers, january], [headers, february]);
+        var evaluation = await Preview(evaluationPreview, evaluations);
+        Assert.True(evaluation.GetProperty("isValid").GetBoolean(), evaluation.ToString());
+        Assert.Equal(2, evaluation.GetProperty("items").GetArrayLength());
+        var first = evaluation.GetProperty("items")[0].GetProperty("evaluation");
+        Assert.Equal(72.4m, first.GetProperty("weightKg").GetDecimal());
+        Assert.Equal(30.5m, first.GetProperty("muscleMassKg").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("bodyFatPct").ValueKind);
+
+        var badPage = await Preview(evaluationPreview, PdfTables([headers, january], []));
+        Assert.False(badPage.GetProperty("isValid").GetBoolean());
+        Assert.Contains("página 2", badPage.GetProperty("errors")[0].GetProperty("message").GetString());
+
+        using var xlsx = new XLWorkbook();
+        var evaluationSheet = xlsx.AddWorksheet("Avaliações");
+        for (var i = 0; i < headers.Length; i++)
+            evaluationSheet.Cell(1, i + 1).SetValue(headers[i]);
+        evaluationSheet.Cell(2, 1).SetValue(january[0]);
+        evaluationSheet.Cell(2, 2).SetValue(72.4);
+        using var xlsxBytes = new MemoryStream();
+        xlsx.SaveAs(xlsxBytes);
+        Assert.True((await Preview(evaluationPreview, xlsxBytes.ToArray(), "avaliacoes.xlsx")).GetProperty("isValid").GetBoolean());
+
+        var dietPdf = PdfTables(
+            [["Campo", "Valor"], ["Objetivo", "Ganho de massa"], ["Calorias diárias (kcal)", "2400"]],
+            [["Refeição", "Horário", "Alimento"], ["Almoço", "12:30", "Arroz integral"]]);
+        var diet = await Preview("/api/DietSpreadsheet/import/preview", dietPdf);
+        Assert.True(diet.GetProperty("isValid").GetBoolean(), diet.ToString());
+        Assert.Equal(2400, diet.GetProperty("dailyCalories").GetInt32());
+
+        var workoutPdf = PdfTables(
+            [["Nome do treino", "Foco"], ["Treino A", "Peito e tríceps"]],
+            [["Treino", "Exercício", "Tipo", "Séries", "Repetições", "Descanso (segundos)", "Duração (minutos)",
+                "Distância (km)", "Velocidade (km/h)", "Inclinação (%)", "Ordem"],
+             ["Treino A", "Supino reto", "Strength", "3", "8-10", "90", "", "", "", "", "1"]]);
+        var workout = await Preview("/api/workouts/import/preview", workoutPdf);
+        Assert.True(workout.GetProperty("isValid").GetBoolean(), workout.ToString());
+        Assert.Equal(1, workout.GetProperty("totalExercises").GetInt32());
+
+        using var upload = UploadForm(evaluations, "avaliacoes.pdf");
+        using var saved = await client.PostAsync("/api/evaluations/import", upload);
+        Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+
+        using var dietUpload = UploadForm(dietPdf, "dieta.pdf");
+        using var savedDiet = await client.PostAsync("/api/DietSpreadsheet", dietUpload);
+        Assert.Equal(HttpStatusCode.Created, savedDiet.StatusCode);
+
+        using var workoutUpload = UploadForm(workoutPdf, "treino.pdf");
+        using var savedWorkout = await client.PostAsync("/api/workouts/import", workoutUpload);
+        Assert.Equal(HttpStatusCode.OK, savedWorkout.StatusCode);
+
+        using var fakePdf = UploadForm("não é PDF"u8.ToArray(), "fake.pdf");
+        using var rejected = await client.PostAsync("/api/workouts/import", fakePdf);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+    }
+
+    private static byte[] PdfTables(params string[][][] tables)
+    {
+        var document = new PdfDocumentBuilder();
+        var font = document.AddStandard14Font(Standard14Font.Helvetica);
+        foreach (var table in tables)
+        {
+            var page = document.AddPage(PageSize.A3, isPortrait: false);
+            for (var row = 0; row < table.Length; row++)
+            {
+                for (var column = 0; column < table[row].Length; column++)
+                {
+                    // A fonte PDF padrão usada na fixture só escreve o subconjunto ASCII.
+                    var cell = string.Concat(table[row][column].Normalize(NormalizationForm.FormD)
+                        .Where(char.IsAscii));
+                    if (cell.Length > 0)
+                        page.AddText(cell, 8, new PdfPoint(36 + column * 100, 780 - row * 20), font);
+                }
+            }
+        }
+        return document.Build();
+    }
+
     private static MultipartFormDataContent UploadForm(byte[] bytes, string filename)
     {
         var form = new MultipartFormDataContent();
@@ -432,7 +553,7 @@ public sealed class AuthenticationTests
         client.DefaultRequestHeaders.Add("X-CSRF-Token", token);
     }
 
-    private static void UseTestDatabase(IWebHostBuilder host, string database)
+    private static void UseTestDatabase(IWebHostBuilder host, string database, bool ignoreInMemoryTransactions = false)
     {
         var postgres = Environment.GetEnvironmentVariable("FITNESS_TEST_POSTGRES");
         host.UseSetting("ConnectionStrings:DefaultConnection", postgres ?? "Host=unused");
@@ -441,7 +562,12 @@ public sealed class AuthenticationTests
         host.ConfigureServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<ApiContext>>();
-            services.AddDbContext<ApiContext>(o => o.UseInMemoryDatabase(database));
+            services.AddDbContext<ApiContext>(options =>
+            {
+                options.UseInMemoryDatabase(database);
+                if (ignoreInMemoryTransactions)
+                    options.ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning));
+            });
         });
     }
 

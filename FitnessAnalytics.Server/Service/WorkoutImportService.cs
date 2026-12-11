@@ -679,7 +679,7 @@ public class WorkoutImportService : IWorkoutImportService
                 return new WorkoutImportResultResponse
                 {
                     IsValid = false,
-                    Message = "A importação possui erros. Corrija a planilha antes de continuar.",
+                    Message = "A importação possui erros. Corrija o arquivo antes de continuar.",
                     TotalWorkouts = preview.TotalWorkouts,
                     TotalExercises = preview.TotalExercises,
                     Errors = preview.Errors.ToList()

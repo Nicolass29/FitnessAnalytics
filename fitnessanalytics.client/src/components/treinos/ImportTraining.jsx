@@ -1,8 +1,10 @@
 import { useId, useRef, useState } from 'react';
-import { Download, FileSpreadsheet, UploadCloud, X } from 'lucide-react';
+import { FileSpreadsheet, UploadCloud, X } from 'lucide-react';
 import SpreadsheetImportGate from '../layout/SpreadsheetImportGate';
+import ImportTemplateActions from '../layout/ImportTemplateActions';
 import { getApiError } from '../../service/Api';
 import { downloadWorkoutTemplate, importWorkouts, previewWorkoutImport } from '../../service/workouts';
+import { downloadPdfTemplate } from '../../service/pdfTemplates';
 
 const actions = {
     Create: 'Novo treino',
@@ -10,7 +12,6 @@ const actions = {
     NoChanges: 'Sem alterações',
 };
 
-const controlClass = 'button-secondary';
 const primaryClass = 'button-primary';
 
 export default function ImportTraining({ onImported }) {
@@ -34,19 +35,20 @@ export default function ImportTraining({ onImported }) {
             inputRef.current.value = '';
             return;
         }
-        if (!/\.xlsx$/i.test(selected.name) || !selected.size || selected.size > 10 * 1024 * 1024) {
-            setError('Selecione um arquivo .xlsx válido de até 10 MB.');
+        if (!/\.(xlsx|pdf)$/i.test(selected.name) || !selected.size || selected.size > 10 * 1024 * 1024) {
+            setError('Selecione um arquivo .xlsx ou .pdf de até 10 MB.');
             inputRef.current.value = '';
             return;
         }
         setFile(selected);
     }
 
-    async function downloadTemplate() {
+    async function downloadTemplate(format) {
         setBusy('download');
         setError('');
         try {
-            await downloadWorkoutTemplate();
+            if (format === 'pdf') await downloadPdfTemplate('workouts');
+            else await downloadWorkoutTemplate();
         } catch (downloadError) {
             setError(getApiError(downloadError, 'Não foi possível baixar o modelo de treino.'));
         } finally {
@@ -65,7 +67,7 @@ export default function ImportTraining({ onImported }) {
             setPreview(result);
             setRowErrors(result.errors ?? []);
         } catch (previewError) {
-            setError(getApiError(previewError, 'Não foi possível validar a planilha.'));
+            setError(getApiError(previewError, 'Não foi possível validar o arquivo.'));
         } finally {
             setBusy(null);
         }
@@ -83,7 +85,7 @@ export default function ImportTraining({ onImported }) {
             onImported();
         } catch (importError) {
             setRowErrors(importError.response?.data?.errors ?? []);
-            setError(getApiError(importError, 'Não foi possível importar a planilha.'));
+            setError(getApiError(importError, 'Não foi possível importar o arquivo.'));
         } finally {
             setBusy(null);
         }
@@ -97,11 +99,9 @@ export default function ImportTraining({ onImported }) {
                         <FileSpreadsheet size={21} className="text-accent" />
                         <h2 className="text-xl font-bold text-white">Importar novo treino</h2>
                     </div>
-                    <p className="mt-1 text-sm text-slate-400">Atualize seu plano de treino com uma planilha.</p>
+                    <p className="mt-1 text-sm text-slate-400">Atualize seu plano de treino com um arquivo Excel ou PDF.</p>
                 </div>
-                <button type="button" disabled={!!busy} onClick={downloadTemplate} className={controlClass}>
-                    <Download size={16} /> {busy === 'download' ? 'Baixando…' : 'Baixar modelo'}
-                </button>
+                <ImportTemplateActions onDownload={downloadTemplate} disabled={!!busy} />
             </div>
 
             <SpreadsheetImportGate>
@@ -119,7 +119,8 @@ export default function ImportTraining({ onImported }) {
                         ref={inputRef}
                         id={inputId}
                         type="file"
-                        accept=".xlsx"
+                        accept=".xlsx,.pdf"
+                        aria-label="Escolher treino"
                         onChange={(event) => selectFile(event.target.files[0])}
                         disabled={!!busy}
                         className="peer sr-only"
@@ -129,8 +130,8 @@ export default function ImportTraining({ onImported }) {
                         className="upload-surface flex cursor-pointer flex-col items-center gap-2 px-5 py-8 text-center hover:border-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-disabled:cursor-wait"
                     >
                         <UploadCloud size={28} className="mb-2 text-accent" />
-                        <span className="font-medium text-white">Selecione ou arraste sua planilha</span>
-                        <span className="text-sm text-slate-400">Arquivo .xlsx de até 10 MB</span>
+                        <span className="font-medium text-white">Escolher treino</span>
+                        <span className="text-sm text-slate-400">Selecione ou arraste um Excel ou PDF de até 10 MB</span>
                     </label>
                 </div>
 
@@ -141,7 +142,7 @@ export default function ImportTraining({ onImported }) {
                             type="button"
                             onClick={() => selectFile(null)}
                             disabled={!!busy}
-                            aria-label="Remover planilha de treino"
+                            aria-label="Remover arquivo de treino"
                             className="rounded-lg p-2 text-slate-400 hover:bg-slate-700 hover:text-red-400 disabled:opacity-40"
                         >
                             <X size={18} />
@@ -182,7 +183,7 @@ export default function ImportTraining({ onImported }) {
                         </button>
                     ) : (
                         <button type="button" onClick={validateFile} disabled={!file || !!busy} className={primaryClass}>
-                            <FileSpreadsheet size={17} /> {busy === 'preview' ? 'Validando…' : 'Validar planilha'}
+                            <FileSpreadsheet size={17} /> {busy === 'preview' ? 'Revisando…' : 'Revisar treino'}
                         </button>
                     )}
                 </div>

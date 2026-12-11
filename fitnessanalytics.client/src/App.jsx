@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import Alimentacao from './pages/Alimentacao';
 import Treinos, { ImportarFicha } from './pages/Treinos';
 import Perfil from './pages/Perfil';
+import Configuracoes from './pages/Configuracoes';
 import MainLayout from './components/layout/MainLayout';
 import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/useAuth';
@@ -38,6 +39,7 @@ function App() {
                         <Route path="/treinos" element={<Treinos />} />
                         <Route path="/treinos/importar" element={<ImportarFicha />} />
                         <Route path="/perfil" element={<Perfil />} />
+                        <Route path="/configuracoes" element={<Configuracoes />} />
                     </Route>
                 </Routes>
             </AuthProvider>

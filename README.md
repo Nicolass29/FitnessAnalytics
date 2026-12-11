@@ -11,9 +11,17 @@ Aplicação web para acompanhar peso, medidas corporais, alimentação e treinos
 | Início | Ficha de exemplo interativa para registrar uma série e consultar a carga na sessão seguinte |
 | Dashboard | Peso recente, metas de calorias e proteína e dias com treino nos últimos 30 dias |
 | Peso e medidas | Cadastro e importação de avaliações, histórico, gráficos e análise corporal |
-| Alimentação | Dieta atual, registro de refeições, adesão e importação de planilhas |
-| Treinos | Planos de treino, séries de musculação e cardio, adesão e importação de planilhas |
+| Alimentação | Dieta atual, registro de refeições, adesão e importação de Excel ou PDF |
+| Treinos | Planos de treino, séries de musculação e cardio, adesão e importação de Excel ou PDF |
 | Meu perfil | Nome, data de nascimento, sexo e altura usados nas análises |
+
+## Importar avaliações, dietas e treinos
+
+Os importadores aceitam Excel (`.xlsx`) e PDF. Cada tela oferece os dois formatos de modelo. No PDF, preencha os campos editáveis em um leitor de PDF, salve com as alterações e envie o arquivo. O limite é de 5 MB para avaliações e dietas, e 10 MB para treinos. O PDF pode ter até 30 páginas.
+
+Para importar uma tabela a partir de outro PDF com texto selecionável, use os cabeçalhos e a ordem de colunas do Excel. Uma forma de obter esse layout é exportar **somente as abas de dados para um PDF**, sem a aba Instruções. Mantenha cada registro em uma linha, repita os cabeçalhos em cada página e ajuste a impressão para que todas as colunas caibam na largura. Em dieta, inclua as tabelas Dieta e Refeições. Em treino, inclua Treinos e Exercícios.
+
+Revise os dados na prévia do Ritmado antes de confirmar. Para documentos digitalizados, protegidos por senha ou com outro layout, transfira os dados para o modelo em Excel.
 
 ## Telas da aplicação
 
@@ -153,7 +161,7 @@ Substitua `Postgres` nas referências se o serviço tiver outro nome. A aplicaç
 3. Configure `AllowedHosts` com o domínio do piloto. Se o proxy terminar o TLS, restrinja o acesso à porta da API ao proxy, preserve o cabeçalho `Host` e encaminhe o esquema HTTPS e o IP do cliente. Configure `Hosting__TrustedProxy` com o IP do proxy que se conecta à API. Use `Hosting__DataProtectionKeysDirectory` para apontar a um diretório absoluto, persistente e fora da raiz web, com acesso restrito e armazenamento criptografado. Separe as chaves por ambiente.
 4. Configure o [login com Google](#login-com-google) para o domínio público. Defina `Pilot__Enabled=true` e `Pilot__AllowedEmails__0`, `Pilot__AllowedEmails__1` e outros índices com os e-mails convidados. Reinicie a API após alterar a lista. O piloto aceita contas Gmail ou Google Workspace verificadas da lista, usa um cookie de sessão próprio e desativa autenticação local e Auth0. Para fechar também a página de apresentação, configure um controle de acesso no proxy ou na hospedagem e mantenha o callback do Google funcional.
 
-A aplicação limita as rotas de início de autenticação a 30 solicitações por minuto por IP e prévias e importações de planilhas a 12 por minuto por conta, por instância. Os limites retornam `429` quando atingidos. Configure monitoramento para `GET /healthz`, que retorna `200` quando consegue conectar ao PostgreSQL e `503` quando a conexão falha. Configure alertas para respostas `5xx` e limite o acesso e a retenção dos logs. Evite registrar corpos de requisições, cookies, senhas ou métricas corporais.
+A aplicação limita as rotas de início de autenticação a 30 solicitações por minuto por IP e prévias e importações de arquivos a 12 por minuto por conta, por instância. Os limites retornam `429` quando atingidos. Configure monitoramento para `GET /healthz`, que retorna `200` quando consegue conectar ao PostgreSQL e `503` quando a conexão falha. Configure alertas para respostas `5xx` e limite o acesso e a retenção dos logs. Evite registrar corpos de requisições, cookies, senhas ou métricas corporais.
 
 ### Validação no ambiente publicado
 
