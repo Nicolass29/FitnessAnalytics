@@ -63,8 +63,8 @@ function EvaluationEntry({ evaluation, expanded, onExpand, onEdit, onDelete }) {
     if (deleted) return null;
 
     return (
-        <article className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
-            <button type="button" aria-expanded={expanded} onClick={onExpand} className="flex w-full items-center justify-between p-5 text-left hover:bg-slate-800/50">
+        <article className="section-panel overflow-hidden p-0">
+            <button type="button" aria-expanded={expanded} onClick={onExpand} className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-slate-950 focus-visible:-outline-offset-4 sm:p-5">
                 <div>
                     <div className="flex items-center gap-2">
                         <CalendarDays size={16} className="text-accent" />
@@ -75,10 +75,10 @@ function EvaluationEntry({ evaluation, expanded, onExpand, onEdit, onDelete }) {
                 {expanded ? <ChevronUp className="text-slate-400" /> : <ChevronDown className="text-slate-400" />}
             </button>
             {expanded && (
-                <div className="space-y-4 border-t border-slate-800 p-5">
+                <div className="space-y-4 border-t border-slate-800 p-4 sm:p-5">
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                         {fields.map(({ key, label, unit }) => (
-                            <div key={key} className="rounded-lg bg-slate-800/60 p-3">
+                            <div key={key} className="summary-item">
                                 <p className="text-sm text-slate-400">{label}</p>
                                 <p className="mt-1 font-semibold text-white">{formatMeasurement(evaluation[key], unit)}</p>
                             </div>

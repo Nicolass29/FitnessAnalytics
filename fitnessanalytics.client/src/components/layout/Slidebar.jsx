@@ -37,7 +37,7 @@ export default function Slidebar() {
                         to={path}
                         end={path === '/'}
                         className={({ isActive }) =>
-                            `flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs transition-colors lg:flex-row lg:gap-3 lg:px-3.5 lg:py-3 lg:text-sm
+                            `app-nav-link flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs lg:flex-row lg:gap-3 lg:px-3.5 lg:py-3 lg:text-sm
                             ${isActive
                                 ? 'bg-accent-soft font-semibold text-accent'
                                 : 'text-slate-300 hover:bg-slate-800 hover:text-white'

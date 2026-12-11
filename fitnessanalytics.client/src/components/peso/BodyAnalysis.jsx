@@ -15,17 +15,17 @@ function IndicatorCard({ title, indicator, unit, icon: Icon, leading }) {
     const classification = indicator?.isEstimated ? 'Estimativa' : indicator?.classification;
 
     return (
-        <div className={`rounded-xl border border-slate-800 bg-slate-900 p-4 ${leading ? 'mb-5' : ''}`}>
+        <div className={`metric-card ${leading ? 'mb-5' : ''}`}>
             <div className="mb-4 flex items-center justify-between gap-2">
-                <span className="rounded-lg bg-slate-800 p-2 text-slate-300"><Icon size={20} /></span>
+                <span className="metric-icon"><Icon size={20} aria-hidden="true" /></span>
                 {classification && (
-                    <span className={`rounded-full border px-2.5 py-1 text-sm font-medium ${statuses[indicator.status] || statuses.neutral}`}>
+                    <span className={`min-w-0 rounded-full border px-2.5 py-1 text-center text-sm font-medium wrap-anywhere ${statuses[indicator.status] || statuses.neutral}`}>
                         {classification}
                     </span>
                 )}
             </div>
             <p className="text-sm text-slate-400">{title}</p>
-            <p className="mt-1 text-2xl font-bold text-white">{formatMeasurement(indicator?.value, unit)}</p>
+            <p className="metric-value mt-1">{formatMeasurement(indicator?.value, unit)}</p>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">{indicator?.description || 'Nenhum valor disponível'}</p>
             {indicator?.date && <p className="mt-2 text-sm text-slate-400">{formatEvaluationDate(indicator.date)}</p>}
         </div>
@@ -46,7 +46,7 @@ export default function BodyAnalysis({ analysis }) {
                     <p className="text-sm text-slate-400">Última avaliação em {formatEvaluationDate(evaluationDate)}</p>
                 )}
             </div>
-            <dl className="mb-4 flex flex-wrap gap-x-6 gap-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+            <dl className="section-panel mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <div>
                     <dt className="text-sm text-slate-400">Idade</dt>
                     <dd className="mt-1 text-sm font-medium text-white">{formatMeasurement(profile.age, 'anos')}</dd>

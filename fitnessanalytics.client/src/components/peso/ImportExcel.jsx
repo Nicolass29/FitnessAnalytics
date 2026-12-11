@@ -57,8 +57,8 @@ export default function ImportExcel({ onImported }) {
     return (
         <div id="importar-avaliacoes" className="section-panel scroll-mt-24">
             <div className="mb-4 flex items-center gap-3">
-                <div className="rounded-lg bg-accent-soft p-2">
-                    <FileSpreadsheet className="text-accent" size={22} />
+                <div className="metric-icon">
+                    <FileSpreadsheet size={22} aria-hidden="true" />
                 </div>
                 <div>
                     <h3 className="font-semibold text-white">Importar avaliações</h3>
@@ -66,7 +66,7 @@ export default function ImportExcel({ onImported }) {
                 </div>
             </div>
 
-            <button type="button" onClick={handleDownload} disabled={Boolean(action)} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline disabled:opacity-60">
+            <button type="button" onClick={handleDownload} disabled={Boolean(action)} className="button-tonal mb-4 max-w-full">
                 <Download size={16} /> {action === 'download' ? 'Baixando…' : 'Baixar modelo de avaliações'}
             </button>
 
@@ -87,7 +87,7 @@ export default function ImportExcel({ onImported }) {
                             setPreview(null);
                             setNotice('');
                         }}
-                        className="mt-2 block w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-slate-200 disabled:opacity-50"
+                        className="mt-2 block w-full text-sm text-slate-300 file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-accent-soft file:px-3 file:py-2 file:font-semibold file:text-accent disabled:opacity-50"
                     />
                 </label>
 
@@ -106,11 +106,11 @@ export default function ImportExcel({ onImported }) {
                 )}
 
                 <div className="mt-4 flex flex-wrap gap-3">
-                    <button type="button" onClick={() => handleUpload(true)} disabled={!file || Boolean(action)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+                    <button type="button" onClick={() => handleUpload(true)} disabled={!file || Boolean(action)} className="button-secondary">
                         {action === 'preview' ? 'Revisando…' : 'Revisar planilha'}
                     </button>
                     {preview?.isValid && (
-                        <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
+                        <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="button-primary">
                             {action === 'import' ? 'Importando…' : 'Confirmar importação'}
                         </button>
                     )}

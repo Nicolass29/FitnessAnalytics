@@ -8,9 +8,6 @@ import { initialLogs, readActivity } from './workoutLog';
 
 const numberFormat = new Intl.NumberFormat('pt-BR');
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-const buttonClass = 'inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-40';
-const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-accent-fill px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
-
 export default function CurrentWorkout({ revision, onSessionSaved }) {
     const [data, setData] = useState(null);
     const [draft, setDraft] = useState(null);
@@ -109,9 +106,9 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
         <section className="section-panel">
             <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
-                    <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><Dumbbell size={22} aria-hidden="true" /></div>
-                    <div>
-                        <h2 className="text-xl font-semibold">{workout?.name || 'Treino do dia'}</h2>
+                    <div className="metric-icon"><Dumbbell size={22} aria-hidden="true" /></div>
+                    <div className="min-w-0">
+                        <h2 className="text-xl font-bold wrap-anywhere">{workout?.name || 'Treino do dia'}</h2>
                         {workout?.focus && <p className="text-sm text-slate-400">{workout.focus}</p>}
                     </div>
                 </div>
@@ -124,7 +121,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
             {loadError && (
                 <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-red-400" role="alert">
                     {loadError}
-                    <button type="button" onClick={() => setAttempt((value) => value + 1)} className={buttonClass}>Tentar novamente</button>
+                    <button type="button" onClick={() => setAttempt((value) => value + 1)} className="button-secondary">Tentar novamente</button>
                 </div>
             )}
             {!schedule && !loadError && <p role="status" className="text-sm text-slate-400">Buscando seu treino do dia…</p>}
@@ -170,7 +167,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
                         <p className="text-sm text-slate-400">Registre pelo menos uma atividade de cada exercício para concluir o treino.</p>
-                        <button type="button" onClick={finishWorkout} disabled={saving || !completedRows.length} className={primaryClass}>
+                        <button type="button" onClick={finishWorkout} disabled={saving || !completedRows.length} className="button-primary">
                             <Send size={14} /> {saving ? 'Salvando…' : canComplete ? 'Finalizar treino' : 'Salvar treino parcial'}
                         </button>
                     </div>
@@ -180,7 +177,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                             ['Séries e cardios registrados', `${completedRows.length} de ${rows.length}`],
                             ['Volume total', `${numberFormat.format(volume)} kg`],
                         ].map(([label, value]) => (
-                            <div key={label} className="rounded-lg bg-slate-800/70 p-3">
+                            <div key={label} className="summary-item">
                                 <dt className="text-sm text-slate-400">{label}</dt>
                                 <dd className="mt-1 font-medium text-white">{value}</dd>
                             </div>
@@ -195,7 +192,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
 function WorkoutSequence({ schedule, activeId, onSelect }) {
     const completed = schedule.workouts.filter((workout) => workout.isCompleted).length;
     return (
-        <section className="rounded-xl border border-slate-800 bg-slate-950/55 p-4" aria-label="Sequência de treinos">
+        <section className="summary-item p-4" aria-label="Sequência de treinos">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">Sua sequência</h3>
                 <p className="text-sm text-slate-400">{completed} de {schedule.workouts.length} concluídos no ciclo</p>
@@ -206,12 +203,12 @@ function WorkoutSequence({ schedule, activeId, onSelect }) {
                     const suggested = id === schedule.availableWorkoutId;
                     const Icon = isCompleted ? CheckCircle2 : Circle;
                     return (
-                        <li key={id}>
+                            <li key={id} className="min-w-0">
                             <button
                                 type="button"
                                 aria-pressed={selected}
                                 onClick={() => onSelect(id)}
-                                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm ${selected
+                                className={`flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl px-3 py-2 text-sm ${selected
                                     ? 'bg-accent-soft font-semibold text-accent'
                                     : isCompleted ? 'bg-success-soft text-success' : 'text-slate-400 hover:bg-slate-800'}`}
                             >

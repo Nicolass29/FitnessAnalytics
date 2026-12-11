@@ -32,7 +32,7 @@ function useRedirectPending() {
     return [pending, setPending];
 }
 
-const buttonClass = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-700 px-4 py-2 font-semibold hover:bg-slate-800 disabled:opacity-60';
+const buttonClass = 'button-secondary aria-disabled:opacity-60';
 
 export function GoogleSignIn({ returnTo = '/dashboard' }) {
     const { providers } = useAuth();
@@ -76,7 +76,7 @@ export function GoogleLink() {
     }
 
     return (
-        <section className="section-panel max-w-xl space-y-3" aria-labelledby="google-perfil">
+        <section className="section-panel max-w-3xl space-y-3" aria-labelledby="google-perfil">
             <h2 id="google-perfil" className="text-lg font-semibold">Conta Google</h2>
             {user?.googleLinked
                 ? <p className="text-sm text-slate-400">Vinculada ao seu perfil.</p>

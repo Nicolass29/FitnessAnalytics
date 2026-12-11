@@ -3,8 +3,8 @@ import { CheckCircle2, ChevronDown, Plus, Timer, Trash2 } from 'lucide-react';
 import { cardioFields, isCardio, readActivity, strengthFields } from './workoutLog';
 
 const numberFormat = new Intl.NumberFormat('pt-BR');
-const buttonClass = 'inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-40';
-const primaryClass = 'inline-flex items-center gap-2 rounded-lg bg-accent-fill px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500';
+const buttonClass = 'button-secondary';
+const primaryClass = 'button-primary';
 
 export default function ExerciseLog({ exercise, rows, onEdit, onToggle, onUpdate, initiallyOpen = true }) {
     const [open, setOpen] = useState(initiallyOpen);
@@ -35,11 +35,11 @@ export default function ExerciseLog({ exercise, rows, onEdit, onToggle, onUpdate
     }
 
     return (
-        <div className="rounded-lg border border-slate-800">
+        <div className="rounded-xl border border-slate-800">
             <h3>
                 <button type="button" aria-expanded={open} aria-controls={panelId}
                     onClick={() => setOpen(!open)}
-                    className="flex min-h-12 w-full items-center justify-between gap-2 px-4 py-3 text-left font-semibold">
+                    className="flex min-h-12 w-full items-center justify-between gap-2 rounded-t-xl px-4 py-3 text-left font-semibold wrap-anywhere hover:bg-slate-950">
                     {exercise.name}
                     <ChevronDown size={18} className={open ? 'rotate-180' : ''} aria-hidden="true" />
                 </button>
@@ -75,7 +75,7 @@ export default function ExerciseLog({ exercise, rows, onEdit, onToggle, onUpdate
                                                 setError(null);
                                                 onEdit(index, { [field.name]: event.target.value });
                                             }}
-                                            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-base text-white disabled:text-slate-400"
+                                            className="field-control"
                                         />
                                     </label>
                                 ))}

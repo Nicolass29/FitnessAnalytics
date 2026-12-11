@@ -65,8 +65,8 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
             <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
 
                 {/* Percentual */}
-                <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
-                    <div className="flex items-center justify-between">
+                <div className="summary-item p-4">
+                    <div className="flex items-center justify-between gap-2">
                         <p className="text-sm text-slate-400">
                             Adesão semanal
                         </p>
@@ -74,21 +74,21 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                         <TrendingUp size={18} className="text-accent" />
                     </div>
 
-                    <p className="mt-3 text-3xl font-bold text-accent">
+                    <p className="metric-value mt-3 text-accent">
                         {percent === null ? '—' : `${percent}%`}
                     </p>
 
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-700">
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
                         <div
-                            className="h-full rounded-full bg-accent-fill transition-all"
+                            className="h-full rounded-full bg-accent-fill"
                             style={{ width: `${percent ?? 0}%` }}
                         />
                     </div>
                 </div>
 
                 {/* Concluídas */}
-                <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
-                    <div className="flex items-center justify-between">
+                <div className="summary-item p-4">
+                    <div className="flex items-center justify-between gap-2">
                         <p className="text-sm text-slate-400">
                             Dias com dieta concluída
                         </p>
@@ -96,7 +96,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                         <CheckCircle2 size={18} className="text-accent" />
                     </div>
 
-                    <p className="mt-3 text-3xl font-bold text-white">
+                    <p className="metric-value mt-3">
                         {completedDays}
                         <span className="ml-1 text-base font-normal text-slate-500">
                             / {eligibleDays}
@@ -106,8 +106,8 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                 </div>
 
                 {/* Pendentes */}
-                <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
-                    <div className="flex items-center justify-between">
+                <div className="summary-item p-4">
+                    <div className="flex items-center justify-between gap-2">
                         <p className="text-sm text-slate-400">
                             Dias com dieta pendente
                         </p>
@@ -115,7 +115,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                         <Utensils size={18} className="text-amber-400" />
                     </div>
 
-                    <p className="mt-3 text-3xl font-bold text-white">
+                    <p className="metric-value mt-3">
                         {eligibleDays - completedDays}
                     </p>
 
@@ -124,7 +124,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
             </div>
 
             {/* Gráfico */}
-            <div className="rounded-xl border border-slate-800 bg-slate-800/30 p-4">
+            <div className="summary-item p-4">
 
                 <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
@@ -137,7 +137,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-4 text-sm">
+                    <div className="flex flex-wrap items-center gap-4 text-sm">
                         <div className="flex items-center gap-2">
                             <span className="h-2.5 w-2.5 rounded-sm bg-chart-plan" />
                             <span className="text-slate-400">Planejadas</span>
@@ -150,7 +150,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                     </div>
                 </div>
 
-                <div className="h-64 w-full">
+                <div className="h-56 w-full sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart
                             data={adherence.daily}
@@ -159,7 +159,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                         >
                             <CartesianGrid
                                 strokeDasharray="3 3"
-                                stroke="var(--color-slate-700)"
+                                stroke="var(--color-slate-800)"
                                 vertical={false}
                             />
 

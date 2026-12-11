@@ -4,7 +4,7 @@ import { api, getApiError } from '../service/Api';
 import { GoogleFeedback, GoogleSignIn } from './GoogleAccess';
 import { useAuth } from './useAuth';
 
-const fieldClass = 'mt-1 min-h-11 w-full rounded-xl border border-slate-600 bg-transparent px-3 py-2';
+const fieldClass = 'field-control mt-1';
 const passwordPattern = '(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+';
 const passwordRules = 'Use de 12 a 128 caracteres, incluindo maiúscula, minúscula, número e símbolo.';
 
@@ -21,8 +21,8 @@ export default function AuthForm({ registration = false }) {
     if (providers?.pilot) {
         return (
             <div className="page-content">
-                <section className="section-panel mx-auto max-w-md space-y-5" aria-labelledby="auth-title">
-                    <h1 id="auth-title" className="text-2xl font-semibold">Entrar no piloto</h1>
+                <section className="section-panel auth-panel" aria-labelledby="auth-title">
+                    <h1 id="auth-title" className="page-title">Entrar no piloto</h1>
                     <p>Use a conta Google que recebeu o convite.</p>
                     <GoogleFeedback />
                     <GoogleSignIn returnTo={from} />
@@ -62,13 +62,13 @@ export default function AuthForm({ registration = false }) {
 
     return (
         <div className="page-content">
-            <section className="section-panel mx-auto max-w-md space-y-5" aria-labelledby="auth-title">
-                <h1 id="auth-title" className="text-2xl font-semibold">{title}</h1>
+            <section className="section-panel auth-panel" aria-labelledby="auth-title">
+                <h1 id="auth-title" className="page-title">{title}</h1>
                 <GoogleFeedback />
                 {!registration && <GoogleSignIn returnTo={from} />}
                 {registeredEmail && <p role="status">Conta criada. Entre com seu e-mail e senha.</p>}
                 {(error || externalError) && (
-                    <p role="alert" className="font-medium">
+                    <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-300">
                         {error || (externalError === 'cadastro'
                             ? 'Confirme seu e-mail no Auth0. Se já possui um perfil, peça ao administrador para verificar o vínculo.'
                             : 'O acesso pelo Auth0 foi interrompido. Tente novamente.')}
@@ -96,7 +96,7 @@ export default function AuthForm({ registration = false }) {
                                     pattern={registration ? passwordPattern : undefined}
                                     aria-describedby={registration ? 'password-rules' : undefined} required />
                             </label>
-                            {registration && <p id="password-rules" className="mt-1 text-sm">{passwordRules}</p>}
+                            {registration && <p id="password-rules" className="mt-1.5 text-sm text-slate-400">{passwordRules}</p>}
                         </div>
                         {registration && (
                             <label className="block text-sm font-medium">
@@ -105,13 +105,13 @@ export default function AuthForm({ registration = false }) {
                                     autoComplete="new-password" maxLength={128} required />
                             </label>
                         )}
-                        <button type="submit" className="min-h-11 w-full rounded-xl bg-accent-fill px-4 font-semibold text-on-accent disabled:opacity-60">
+                        <button type="submit" className="button-primary w-full">
                             {submitting ? 'Aguarde…' : title}
                         </button>
                     </fieldset>
                 </form>
                 {submitting && <p className="sr-only" role="status">{registration ? 'Criando conta…' : 'Entrando…'}</p>}
-                <Link className="font-semibold text-accent underline" to={registration ? '/login' : '/register'} state={{ from }}>
+                <Link className="text-sm font-semibold text-accent underline underline-offset-4" to={registration ? '/login' : '/register'} state={{ from }}>
                     {registration ? 'Já tenho conta' : 'Criar uma conta'}
                 </Link>
                 {!registration && providers?.externalLoginAvailable && (

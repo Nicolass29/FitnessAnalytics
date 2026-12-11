@@ -10,7 +10,7 @@ import { fitnessGoals } from '../service/fitnessGoals';
 import { getProfile, updateProfile, uploadProfilePhoto } from '../service/profile';
 import PageHeading from '../components/layout/PageHeading';
 
-const fieldClass = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white';
+const fieldClass = 'field-control';
 
 export default function Perfil() {
     const { user, updateUser } = useAuth();
@@ -105,19 +105,19 @@ export default function Perfil() {
     return (
         <section className="page-content">
             <PageHeading title="Meu perfil" description={firstAccess ? 'Complete seu perfil para continuar a configuração da conta.' : 'Atualize seus dados e suas medidas.'} />
-            {!firstAccess && <div className="section-panel max-w-xl space-y-3">
-                <div className="flex flex-wrap items-center gap-4">
+            {!firstAccess && <div className="section-panel max-w-3xl space-y-3">
+                <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
                     {avatarUrl
                         ? <img src={avatarUrl} alt="Foto do perfil" width={72} height={72}
                             className="size-18 rounded-full object-cover" referrerPolicy="no-referrer" />
                         : <span className="grid size-18 place-items-center rounded-full bg-accent-soft text-accent">
                             <UserRound size={28} aria-hidden="true" />
                         </span>}
-                    <label className="min-w-0 space-y-2 text-sm">
+                    <label className="w-full min-w-0 space-y-2 text-sm sm:flex-1">
                         <span className="block font-semibold">Escolher foto do perfil</span>
                         <input type="file" accept="image/jpeg,image/png" onChange={handlePhotoChange}
                             disabled={uploadingPhoto} aria-describedby="profile-photo-formats"
-                            className="block w-full text-sm text-slate-400 file:mr-2 file:rounded-lg file:border-0 file:bg-accent-fill file:px-3 file:py-2 file:font-semibold file:text-on-accent disabled:opacity-60" />
+                            className="block w-full text-sm text-slate-400 file:mr-2 file:min-h-11 file:rounded-xl file:border-0 file:bg-accent-soft file:px-3 file:py-2 file:font-semibold file:text-accent disabled:opacity-60" />
                         <span id="profile-photo-formats" className="block text-slate-400">JPG ou PNG de até 5 MB.</span>
                     </label>
                 </div>
@@ -128,24 +128,24 @@ export default function Perfil() {
             <GoogleFeedback />
             {loading && <p className="text-sm text-slate-400" role="status">Carregando perfil…</p>}
             {profile && (
-                <form onSubmit={handleSubmit} className="section-panel max-w-xl space-y-5">
-                    <fieldset disabled={saving} className="space-y-5">
-                        <label className="block space-y-2 text-sm">
+                <form onSubmit={handleSubmit} className="section-panel max-w-3xl space-y-5">
+                    <fieldset disabled={saving} className="grid min-w-0 gap-5 sm:grid-cols-2">
+                        <label className="block min-w-0 space-y-2 text-sm font-medium">
                             <span>Nome completo</span>
                             <input className={fieldClass} name="name" autoComplete="name" value={profile.name} onChange={handleChange} required maxLength={120} />
                         </label>
-                        <label className="block space-y-2 text-sm">
+                        <label className="block min-w-0 space-y-2 text-sm font-medium">
                             <span>E-mail de contato</span>
                             <input className={fieldClass} type="email" name="contactEmail" autoComplete="email" maxLength={200}
                                 value={profile.contactEmail ?? profile.email} onChange={handleChange} required />
-                            <span className="block text-slate-400">Você continua entrando com {profile.email}.</span>
+                            <span className="block wrap-anywhere font-normal text-slate-400">Você continua entrando com {profile.email}.</span>
                         </label>
-                        <div className="grid gap-5 sm:grid-cols-2">
-                            <label className="block space-y-2 text-sm">
+                        <div className="grid min-w-0 gap-5 sm:col-span-2 sm:grid-cols-2">
+                            <label className="block min-w-0 space-y-2 text-sm font-medium">
                                 <span>Data de nascimento</span>
                                 <input className={fieldClass} type="date" name="birthDate" max={toLocalDate()} value={profile.birthDate ?? ''} onChange={handleChange} required />
                             </label>
-                            <label className="block space-y-2 text-sm">
+                            <label className="block min-w-0 space-y-2 text-sm font-medium">
                                 <span>Sexo</span>
                                 <select className={fieldClass} name="sex" value={profile.sex ?? ''} onChange={handleChange} required>
                                     <option value="">Selecione</option>
@@ -155,16 +155,16 @@ export default function Perfil() {
                                 </select>
                             </label>
                         </div>
-                        <label className="block space-y-2 text-sm">
+                        <label className="block min-w-0 space-y-2 text-sm font-medium">
                             <span>Altura (m)</span>
                             <input className={fieldClass} type="number" name="heightM" value={profile.heightM ?? ''} onChange={handleChange} min="0.50" max="2.80" step="0.01" required />
                         </label>
-                        <label className="block space-y-2 text-sm">
+                        <label className="block min-w-0 space-y-2 text-sm font-medium">
                             <span>Peso atual (kg)</span>
                             <input className={fieldClass} type="number" name="weightKg" value={profile.weightKg ?? ''} onChange={handleChange}
                                 min="20" max="400" step="0.01" required />
                         </label>
-                        <label className="block space-y-2 text-sm">
+                        <label className="block min-w-0 space-y-2 text-sm font-medium sm:col-span-2">
                             <span>Qual é seu objetivo?</span>
                             <select className={fieldClass} name="fitnessGoal" value={profile.fitnessGoal ?? ''} onChange={handleChange}
                                 aria-describedby="fitness-goal-help" required>
@@ -173,9 +173,9 @@ export default function Perfil() {
                                     <option key={value} value={value}>{goal.label}</option>
                                 ))}
                             </select>
-                            <span id="fitness-goal-help" className="block text-slate-400">Salve o perfil para atualizar as sugestões em Alimentação.</span>
+                            <span id="fitness-goal-help" className="block font-normal text-slate-400">Salve o perfil para atualizar as sugestões em Alimentação.</span>
                         </label>
-                        <button className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60" type="submit">
+                        <button className="button-primary justify-self-start sm:col-span-2" type="submit">
                             {saving ? 'Salvando…' : firstAccess ? 'Salvar e continuar' : 'Salvar perfil'}
                         </button>
                     </fieldset>

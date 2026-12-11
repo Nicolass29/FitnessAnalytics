@@ -8,10 +8,10 @@ export default function BodyEvolutionChart({ title, data, color, unit }) {
             {data.length === 0 ? (
                 <p className="rounded-lg bg-slate-800/40 p-4 text-sm text-slate-400">Nenhuma medição neste período.</p>
             ) : (
-                <div className="h-64 w-full">
+                <div className="h-56 w-full sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={data}>
-                            <CartesianGrid stroke="var(--color-slate-700)" strokeDasharray="3 3" vertical={false} />
+                            <CartesianGrid stroke="var(--color-slate-800)" strokeDasharray="3 3" vertical={false} />
                             <XAxis
                                 dataKey="date"
                                 stroke="var(--color-slate-400)"

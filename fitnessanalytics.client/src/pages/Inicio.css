@@ -1,20 +1,5 @@
 .inicio {
     container-type: inline-size;
-    --inicio-surface: #f8faff;
-    --inicio-paper: #fff;
-    --inicio-ink: #18283e;
-    --inicio-wash: #e4edf9;
-    --inicio-button: #245386;
-    --inicio-button-hover: #1c426e;
-}
-
-:root[data-theme="dark"] .inicio {
-    --inicio-surface: #1d293b;
-    --inicio-paper: #25344a;
-    --inicio-ink: #f4f7fb;
-    --inicio-wash: #2a3d58;
-    --inicio-button: #9ac7ff;
-    --inicio-button-hover: #bfdcff;
 }
 
 .inicio-hero {
@@ -24,7 +9,7 @@
     padding: clamp(1.125rem, 4vw, 3.5rem);
     border: 1px solid var(--color-slate-800);
     border-radius: 1.5rem;
-    background: linear-gradient(150deg, var(--inicio-surface) 40%, var(--inicio-wash));
+    background: linear-gradient(150deg, var(--surface-highlight) 40%, var(--surface-wash));
 }
 
 .inicio-intro {
@@ -36,7 +21,7 @@
 
 .inicio-title {
     max-width: 13ch;
-    color: var(--inicio-ink);
+    color: var(--color-white);
     font-size: clamp(2rem, 1.25rem + 3.35vw, 4.25rem);
     font-weight: 750;
     line-height: 1.05;
@@ -58,7 +43,7 @@
     min-width: 0;
     border: 1px solid var(--color-slate-800);
     border-radius: 1.125rem;
-    background: var(--inicio-paper);
+    background: var(--surface-raised);
     box-shadow: 0 1rem 2.5rem -1.45rem #15274070;
 }
 
@@ -99,7 +84,7 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    color: var(--inicio-ink);
+    color: var(--color-white);
 }
 
 .inicio-workout-icon {
@@ -142,11 +127,6 @@
 
 .inicio-demo-action {
     margin-block-start: auto;
-    background: var(--inicio-button);
-}
-
-.inicio-demo-action:hover {
-    background: var(--inicio-button-hover);
 }
 
 .inicio-demo-input {
@@ -155,8 +135,8 @@
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--color-slate-700);
     border-radius: 0.625rem;
-    background: var(--inicio-surface);
-    color: var(--inicio-ink);
+    background: var(--surface-highlight);
+    color: var(--color-white);
     font-size: 1rem;
 }
 
@@ -166,12 +146,8 @@
     padding: 0.875rem 1rem;
     border-radius: 0.75rem;
     background: var(--color-accent-soft);
-    color: var(--inicio-ink);
+    color: var(--color-white);
     overflow-wrap: anywhere;
-}
-
-.inicio :where(button, a) {
-    touch-action: manipulation;
 }
 
 /* Reserve room for wrapped instructions, validation and the result on narrow screens. */

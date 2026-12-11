@@ -15,7 +15,7 @@ export default function Header({ theme, onThemeChange, showNavigation }) {
             <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-8 lg:px-10">
                 <div className={showNavigation ? 'min-w-0 lg:hidden' : 'min-w-0'}><Brand /></div>
                 {showNavigation && (
-                    <button className="ml-auto min-h-11 px-2 text-sm font-medium text-accent" type="button"
+                    <button className="ml-auto min-h-11 rounded-xl px-3 text-sm font-semibold text-accent hover:bg-accent-soft" type="button"
                         onClick={logout}>Sair</button>
                 )}
                 <div role="group" aria-label="Tema" className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1">
@@ -26,7 +26,7 @@ export default function Header({ theme, onThemeChange, showNavigation }) {
                             aria-label={label}
                             aria-pressed={theme === value}
                             onClick={() => onThemeChange(value)}
-                            className={`flex min-h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors ${theme === value
+                            className={`flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold ${theme === value
                                 ? 'bg-accent-soft text-accent'
                                 : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
                         >

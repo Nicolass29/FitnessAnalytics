@@ -16,17 +16,17 @@ const fields = [
 
 export default function ManualEvaluation({ onNew }) {
     return (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+        <div className="section-panel">
             <div className="mb-4 flex items-center gap-3">
-                <div className="rounded-lg bg-accent-soft p-2">
-                    <ClipboardPenLine className="text-accent" size={22} />
+                <div className="metric-icon">
+                    <ClipboardPenLine size={22} aria-hidden="true" />
                 </div>
                 <div>
                     <h2 className="font-semibold">Cadastro manual</h2>
                     <p className="text-sm text-slate-400">Registre uma avaliação feita em casa ou em consulta.</p>
                 </div>
             </div>
-            <button type="button" onClick={onNew} className="rounded-lg bg-accent-fill px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">
+            <button type="button" onClick={onNew} className="button-primary">
                 Nova avaliação
             </button>
         </div>
@@ -87,11 +87,11 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
                 event.preventDefault();
                 if (!saving) onClose();
             }}
-            className="fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6 text-white shadow-xl backdrop:bg-black/70"
+            className="section-panel fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto text-white shadow-xl backdrop:bg-black/65"
         >
             <div className="mb-6 flex items-center justify-between gap-3">
-                <h2 id="evaluation-title" className="text-xl font-bold">{title}</h2>
-                <button type="button" onClick={onClose} disabled={saving} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Fechar formulário">
+                <h2 id="evaluation-title" className="text-2xl font-bold tracking-tight">{title}</h2>
+                <button type="button" onClick={onClose} disabled={saving} className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-slate-950 hover:text-white" aria-label="Fechar formulário">
                     <X size={20} />
                 </button>
             </div>
@@ -112,16 +112,16 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
                                     max={type === 'date' ? toLocalDate() : max}
                                     step={type === 'number' ? step : undefined}
                                     required={required}
-                                    className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm text-white outline-none focus:border-accent"
+                                    className="field-control mt-2"
                                 />
                             </label>
                         ))}
                     </fieldset>
-                    <div className="mt-6 flex justify-end gap-3">
-                        <button type="button" onClick={onClose} disabled={saving} className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800">
+                    <div className="mt-6 flex flex-wrap justify-end gap-3">
+                        <button type="button" onClick={onClose} disabled={saving} className="button-secondary">
                             Cancelar
                         </button>
-                        <button type="submit" disabled={saving} className="rounded-lg bg-accent-fill px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">
+                        <button type="submit" disabled={saving} className="button-primary">
                             {saving ? 'Salvando…' : 'Salvar avaliação'}
                         </button>
                     </div>

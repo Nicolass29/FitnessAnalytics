@@ -43,10 +43,10 @@ export default function Treinos() {
                 description="Registre o treino de hoje e acompanhe seu progresso na sequência."
                 actions={(
                     <div className="flex flex-wrap gap-2">
-                        <a href="#historico" className="inline-flex items-center gap-2 rounded-lg bg-accent-soft px-3 py-2 text-sm font-medium text-accent hover:underline">
+                        <a href="#historico" className="button-tonal">
                             <CalendarDays size={16} aria-hidden="true" /> Ver histórico
                         </a>
-                        <a href="#importar-treinos" className="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm font-medium hover:bg-slate-800">
+                        <a href="#importar-treinos" className="button-secondary bg-slate-900">
                             <FileSpreadsheet size={16} aria-hidden="true" /> Importar planilha
                         </a>
                     </div>

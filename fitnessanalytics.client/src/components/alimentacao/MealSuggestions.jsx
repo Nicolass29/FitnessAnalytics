@@ -92,13 +92,13 @@ export default function MealSuggestions() {
         <section className="section-panel space-y-5" aria-labelledby="suggestions-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h2 id="suggestions-title" className="text-xl font-semibold">Sugestões para o seu dia</h2>
+                    <h2 id="suggestions-title" className="text-xl font-bold">Sugestões para o seu dia</h2>
                     <p className="mt-1 text-sm text-slate-400">Escolha quantas refeições cabem na sua rotina.</p>
                 </div>
                 <label className="flex items-center gap-3 text-sm font-medium">
                     Refeições por dia
                     <select value={count} onChange={event => chooseCount(Number(event.target.value))}
-                        className="min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-white">
+                        className="field-control w-auto">
                         {[3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}
                     </select>
                 </label>
@@ -121,7 +121,7 @@ export default function MealSuggestions() {
             )}
             <ol className="grid gap-3 sm:grid-cols-2" aria-live="polite">
                 {selected.map(meal => (
-                    <li key={meal.name} className="rounded-xl border border-slate-700 p-4">
+                    <li key={meal.name} className="summary-item p-4">
                         <h3 className="font-semibold">{meal.name}</h3>
                         <p className="mt-1 text-sm text-slate-300">{meal.foods}</p>
                         {energy > 0 && <p className="mt-2 text-xs text-accent">Referência para a refeição ·
@@ -129,7 +129,7 @@ export default function MealSuggestions() {
                     </li>
                 ))}
             </ol>
-            <details className="rounded-xl border border-slate-700 p-4 text-sm text-slate-300">
+            <details className="summary-item p-4 text-sm text-slate-300">
                 <summary className="cursor-pointer font-semibold text-accent">Mais ideias para o lanche</summary>
                 <ul className="mt-3 space-y-2">
                     <li>Banana-prata (80 g) com aveia em flocos finos (15 g) · cerca de <strong>143 kcal</strong></li>

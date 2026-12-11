@@ -56,23 +56,23 @@ export default function ProgressOverview() {
                 title="Visão geral"
                 description="Seu peso mais recente, as metas da dieta e os treinos concluídos."
                 actions={(
-                    <Link to="/treinos" className="inline-flex items-center gap-2 rounded-xl bg-accent-fill px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">
+                    <Link to="/treinos" className="button-primary">
                         <Dumbbell size={17} aria-hidden="true" /> Abrir treino do dia
                     </Link>
                 )}
             />
             {loading && <p className="text-sm text-slate-400" role="status">Carregando indicadores…</p>}
             {hasError && <p className="text-sm text-rose-300" role="alert">Alguns indicadores não puderam ser carregados.</p>}
-            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores">
+            <section className="metric-grid" aria-label="Indicadores">
                 {metrics.map(({ title, value, description, icon: Icon, to }) => (
-                    <Link key={title} to={to} className="group rounded-2xl border border-slate-800 bg-slate-900 p-4 transition-colors hover:border-accent sm:p-5">
+                    <Link key={title} to={to} className="group metric-card">
                         <div className="flex items-center justify-between gap-3">
-                            <div className="rounded-lg bg-accent-soft p-2 text-accent"><Icon size={20} aria-hidden="true" /></div>
+                            <div className="metric-icon"><Icon size={20} aria-hidden="true" /></div>
                             <ArrowUpRight size={17} className="text-slate-500 group-hover:text-accent" aria-hidden="true" />
                         </div>
                         <p className="mt-4 text-sm font-medium text-slate-400">{title}</p>
-                        <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-                        <p className="mt-2 text-sm text-slate-400">{description}</p>
+                        <p className="metric-value mt-1">{value}</p>
+                        <p className="mt-1.5 text-sm text-slate-400">{description}</p>
                     </Link>
                 ))}
             </section>
@@ -82,7 +82,7 @@ export default function ProgressOverview() {
                         <h2 className="text-lg font-semibold">Você ainda não tem uma dieta ativa</h2>
                         <p className="mt-1 text-sm text-slate-400">Configure seu plano de refeições para acompanhar as metas de calorias e proteína aqui.</p>
                     </div>
-                    <Link to="/alimentacao#configurar-dieta" className="rounded-xl bg-accent-fill px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">
+                    <Link to="/alimentacao#configurar-dieta" className="button-primary">
                         Configurar dieta
                     </Link>
                 </section>
@@ -92,7 +92,7 @@ export default function ProgressOverview() {
                 {weightHistory.length > 0 && (
                     <>
                         <p className="mt-1 text-sm text-slate-400">Últimas pesagens em kg, da mais antiga à mais recente.</p>
-                        <div className="mt-6 h-72 w-full">
+                        <div className="mt-6 h-60 w-full sm:h-72">
                             <ResponsiveContainer width="100%" height="100%">
                                 <AreaChart data={weightHistory} margin={{ top: 10, right: 16, left: -8 }}>
                                     <defs>
@@ -101,7 +101,7 @@ export default function ProgressOverview() {
                                             <stop offset="100%" stopColor="var(--color-chart-weight)" stopOpacity={0} />
                                         </linearGradient>
                                     </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-700)" vertical={false} />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-800)" vertical={false} />
                                     <XAxis dataKey="date" stroke="var(--color-slate-400)" tickFormatter={(date) => shortDate.format(new Date(date))} />
                                     <YAxis stroke="var(--color-slate-400)" domain={['dataMin - 1', 'dataMax + 1']} tickFormatter={(value) => number.format(value)} />
                                     <Tooltip

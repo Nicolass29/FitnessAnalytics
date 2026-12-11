@@ -104,7 +104,7 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
                     type="button"
                     onClick={handleDownload}
                     disabled={operation !== null}
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-50"
+                    className="button-secondary"
                 >
                     <Download size={16} aria-hidden="true" />
                     {operation === 'download' ? 'Baixando…' : 'Baixar modelo'}
@@ -113,7 +113,7 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
 
             <SpreadsheetImportGate>
                 <label
-                    className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-5 py-8 text-center hover:border-accent/50 focus-within:ring-2 focus-within:ring-accent"
+                    className="upload-surface flex cursor-pointer flex-col items-center gap-2 px-5 py-8 text-center hover:border-accent focus-within:ring-2 focus-within:ring-accent"
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={(event) => {
                         event.preventDefault();
@@ -199,7 +199,7 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
                             type="button"
                             onClick={handleImport}
                             disabled={disabled || operation !== null}
-                            className="rounded-lg bg-accent-fill px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
+                            className="button-primary"
                         >
                             {operation === 'import' ? 'Importando…' : 'Confirmar importação'}
                         </button>
