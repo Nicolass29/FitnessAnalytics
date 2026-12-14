@@ -6,7 +6,6 @@ import MainLayout from './components/layout/MainLayout';
 import PageHeading from './components/layout/PageHeading';
 import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/useAuth';
-import { getSetupDestination } from './auth/setupDestination';
 import ProtectedRoute from './auth/ProtectedRoute';
 import AuthForm from './auth/AuthForm';
 
@@ -25,9 +24,7 @@ const privateRoutes = [
 ];
 
 function HomeRoute() {
-    const { status, user } = useAuth();
-    const pending = status === 'authenticated' && getSetupDestination(user);
-    if (pending) return <Navigate replace to={pending} />;
+    const { status } = useAuth();
     return <MainLayout showNavigation={status === 'authenticated'}><Inicio /></MainLayout>;
 }
 

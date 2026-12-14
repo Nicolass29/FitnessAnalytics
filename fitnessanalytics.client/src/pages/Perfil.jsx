@@ -3,7 +3,6 @@ import { UserRound } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GoogleFeedback, GoogleLink } from '../auth/GoogleAccess';
 import { useAuth } from '../auth/useAuth';
-import { getSetupDestination } from '../auth/setupDestination';
 import { api, getApiError } from '../service/Api';
 import { toLocalDate } from '../service/dates';
 import { fitnessGoals } from '../service/fitnessGoals';
@@ -69,7 +68,7 @@ export default function Perfil() {
             setSavedProfile(updated);
             updateUser(updated.id, { nome: updated.name, profileComplete: updated.profileComplete, onboardingCompleted: updated.onboardingCompleted });
             if (firstAccess && updated.onboardingCompleted) {
-                navigate(getSetupDestination({ ...user, onboardingCompleted: true }) ?? '/dashboard', { replace: true });
+                navigate('/dashboard', { replace: true, state: { profileSaved: true } });
                 return;
             }
             const goalChanged = updated.fitnessGoal !== savedProfile.fitnessGoal;
@@ -174,7 +173,7 @@ export default function Perfil() {
                             <span id="fitness-goal-help" className="block font-normal text-slate-400">Salve o perfil para atualizar as sugestões em Alimentação.</span>
                         </label>
                         <button className="button-primary justify-self-start sm:col-span-2" type="submit">
-                            {saving ? 'Salvando…' : firstAccess ? 'Salvar e continuar' : 'Salvar perfil'}
+                            {saving ? 'Salvando…' : firstAccess ? 'Salvar e ver primeiros passos' : 'Salvar perfil'}
                         </button>
                     </fieldset>
                     {message && <p role={message.error ? 'alert' : 'status'} className={`text-sm ${message.error ? 'text-rose-300' : 'text-success'}`}>

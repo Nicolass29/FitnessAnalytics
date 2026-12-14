@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowUpRight, Scale, Flame, Beef, Dumbbell } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { getEvaluations } from '../../service/body';
 import { workoutDates } from '../../service/dates';
 import { getCurrentDiet } from '../../service/nutrition';
 import { getWorkoutAdherence } from '../../service/workouts';
+import { useAuth } from '../../auth/useAuth';
 import PageHeading from './PageHeading';
+import SetupChecklist from './SetupChecklist';
 
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
@@ -17,6 +19,8 @@ function metricValue(value, unit = '') {
 }
 
 export default function ProgressOverview() {
+    const { state } = useLocation();
+    const { user } = useAuth();
     const [overview, setOverview] = useState({});
     const [revision, setRevision] = useState(0);
 
@@ -66,12 +70,14 @@ export default function ProgressOverview() {
             <PageHeading
                 title="Visão geral"
                 description="Seu peso mais recente, as metas da dieta e os treinos concluídos."
-                actions={(
+                actions={user.workoutsImported && (
                     <Link to="/treinos" className="button-primary">
                         <Dumbbell size={17} aria-hidden="true" /> Abrir treino do dia
                     </Link>
                 )}
             />
+            {state?.profileSaved && <p role="status" className="rounded-xl bg-success-soft p-4 text-sm text-success">Perfil salvo.</p>}
+            <SetupChecklist noDiet={noDiet} />
             {loading && <p className="text-sm text-slate-400" role="status">Carregando indicadores…</p>}
             {hasError && (
                 <div className="section-panel flex flex-wrap items-center justify-between gap-3">
@@ -94,17 +100,6 @@ export default function ProgressOverview() {
                     </Link>
                 ))}
             </section>
-            {noDiet && (
-                <section className="section-panel flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h2 className="text-lg font-semibold">Você ainda não tem uma dieta ativa</h2>
-                        <p className="mt-1 text-sm text-slate-400">Configure seu plano de refeições para acompanhar as metas de calorias e proteína aqui.</p>
-                    </div>
-                    <Link to="/alimentacao#configurar-dieta" className="button-primary">
-                        Configurar dieta
-                    </Link>
-                </section>
-            )}
             <section className="section-panel">
                 <h2 className="text-xl font-semibold">Evolução do peso</h2>
                 {weightHistory.length > 0 && (

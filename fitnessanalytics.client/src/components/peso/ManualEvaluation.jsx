@@ -19,12 +19,12 @@ const circumferenceFields = circumferences.map(({ key, label, min }) => ({
     name: key, label: `${label} (cm)`, min, max: 300,
 }));
 
-export default function EvaluationDialog({ id, onClose, onSaved }) {
+export default function EvaluationDialog({ id, today, date = toLocalDate(), onChooseAnotherDate, onClose, onSaved }) {
     const dialog = useRef(null);
-    const [initial, setInitial] = useState(id == null ? { date: toLocalDate() } : null);
+    const [initial, setInitial] = useState(id == null ? { date } : null);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
-    const title = id == null ? 'Nova avaliação' : 'Editar avaliação';
+    const title = today ? 'Completar avaliação de hoje' : id == null ? 'Nova avaliação' : 'Editar avaliação';
 
     useEffect(() => {
         const element = dialog.current;
@@ -104,7 +104,10 @@ export default function EvaluationDialog({ id, onClose, onSaved }) {
                 <form onSubmit={handleSubmit}>
                     <fieldset disabled={saving} className="space-y-5">
                         <div className="grid gap-4 sm:grid-cols-2">{fields.slice(0, 2).map(renderField)}</div>
-                        <details onInvalidCapture={event => { event.currentTarget.open = true; }} className="rounded-lg border border-slate-700 p-3">
+                        {initial.isProfileWeightOnly && (
+                            <p className="text-sm text-slate-400">O peso veio do seu perfil. Acrescente as medidas que você tiver.</p>
+                        )}
+                        <details open={Boolean(today && initial.isProfileWeightOnly)} onInvalidCapture={event => { event.currentTarget.open = true; }} className="rounded-lg border border-slate-700 p-3">
                             <summary className="cursor-pointer font-semibold">Circunferências</summary>
                             <div className="mt-3 grid gap-4 sm:grid-cols-2">{circumferenceFields.map(renderField)}</div>
                         </details>
@@ -125,6 +128,11 @@ export default function EvaluationDialog({ id, onClose, onSaved }) {
                         </details>
                     </fieldset>
                     <div className="mt-6 flex flex-wrap justify-end gap-3">
+                        {onChooseAnotherDate && (
+                            <button type="button" disabled={saving} onClick={onChooseAnotherDate} className="button-secondary sm:mr-auto">
+                                Registrar outra data
+                            </button>
+                        )}
                         <button type="button" onClick={onClose} disabled={saving} className="button-secondary">
                             Cancelar
                         </button>

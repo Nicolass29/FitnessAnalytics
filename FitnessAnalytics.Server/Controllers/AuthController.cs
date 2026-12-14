@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using FitnessAnalytics.Server.Authentication;
 using FitnessAnalytics.Server.Data;
@@ -129,6 +129,8 @@ public sealed class AuthController(
             profileComplete = Models.User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, today),
             onboardingCompleted = user.HasCompleteOnboarding(weight, today),
             measurementsImported = user.MeasurementsImported,
+            hasRecordedEvaluation = await db.BodyEvaluations.AnyAsync(evaluation =>
+                evaluation.UserId == user.Id && !evaluation.IsProfileWeightOnly, HttpContext.RequestAborted),
             hasActiveDiet = await db.Diets.AnyAsync(diet => diet.UserId == user.Id && diet.IsActive, HttpContext.RequestAborted),
             workoutsImported = user.WorkoutsImported,
             authenticated = true,

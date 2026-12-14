@@ -19,7 +19,6 @@ export default function ImportTraining({ onImported }) {
     const inputRef = useRef(null);
     const [file, setFile] = useState(null);
     const [preview, setPreview] = useState(null);
-    const [feedback, setFeedback] = useState('');
     const [error, setError] = useState('');
     const [rowErrors, setRowErrors] = useState([]);
     const [busy, setBusy] = useState(null);
@@ -28,7 +27,6 @@ export default function ImportTraining({ onImported }) {
         setFile(null);
         setPreview(null);
         setError('');
-        setFeedback('');
         setRowErrors([]);
 
         if (!selected) {
@@ -81,8 +79,7 @@ export default function ImportTraining({ onImported }) {
         try {
             const result = await importWorkouts(file);
             selectFile(null);
-            setFeedback(result.message || 'Importação concluída.');
-            onImported();
+            onImported(result.message || 'Treino importado. Confira sua sequência de exercícios.');
         } catch (importError) {
             setRowErrors(importError.response?.data?.errors ?? []);
             setError(getApiError(importError, 'Não foi possível importar o arquivo.'));
@@ -174,7 +171,6 @@ export default function ImportTraining({ onImported }) {
                     </div>
                 )}
 
-                {feedback && <p role="status" className="mt-4 text-sm text-accent">{feedback}</p>}
 
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
                     {preview?.isValid ? (

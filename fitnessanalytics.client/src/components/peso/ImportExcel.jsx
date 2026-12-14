@@ -13,7 +13,6 @@ export default function ImportExcel({ onImported }) {
     const [preview, setPreview] = useState(null);
     const [action, setAction] = useState('');
     const [error, setError] = useState('');
-    const [notice, setNotice] = useState('');
 
     async function handleDownload(format) {
         setAction('download');
@@ -31,7 +30,6 @@ export default function ImportExcel({ onImported }) {
     async function handleUpload(previewOnly) {
         setAction(previewOnly ? 'preview' : 'import');
         setError('');
-        setNotice('');
         try {
             const result = await uploadEvaluationSpreadsheet(file, previewOnly);
             if (previewOnly) {
@@ -41,8 +39,7 @@ export default function ImportExcel({ onImported }) {
                 setFile(null);
                 setPreview(null);
                 input.current.value = '';
-                setNotice(message);
-                onImported();
+                onImported(message);
             }
         } catch (error) {
             const result = error.response?.data;
@@ -92,13 +89,10 @@ export default function ImportExcel({ onImported }) {
                             setFile(invalid ? null : selected ?? null);
                             setError(invalid ? 'Selecione um arquivo .xlsx ou .pdf de até 5 MB.' : '');
                             setPreview(null);
-                            setNotice('');
                         }}
                     />
                 </div>
-                <p className="mt-2 text-sm text-slate-400">Se usar o modelo PDF, preencha os campos e salve o arquivo antes de enviar.</p>
 
-                {notice && <p role="status" className="mt-4 text-sm text-success">{notice}</p>}
                 {preview && (
                     <div className="mt-4">
                         {preview.errors.length > 0 && (

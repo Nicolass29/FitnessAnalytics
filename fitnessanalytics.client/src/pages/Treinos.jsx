@@ -7,6 +7,7 @@ import CurrentWorkout from '../components/treinos/CurrentWorkout';
 import WorkoutAdherence from '../components/treinos/WorkoutAdherence';
 import ImportTraining from '../components/treinos/ImportTraining';
 import PageHeading from '../components/layout/PageHeading';
+import ImportSuccess from '../components/layout/ImportSuccess';
 
 export function ImportarFicha() {
     const navigate = useNavigate();
@@ -14,8 +15,9 @@ export function ImportarFicha() {
     return (
         <div className="page-content">
             <PageHeading title="Importar minha ficha" description="Valide os exercícios do arquivo antes de começar o treino." />
-            <ImportTraining onImported={() => {
-                if (!completeImport('workoutsImported')) navigate('/treinos', { replace: true, state: { imported: true } });
+            <ImportTraining onImported={message => {
+                completeImport('workoutsImported');
+                navigate('/treinos', { replace: true, state: { importNotice: message } });
             }} />
             <Link to="/treinos" className="inline-block font-semibold text-accent underline">Voltar ao treino de hoje</Link>
         </div>
@@ -28,6 +30,7 @@ export default function Treinos() {
     const location = useLocation();
     const [workoutRevision, setWorkoutRevision] = useState(0);
     const [activityRevision, setActivityRevision] = useState(0);
+    const [importNotice, setImportNotice] = useState(location.state?.importNotice);
 
     const refreshWorkouts = () => setWorkoutRevision((revision) => revision + 1);
 
@@ -52,7 +55,7 @@ export default function Treinos() {
                     </div>
                 )}
             />
-            {location.state?.imported && <p role="status" className="text-success">Ficha importada com sucesso.</p>}
+            <ImportSuccess message={importNotice} />
             {!user.workoutsImported && (
                 <section className="section-panel space-y-2">
                     <h2 className="font-semibold">Ideias para montar sua ficha</h2>
@@ -65,7 +68,11 @@ export default function Treinos() {
             )}
             <CurrentWorkout revision={workoutRevision} onSessionSaved={handleSessionSaved} />
             <WorkoutAdherence revision={activityRevision} />
-            <ImportTraining onImported={() => { if (!completeImport('workoutsImported')) refreshWorkouts(); }} />
+            <ImportTraining onImported={message => {
+                completeImport('workoutsImported');
+                setImportNotice(message);
+                handleSessionSaved();
+            }} />
         </div>
     );
 }

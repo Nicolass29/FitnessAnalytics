@@ -15,7 +15,6 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
     const [preview, setPreview] = useState(null);
     const [operation, setOperation] = useState(null);
     const [error, setError] = useState(null);
-    const [success, setSuccess] = useState(null);
 
     useEffect(() => {
         if (hash === '#configurar-dieta') sectionRef.current?.focus();
@@ -26,7 +25,6 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
         setFile(null);
         setPreview(null);
         setError(null);
-        setSuccess(null);
     }
 
     function selectFile(selected) {
@@ -34,7 +32,6 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
 
         setPreview(null);
         setError(null);
-        setSuccess(null);
 
         if (!/\.(xlsx|pdf)$/i.test(selected.name) || selected.size === 0 || selected.size > 5 * 1024 * 1024) {
             clearFile();
@@ -77,7 +74,6 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
         try {
             await onImport(file);
             clearFile();
-            setSuccess('Dieta importada com sucesso.');
         } catch (error) {
             const validation = error.response?.data;
             if (Array.isArray(validation?.errors)) {
@@ -97,11 +93,8 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
                 <div>
                     <h2 id="titulo-importar-dieta" className="flex items-center gap-2 text-xl font-bold text-white">
                         <FileSpreadsheet size={21} className="text-accent" aria-hidden="true" />
-                        Importar nova dieta
+                        {hasActiveDiet ? 'Importar nova dieta' : 'Configurar dieta'}
                     </h2>
-                    <p className="mt-1 text-sm text-slate-400">
-                        Preencha o modelo e confira a prévia antes de salvar.
-                    </p>
                 </div>
                 <ImportTemplateActions onDownload={handleDownload} disabled={operation !== null} />
             </div>
@@ -179,7 +172,6 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
                     </div>
                 )}
 
-                {success && <p role="status" className="mt-4 text-sm text-accent">{success}</p>}
 
                 <div className="mt-5 flex flex-wrap justify-end gap-3">
                     <button

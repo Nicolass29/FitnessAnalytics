@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { FileUp } from 'lucide-react';
 import { useImportProgress } from '../auth/useImportProgress';
 import CurrentDiet from '../components/alimentacao/CurrentDiet';
 import MealSuggestions from '../components/alimentacao/MealSuggestions';
 import DietAdherence from '../components/alimentacao/DietAdherence';
 import ImportDiet from '../components/alimentacao/ImportDiet';
 import PageHeading from '../components/layout/PageHeading';
+import ImportSuccess from '../components/layout/ImportSuccess';
 import { getApiError } from '../service/Api';
 import {
     completeMeal,
@@ -21,6 +23,7 @@ export default function Alimentacao() {
     const [pendingMealId, setPendingMealId] = useState(null);
     const [importing, setImporting] = useState(false);
     const [mealFeedback, setMealFeedback] = useState(null);
+    const [importNotice, setImportNotice] = useState('');
 
     useEffect(() => {
         const controller = new AbortController();
@@ -94,6 +97,7 @@ export default function Alimentacao() {
             setData((current) => ({ ...current, diet, dietError: null, adherence: null, adherenceError: null }));
             refresh();
             completeImport('hasActiveDiet');
+            setImportNotice('Dieta importada. Seu plano de refeições já está disponível.');
         } finally {
             setImporting(false);
         }
@@ -105,7 +109,16 @@ export default function Alimentacao() {
 
     return (
         <div className="page-content">
-            <PageHeading title="Alimentação" description="Consulte o plano de refeições, registre o que comeu hoje e acompanhe a semana." />
+            <PageHeading
+                title="Alimentação"
+                description="Consulte o plano de refeições, registre o que comeu hoje e acompanhe a semana."
+                actions={!loading && !hasActiveDiet && !data.dietError && (
+                    <a href="#configurar-dieta" className="button-primary">
+                        <FileUp size={17} aria-hidden="true" /> Configurar minha dieta
+                    </a>
+                )}
+            />
+            <ImportSuccess message={importNotice} />
 
             {hasActiveDiet && (
                 <>

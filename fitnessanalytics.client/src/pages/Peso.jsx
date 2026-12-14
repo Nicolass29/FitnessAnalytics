@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, FileUp, Plus } from 'lucide-react';
+import { ChevronRight, FileUp, Pencil, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { useImportProgress } from '../auth/useImportProgress';
 import { getApiError } from '../service/Api';
+import { toLocalDate } from '../service/dates';
 import { getBodyAnalysis, getEvaluations, getEvaluationSummary } from '../service/body';
 import WeightChart from '../components/peso/WeightChart ';
 import CurrentMetrics from '../components/peso/CurrentMetrics';
@@ -12,6 +13,7 @@ import ImportExcel from '../components/peso/ImportExcel';
 import EvaluationDialog from '../components/peso/ManualEvaluation';
 import BodyAnalysis from '../components/peso/BodyAnalysis';
 import PageHeading from '../components/layout/PageHeading';
+import ImportSuccess from '../components/layout/ImportSuccess';
 
 const sections = [
     { key: 'summary', fetch: getEvaluationSummary, error: 'Não foi possível carregar os indicadores atuais.' },
@@ -20,13 +22,16 @@ const sections = [
 ];
 
 export default function Peso() {
-    const { user } = useAuth();
+    const { user, updateUser } = useAuth();
+    const userId = user.id;
     const completeImport = useImportProgress();
     const [data, setData] = useState({});
     const [revision, setRevision] = useState(0);
     const [editing, setEditing] = useState(null);
     const [notice, setNotice] = useState('');
+    const [importNotice, setImportNotice] = useState('');
     const [importOpen, setImportOpen] = useState(false);
+    const todayEvaluation = data.evaluations?.value?.find(evaluation => evaluation.date === toLocalDate());
 
     useEffect(() => {
         const controller = new AbortController();
@@ -34,7 +39,10 @@ export default function Peso() {
             fetch(controller.signal)
                 .then(value => {
                     if (!controller.signal.aborted) {
-                        setData(previous => ({ ...previous, [key]: { value } }));
+                        setData(previous => ({ ...previous, [key]: { value, revision } }));
+                        if (key === 'evaluations') {
+                            updateUser(userId, { hasRecordedEvaluation: value.some(item => !item.isProfileWeightOnly) });
+                        }
                     }
                 })
                 .catch(error => {
@@ -44,7 +52,7 @@ export default function Peso() {
                 });
         }
         return () => controller.abort();
-    }, [revision]);
+    }, [revision, updateUser, userId]);
 
     function reload() {
         setRevision(previous => previous + 1);
@@ -52,7 +60,16 @@ export default function Peso() {
 
     function handleChange(message) {
         setNotice(message);
+        setImportNotice('');
         setEditing(null);
+        reload();
+    }
+
+    function handleImported(message) {
+        completeImport('measurementsImported');
+        setImportNotice(message);
+        setNotice('');
+        setImportOpen(false);
         reload();
     }
 
@@ -63,8 +80,14 @@ export default function Peso() {
                 description="Acompanhe sua evolução corporal."
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
-                        <button type="button" onClick={() => setEditing({})} className="button-primary">
-                            <Plus size={17} aria-hidden="true" /> Nova avaliação
+                        <button
+                            type="button"
+                            disabled={!data.evaluations?.value || data.evaluations.revision !== revision}
+                            onClick={() => setEditing(todayEvaluation ? { id: todayEvaluation.id, today: true } : {})}
+                            className="button-primary"
+                        >
+                            {todayEvaluation ? <Pencil size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
+                            {todayEvaluation ? 'Completar avaliação de hoje' : 'Nova avaliação'}
                         </button>
                         <button
                             type="button"
@@ -85,10 +108,11 @@ export default function Peso() {
                     <Link to="/perfil" className="font-semibold text-accent underline">Completar perfil</Link>
                 </p>
             )}
+            <ImportSuccess message={importNotice} />
             {notice && <p role="status" className="rounded-lg bg-success-soft p-3 text-sm text-success">{notice}</p>}
 
             <div id="importar-avaliacoes" hidden={!importOpen}>
-                <ImportExcel onImported={() => { if (!completeImport('measurementsImported')) reload(); }} />
+                <ImportExcel onImported={handleImported} />
             </div>
 
             <SectionContent result={data.summary} onRetry={reload}>
@@ -115,7 +139,18 @@ export default function Peso() {
             </div>
 
             {editing && (
-                <EvaluationDialog id={editing.id} onClose={() => setEditing(null)} onSaved={handleChange} />
+                <EvaluationDialog
+                    key={editing.id ?? 'new'}
+                    id={editing.id}
+                    today={editing.today}
+                    date={editing.date}
+                    onChooseAnotherDate={editing.today ? () => setEditing({ date: '' }) : undefined}
+                    onClose={() => setEditing(null)}
+                    onSaved={message => {
+                        updateUser(userId, { hasRecordedEvaluation: true });
+                        handleChange(message);
+                    }}
+                />
             )}
         </div>
     );

@@ -139,6 +139,8 @@ public sealed class AuthenticationTests
         var all = await first.GetFromJsonAsync<EvaluationResponse[]>("/api/evaluations");
         Assert.Equal(2, all!.Length);
         Assert.Empty((await second.GetFromJsonAsync<EvaluationResponse[]>("/api/evaluations?limit=1"))!);
+        Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.HasRecordedEvaluation);
+        Assert.False((await second.GetFromJsonAsync<Session>("/api/auth/me"))!.HasRecordedEvaluation);
         Assert.Equal(HttpStatusCode.BadRequest, (await first.GetAsync("/api/evaluations?limit=0")).StatusCode);
 
         var logout = await first.PostAsync("/api/auth/logout", null);
@@ -365,6 +367,7 @@ public sealed class AuthenticationTests
         Assert.Equal(completed.fitnessGoal, firstProfile.FitnessGoal);
         var beforeImport = (await first.GetFromJsonAsync<Session>("/api/auth/me"))!;
         Assert.False(beforeImport.MeasurementsImported);
+        Assert.False(beforeImport.HasRecordedEvaluation);
         Assert.False(beforeImport.HasActiveDiet);
         Assert.False(beforeImport.WorkoutsImported);
 
@@ -381,7 +384,9 @@ public sealed class AuthenticationTests
         workbook.SaveAs(spreadsheet);
         using var importForm = UploadForm(spreadsheet.ToArray(), "avaliacoes.xlsx");
         Assert.Equal(HttpStatusCode.Created, (await first.PostAsync("/api/evaluations/import", importForm)).StatusCode);
-        Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.MeasurementsImported);
+        var afterImport = (await first.GetFromJsonAsync<Session>("/api/auth/me"))!;
+        Assert.True(afterImport.MeasurementsImported);
+        Assert.True(afterImport.HasRecordedEvaluation);
         Assert.Equal(73m, (await first.GetFromJsonAsync<Profile>("/api/users/me"))!.WeightKg);
 
         using var duplicateForm = UploadForm(spreadsheet.ToArray(), "avaliacoes.xlsx");
@@ -635,7 +640,7 @@ public sealed class AuthenticationTests
 
     private sealed record Profile(string Email, string Name, string? ContactEmail, decimal? WeightKg, string? FitnessGoal);
     private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool ProfileComplete,
-        string? AvatarUrl, bool OnboardingCompleted, bool MeasurementsImported, bool HasActiveDiet, bool WorkoutsImported);
+        string? AvatarUrl, bool OnboardingCompleted, bool MeasurementsImported, bool HasActiveDiet, bool WorkoutsImported, bool HasRecordedEvaluation);
     private sealed record ProfileError(string Code);
     private sealed record Avatar(string AvatarUrl);
     private sealed record Csrf(string CsrfToken);
