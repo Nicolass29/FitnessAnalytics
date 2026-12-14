@@ -1,47 +1,67 @@
-import { Weight, Percent, Dumbbell, Ruler, Flame, TrendingDown, TrendingUp } from 'lucide-react';
 import { formatEvaluationDate, formatMeasurement } from './format';
 
-const metrics = [
-    { key: 'weight', title: 'Peso atual', unit: 'kg', icon: Weight },
-    { key: 'bodyFat', title: 'Gordura corporal', unit: '%', icon: Percent, color: 'bg-amber-500/10 text-amber-400' },
-    { key: 'leanMass', title: 'Massa magra', unit: 'kg', icon: Weight },
-    { key: 'fatMass', title: 'Massa gorda', unit: 'kg', icon: Weight },
-    { key: 'basalMetabolism', title: 'Taxa metabólica basal', unit: 'kcal/dia', icon: Flame },
-    { key: 'muscleMass', title: 'Massa muscular', unit: 'kg', icon: Dumbbell },
-    { key: 'waist', title: 'Circunferência da cintura', unit: 'cm', icon: Ruler }
+const primaryMetrics = [
+    { key: 'weight', title: 'Peso atual', unit: 'kg' },
+    { key: 'bodyFat', title: 'Gordura corporal', unit: '%' },
+    { key: 'waist', title: 'Cintura', unit: 'cm' }
 ];
 
-export default function CurrentMetrics({ summary }) {
+const secondaryMetrics = [
+    { key: 'leanMass', title: 'Massa magra', unit: 'kg' },
+    { key: 'fatMass', title: 'Massa gorda', unit: 'kg' },
+    { key: 'muscleMass', title: 'Massa muscular', unit: 'kg' },
+    { key: 'basalMetabolism', title: 'Taxa metabólica basal', unit: 'kcal/dia' }
+];
+
+function Metric({ definition: { title, unit }, metric, primary }) {
+    const hasComparison = metric?.variation != null && metric.comparedWith;
+
     return (
-        <section aria-label="Indicadores atuais" className="metric-grid">
-            {metrics.map(({ key, title, unit, icon: Icon, color }) => {
-                const metric = summary[key];
-                const hasComparison = metric?.variation != null && metric.comparedWith;
-                const TrendIcon = metric?.variation < 0 ? TrendingDown : TrendingUp;
-                return (
-                    <div key={key} className="metric-card">
-                        <div className="flex flex-col-reverse items-start justify-between gap-2 sm:flex-row sm:items-center">
-                            <p className="min-w-0 text-sm font-medium text-slate-400">{title}</p>
-                            <div className={`metric-icon ${color ?? ''}`}><Icon size={20} aria-hidden="true" /></div>
-                        </div>
-                        <p className="metric-value mt-3">{formatMeasurement(metric?.value, unit)}</p>
-                        {hasComparison ? (
-                            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-slate-400">
-                                <span className="inline-flex items-center gap-1 font-medium text-slate-200">
-                                    {metric.variation !== 0 && <TrendIcon size={14} />}
-                                    {metric.variation > 0 && '+'}
-                                    {formatMeasurement(metric.variation, unit === '%' ? 'p.p.' : unit)}
-                                </span>
-                                em relação a {formatEvaluationDate(metric.comparedWith)}
-                            </div>
-                        ) : (
-                            <p className="mt-3 text-sm text-slate-400">
-                                {metric ? `Registrado em ${formatEvaluationDate(metric.date)}` : 'Nenhum registro'}
-                            </p>
-                        )}
-                    </div>
-                );
-            })}
+        <div className="min-w-0">
+            <dt className="text-sm font-medium text-slate-400">{title}</dt>
+            <dd className={primary ? 'metric-value mt-1' : 'mt-1 font-semibold tabular-nums'}>
+                {formatMeasurement(metric?.value, unit)}
+            </dd>
+            {hasComparison ? (
+                <dd className="mt-1 text-xs text-slate-400">
+                    <span className="font-semibold text-slate-200">
+                        {metric.variation > 0 && '+'}
+                        {formatMeasurement(metric.variation, unit === '%' ? 'p.p.' : unit)}
+                    </span>{' '}
+                    desde {formatEvaluationDate(metric.comparedWith)}
+                </dd>
+            ) : metric?.date && (
+                <dd className="mt-1 text-xs text-slate-400">{formatEvaluationDate(metric.date)}</dd>
+            )}
+        </div>
+    );
+}
+
+export default function CurrentMetrics({ summary }) {
+    const hasMeasurements = [...primaryMetrics, ...secondaryMetrics].some(({ key }) => summary?.[key]?.value != null);
+
+    return (
+        <section className="section-panel" aria-labelledby="current-metrics-title">
+            <h2 id="current-metrics-title" className="mb-4 font-semibold text-white">Indicadores atuais</h2>
+            {hasMeasurements ? (
+                <>
+                    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                        {primaryMetrics.map(definition => (
+                            <Metric key={definition.key} definition={definition} metric={summary[definition.key]} primary />
+                        ))}
+                    </dl>
+                    <details className="mt-4 border-t border-slate-800 pt-3">
+                        <summary className="w-fit cursor-pointer text-sm font-semibold text-accent">Mais indicadores</summary>
+                        <dl className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
+                            {secondaryMetrics.map(definition => (
+                                <Metric key={definition.key} definition={definition} metric={summary[definition.key]} />
+                            ))}
+                        </dl>
+                    </details>
+                </>
+            ) : (
+                <p className="text-sm text-slate-400">Registre ou importe uma avaliação para acompanhar suas medidas.</p>
+            )}
         </section>
     );
 }

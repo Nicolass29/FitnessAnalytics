@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ClipboardPenLine, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { getApiError } from '../../service/Api';
 import { getEvaluation, saveEvaluation } from '../../service/body';
 import { toLocalDate } from '../../service/dates';
@@ -19,26 +19,7 @@ const circumferenceFields = circumferences.map(({ key, label, min }) => ({
     name: key, label: `${label} (cm)`, min, max: 300,
 }));
 
-export default function ManualEvaluation({ onNew }) {
-    return (
-        <div className="section-panel">
-            <div className="mb-4 flex items-center gap-3">
-                <div className="metric-icon">
-                    <ClipboardPenLine size={22} aria-hidden="true" />
-                </div>
-                <div>
-                    <h2 className="font-semibold">Cadastro manual</h2>
-                    <p className="text-sm text-slate-400">Registre uma avaliação feita em casa ou em consulta.</p>
-                </div>
-            </div>
-            <button type="button" onClick={onNew} className="button-primary">
-                Nova avaliação
-            </button>
-        </div>
-    );
-}
-
-export function EvaluationDialog({ id, onClose, onSaved }) {
+export default function EvaluationDialog({ id, onClose, onSaved }) {
     const dialog = useRef(null);
     const [initial, setInitial] = useState(id == null ? { date: toLocalDate() } : null);
     const [error, setError] = useState('');
@@ -123,12 +104,12 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
                 <form onSubmit={handleSubmit}>
                     <fieldset disabled={saving} className="space-y-5">
                         <div className="grid gap-4 sm:grid-cols-2">{fields.slice(0, 2).map(renderField)}</div>
-                        <details open className="rounded-lg border border-slate-700 p-3">
+                        <details onInvalidCapture={event => { event.currentTarget.open = true; }} className="rounded-lg border border-slate-700 p-3">
                             <summary className="cursor-pointer font-semibold">Circunferências</summary>
                             <div className="mt-3 grid gap-4 sm:grid-cols-2">{circumferenceFields.map(renderField)}</div>
                         </details>
-                        <div>
-                            <h3 className="font-semibold">Composição corporal</h3>
+                        <details onInvalidCapture={event => { event.currentTarget.open = true; }} className="rounded-lg border border-slate-700 p-3">
+                            <summary className="cursor-pointer font-semibold">Composição corporal</summary>
                             <p className="mt-1 text-sm text-slate-400">Deixe os campos vazios para calcular estimativas quando houver dados suficientes.</p>
                             <div className="mt-3 grid gap-4 sm:grid-cols-2">
                                 {fields.slice(2).map(renderField)}
@@ -141,7 +122,7 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
                                     </select>
                                 </label>
                             </div>
-                        </div>
+                        </details>
                     </fieldset>
                     <div className="mt-6 flex flex-wrap justify-end gap-3">
                         <button type="button" onClick={onClose} disabled={saving} className="button-secondary">

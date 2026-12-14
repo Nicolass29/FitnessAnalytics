@@ -13,6 +13,8 @@ const charts = [
 
 export default function WeightChart({ revision }) {
     const [months, setMonths] = useState(6);
+    const [metric, setMetric] = useState('weight');
+    const chart = charts.find(({ key }) => key === metric);
     const [retry, setRetry] = useState(0);
     const [result, setResult] = useState(null);
     const request = `${months}-${revision}-${retry}`;
@@ -36,23 +38,30 @@ export default function WeightChart({ revision }) {
     return (
         <section>
             <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div>
-                    <h2 className="text-xl font-bold text-white">Evolução corporal</h2>
-                    <p className="mt-1 text-sm text-slate-400">Compare seus indicadores ao longo do tempo.</p>
-                </div>
-                <div className="flex w-fit rounded-lg border border-slate-700 bg-slate-900 p-1" aria-label="Período">
-                    {periods.map(period => (
-                        <button
-                            type="button"
-                            key={period.months}
-                            aria-pressed={months === period.months}
-                            onClick={() => setMonths(period.months)}
-                            className={`rounded-md px-4 py-2 text-sm font-medium ${months === period.months
-                                ? 'bg-accent-fill text-on-accent' : 'text-slate-400 hover:text-white'}`}
-                        >
-                            {period.label}
-                        </button>
-                    ))}
+                <h2 className="text-xl font-bold text-white">Evolução corporal</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                    <select
+                        aria-label="Indicador do gráfico"
+                        value={metric}
+                        onChange={event => setMetric(event.target.value)}
+                        className="field-control max-w-full sm:w-auto"
+                    >
+                        {charts.map(({ key, title }) => <option key={key} value={key}>{title}</option>)}
+                    </select>
+                    <div role="group" className="flex w-fit rounded-lg border border-slate-700 bg-slate-900 p-1" aria-label="Período">
+                        {periods.map(period => (
+                            <button
+                                type="button"
+                                key={period.months}
+                                aria-pressed={months === period.months}
+                                onClick={() => setMonths(period.months)}
+                                className={`rounded-md px-4 py-2 text-sm font-medium ${months === period.months
+                                    ? 'bg-accent-fill text-on-accent' : 'text-slate-400 hover:text-white'}`}
+                            >
+                                {period.label}
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
             {!current && <p role="status" className="text-sm text-slate-400">Carregando evolução…</p>}
@@ -63,11 +72,13 @@ export default function WeightChart({ revision }) {
                 </div>
             )}
             {current?.data && (
-                <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-                    {charts.map(({ key, title, unit, color }) => (
-                        <BodyEvolutionChart key={key} data={current.data[key]} title={title} unit={unit} color={color} />
-                    ))}
-                </div>
+                <BodyEvolutionChart
+                    key={chart.key}
+                    data={current.data[chart.key] ?? []}
+                    title={chart.title}
+                    unit={chart.unit}
+                    color={chart.color}
+                />
             )}
         </section>
     );

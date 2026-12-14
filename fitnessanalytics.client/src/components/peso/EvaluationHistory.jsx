@@ -16,11 +16,10 @@ const fields = [
 ];
 
 export default function EvaluationHistory({ evaluations, onEdit, onDelete }) {
-    const [expandedId, setExpandedId] = useState(evaluations[0]?.id ?? null);
+    const [expandedId, setExpandedId] = useState(null);
 
     return (
         <section>
-            <h2 className="mb-5 text-xl font-bold text-white">Histórico de avaliações</h2>
             {evaluations.length === 0 ? (
                 <p className="section-panel text-sm text-slate-400">Nenhuma avaliação registrada.</p>
             ) : (
@@ -79,11 +78,11 @@ function EvaluationEntry({ evaluation, expanded, onExpand, onEdit, onDelete }) {
             {expanded && (
                 <div className="space-y-4 border-t border-slate-800 p-4 sm:p-5">
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        {fields.map(({ key, label, unit }) => (
+                        {fields.filter(({ key }) => evaluation[key] != null).map(({ key, label, unit }) => (
                             <div key={key} className="summary-item">
                                 <p className="text-sm text-slate-400">{label}</p>
                                 <p className="mt-1 font-semibold text-white">{formatMeasurement(evaluation[key], unit)}</p>
-                                    {evaluation.estimatedFields?.includes(key) && <p className="text-xs text-slate-400">Estimado</p>}
+                                {evaluation.estimatedFields?.includes(key) && <p className="text-xs text-slate-400">Estimado</p>}
                             </div>
                         ))}
                     </div>

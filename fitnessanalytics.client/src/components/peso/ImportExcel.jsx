@@ -58,7 +58,7 @@ export default function ImportExcel({ onImported }) {
     }
 
     return (
-        <div id="importar-avaliacoes" className="section-panel scroll-mt-24">
+        <div className="section-panel">
             <div className="mb-4 flex items-center gap-3">
                 <div className="metric-icon">
                     <FileSpreadsheet size={22} aria-hidden="true" />

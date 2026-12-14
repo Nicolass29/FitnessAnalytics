@@ -1,4 +1,4 @@
-import { Activity, Scale, Percent, Dumbbell, Ruler, Flame, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Scale, Percent, Dumbbell, Ruler, Flame, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatEvaluationDate, formatMeasurement } from './format';
 
@@ -36,16 +36,10 @@ export default function BodyAnalysis({ analysis }) {
     const { profile, evaluationDate, bmi, bodyFat, muscleMass, waist, basalMetabolism, insights, missingProfileFields } = analysis;
 
     return (
-        <section className="mt-8">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                    <Activity size={21} className="text-accent" />
-                    <h2 className="text-xl font-bold text-white">Análise corporal</h2>
-                </div>
-                {evaluationDate && (
-                    <p className="text-sm text-slate-400">Última avaliação em {formatEvaluationDate(evaluationDate)}</p>
-                )}
-            </div>
+        <section aria-label="Detalhes da análise corporal">
+            {evaluationDate && (
+                <p className="mb-4 text-sm text-slate-400">Última avaliação em {formatEvaluationDate(evaluationDate)}</p>
+            )}
             <dl className="section-panel mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <div>
                     <dt className="text-sm text-slate-400">Idade</dt>

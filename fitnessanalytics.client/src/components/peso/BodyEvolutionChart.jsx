@@ -1,10 +1,9 @@
-﻿import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { formatEvaluationDate, formatMeasurement } from './format';
 
 export default function BodyEvolutionChart({ title, data, color, unit }) {
     return (
         <div className="section-panel">
-            <h3 className="mb-5 text-base font-semibold text-white">{title}</h3>
             {data.length === 0 ? (
                 <p className="rounded-lg bg-slate-800/40 p-4 text-sm text-slate-400">Nenhuma medição neste período.</p>
             ) : (
