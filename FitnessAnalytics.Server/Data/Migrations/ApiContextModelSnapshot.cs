@@ -17,7 +17,7 @@ namespace FitnessAnalytics.Server.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -45,6 +45,16 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasColumnType("numeric(4,2)")
                         .HasColumnName("body_fat_pct");
 
+                    b.Property<string>("BodyType")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("body_type");
+
+                    b.Property<decimal?>("ChestCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("chest_cm");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("created_at");
@@ -53,10 +63,70 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("evaluated_on");
 
+                    b.Property<decimal?>("FatMassKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("fat_mass_kg");
+
+                    b.Property<decimal?>("HeadCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("head_cm");
+
+                    b.Property<decimal?>("HipCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("hip_cm");
+
+                    b.Property<decimal?>("LeanMassKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("lean_mass_kg");
+
+                    b.Property<decimal?>("LeftArmCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("left_arm_cm");
+
+                    b.Property<decimal?>("LeftCalfCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("left_calf_cm");
+
+                    b.Property<decimal?>("LeftThighCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("left_thigh_cm");
+
                     b.Property<decimal?>("MuscleMassKg")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("muscle_mass_kg");
+
+                    b.Property<decimal?>("NeckCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("neck_cm");
+
+                    b.Property<decimal?>("RightArmCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("right_arm_cm");
+
+                    b.Property<decimal?>("RightCalfCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("right_calf_cm");
+
+                    b.Property<decimal?>("RightThighCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("right_thigh_cm");
+
+                    b.Property<decimal?>("ShoulderCm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("shoulder_cm");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer")

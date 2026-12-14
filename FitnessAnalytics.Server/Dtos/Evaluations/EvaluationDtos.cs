@@ -29,9 +29,55 @@ public class SaveEvaluationRequest : IValidatableObject
     [Range(500, 6000, ErrorMessage = "O metabolismo basal deve estar entre 500 e 6000 kcal.")]
     public int? BasalMetabolism { get; set; }
 
+    [Range(1, 300, ErrorMessage = "Cabeça fora do intervalo aceito.")]
+    public decimal? HeadCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Pescoço fora do intervalo aceito.")]
+    public decimal? NeckCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Ombros fora do intervalo aceito.")]
+    public decimal? ShoulderCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Peito fora do intervalo aceito.")]
+    public decimal? ChestCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Quadril fora do intervalo aceito.")]
+    public decimal? HipCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Braço esquerdo fora do intervalo aceito.")]
+    public decimal? LeftArmCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Braço direito fora do intervalo aceito.")]
+    public decimal? RightArmCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Coxa esquerda fora do intervalo aceito.")]
+    public decimal? LeftThighCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Coxa direita fora do intervalo aceito.")]
+    public decimal? RightThighCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Panturrilha esquerda fora do intervalo aceito.")]
+    public decimal? LeftCalfCm { get; set; }
+
+    [Range(1, 300, ErrorMessage = "Panturrilha direita fora do intervalo aceito.")]
+    public decimal? RightCalfCm { get; set; }
+
+    [Range(0, 400, ErrorMessage = "Massa magra fora do intervalo aceito.")]
+    public decimal? LeanMassKg { get; set; }
+
+    [Range(0, 400, ErrorMessage = "Massa gorda fora do intervalo aceito.")]
+    public decimal? FatMassKg { get; set; }
+
+    [RegularExpression("^(ectomorfo|mesomorfo|endomorfo)$", ErrorMessage = "Selecione um biotipo válido.")]
+    public string? BodyType { get; set; }
+
     // Validação que envolve a lógica do dado (não só limites numéricos)
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (WeightKg is decimal weight && (LeanMassKg > weight || FatMassKg > weight))
+            yield return new ValidationResult("A massa magra e a massa gorda devem ser menores ou iguais ao peso corporal.",
+                [nameof(LeanMassKg), nameof(FatMassKg)]);
+
         var today = DateOnly.FromDateTime(DateTime.Today);
 
         if (Date is not null && Date.Value > today)
@@ -54,6 +100,21 @@ public class EvaluationResponse
     public decimal? WaistCm { get; set; }
     public decimal? Bmi { get; set; }
     public int? BasalMetabolism { get; set; }
+    public decimal? HeadCm { get; set; }
+    public decimal? NeckCm { get; set; }
+    public decimal? ShoulderCm { get; set; }
+    public decimal? ChestCm { get; set; }
+    public decimal? HipCm { get; set; }
+    public decimal? LeftArmCm { get; set; }
+    public decimal? RightArmCm { get; set; }
+    public decimal? LeftThighCm { get; set; }
+    public decimal? RightThighCm { get; set; }
+    public decimal? LeftCalfCm { get; set; }
+    public decimal? RightCalfCm { get; set; }
+    public decimal? LeanMassKg { get; set; }
+    public decimal? FatMassKg { get; set; }
+    public string? BodyType { get; set; }
+    public IReadOnlyList<string> EstimatedFields { get; set; } = [];
     public DateTime CreatedAt { get; set; }
 }
 // Uma métrica dos cards (peso, gordura, músculo ou cintura)
@@ -80,6 +141,9 @@ public class EvaluationSummaryResponse
     public MetricSummary? BodyFat { get; set; }
     public MetricSummary? MuscleMass { get; set; }
     public MetricSummary? Waist { get; set; }
+    public MetricSummary? LeanMass { get; set; }
+    public MetricSummary? FatMass { get; set; }
+    public MetricSummary? BasalMetabolism { get; set; }
 }
 
 

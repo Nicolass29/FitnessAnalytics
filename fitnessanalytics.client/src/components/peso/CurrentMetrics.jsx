@@ -1,9 +1,12 @@
-import { Weight, Percent, Dumbbell, Ruler, TrendingDown, TrendingUp } from 'lucide-react';
+import { Weight, Percent, Dumbbell, Ruler, Flame, TrendingDown, TrendingUp } from 'lucide-react';
 import { formatEvaluationDate, formatMeasurement } from './format';
 
 const metrics = [
     { key: 'weight', title: 'Peso atual', unit: 'kg', icon: Weight, color: 'bg-accent-soft text-accent' },
     { key: 'bodyFat', title: 'Gordura corporal', unit: '%', icon: Percent, color: 'bg-amber-500/10 text-amber-400' },
+    { key: 'leanMass', title: 'Massa magra', unit: 'kg', icon: Weight, color: 'bg-accent-soft text-accent' },
+    { key: 'fatMass', title: 'Massa gorda', unit: 'kg', icon: Weight, color: 'bg-accent-soft text-accent' },
+    { key: 'basalMetabolism', title: 'Taxa metabólica basal', unit: 'kcal/dia', icon: Flame, color: 'bg-accent-soft text-accent' },
     { key: 'muscleMass', title: 'Massa muscular', unit: 'kg', icon: Dumbbell, color: 'bg-accent-soft text-accent' },
     { key: 'waist', title: 'Circunferência da cintura', unit: 'cm', icon: Ruler, color: 'bg-accent-soft text-accent' }
 ];

@@ -1,4 +1,4 @@
-﻿using FitnessAnalytics.Server.Data;
+using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.BodyAnalysis;
 using FitnessAnalytics.Server.Exceptions;
 using FitnessAnalytics.Server.Helpers;
@@ -34,14 +34,18 @@ public class BodyAnalysisService : IBodyAnalysisService
             ?? throw new NotFoundException("Usuário não encontrado.");
 
         // Da avaliação mais recente para a mais antiga
-        var rows = await _db.BodyEvaluations
+        var evaluations = await _db.BodyEvaluations
             .AsNoTracking()
             .Where(e => e.UserId == userId)
             .OrderByDescending(e => e.Date)
-            .Select(e => new EvalRow(
-                e.Date, e.WeightKg, e.BodyFatPct, e.MuscleMassKg,
-                e.WaistCm, e.Bmi, e.BasalMetabolism))
             .ToListAsync(ct);
+        var profile = new EvaluationProfile(user.BirthDate, user.Sex, user.HeightM);
+        var rows = evaluations.Select(e =>
+        {
+            var composition = BodyComposition.Calculate(e, profile);
+            return new EvalRow(e.Date, e.WeightKg, composition.FatPercent, e.MuscleMassKg, e.WaistCm,
+                e.Bmi, composition.BasalMetabolism, e.BasalMetabolism is null);
+        }).ToList();
 
         var age = AgeCalculator.FromBirthDate(user.BirthDate);
         var sex = user.Sex?.ToString().ToLowerInvariant();
@@ -63,7 +67,7 @@ public class BodyAnalysisService : IBodyAnalysisService
         response.BodyFat = BuildBodyFat(rows, sex, isAdult);
         response.MuscleMass = BuildMuscleMass(rows);
         response.Waist = BuildWaist(rows, sex, isAdult);
-        response.BasalMetabolism = BuildBasalMetabolism(rows, user.HeightM, age, sex);
+        response.BasalMetabolism = BuildBasalMetabolism(rows);
         response.Insights = BuildInsights(response.Bmi);
 
         return response;
@@ -173,40 +177,20 @@ public class BodyAnalysisService : IBodyAnalysisService
         return indicator;
     }
 
-    private static BasalMetabolismIndicator? BuildBasalMetabolism(
-        List<EvalRow> rows, decimal? heightM, int? age, string? sex)
+    private static BasalMetabolismIndicator? BuildBasalMetabolism(List<EvalRow> rows)
     {
-        // 1) Valor informado pelo usuário (ex.: de uma bioimpedância)
-        var stored = rows.FirstOrDefault(r => r.BasalMetabolism is not null);
-        if (stored is not null)
-        {
-            return new BasalMetabolismIndicator
-            {
-                Value = stored.BasalMetabolism!.Value,
-                Date = stored.Date,
-                Status = "neutral",
-                Description = "Energia que o organismo usa em repouso por dia, conforme sua avaliação.",
-                IsEstimated = false
-            };
-        }
-
-        // 2) Estimativa pela fórmula de Mifflin-St Jeor
-        if (heightM is not > 0 || age is null || (sex != Male && sex != Female))
-        {
-            return null;
-        }
-
-        var heightCm = heightM.Value * 100m;
-        var estimate = 10m * rows[0].WeightKg + 6.25m * heightCm - 5m * age.Value
-                       + (sex == Male ? 5m : -161m);
+        var latest = rows.FirstOrDefault(row => row.BasalMetabolism is not null);
+        if (latest?.BasalMetabolism is not int value) return null;
 
         return new BasalMetabolismIndicator
         {
-            Value = Math.Round(estimate),
-            Date = rows[0].Date,
+            Value = value,
+            Date = latest.Date,
             Status = "neutral",
-            Description = "Estimativa pela fórmula de Mifflin-St Jeor, a partir do seu peso, altura, idade e sexo.",
-            IsEstimated = true
+            Description = latest.BasalEstimated
+                ? "Estimativa a partir de peso, altura, idade na avaliação, sexo e biotipo."
+                : "Energia que o organismo usa em repouso por dia, conforme sua avaliação.",
+            IsEstimated = latest.BasalEstimated
         };
     }
 
@@ -313,7 +297,8 @@ public class BodyAnalysisService : IBodyAnalysisService
         decimal? MuscleMassKg,
         decimal? WaistCm,
         decimal? Bmi,
-        int? BasalMetabolism);
+        int? BasalMetabolism,
+        bool BasalEstimated);
 
     // Valor mais recente informado de uma medida (as linhas vêm da mais recente para a mais antiga)
     private static (decimal Value, DateOnly Date)? Latest(
