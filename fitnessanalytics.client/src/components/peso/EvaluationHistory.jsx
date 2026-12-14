@@ -3,14 +3,16 @@ import { CalendarDays, ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-rea
 import { getApiError } from '../../service/Api';
 import { deleteEvaluation } from '../../service/body';
 import { formatEvaluationDate, formatMeasurement } from './format';
+import { circumferences } from './circumferences';
 
 const fields = [
     { key: 'weightKg', label: 'Peso corporal', unit: 'kg' },
     { key: 'bodyFatPct', label: 'Gordura corporal', unit: '%' },
+    { key: 'leanMassKg', label: 'Massa magra', unit: 'kg' },
+    { key: 'fatMassKg', label: 'Massa gorda', unit: 'kg' },
     { key: 'muscleMassKg', label: 'Massa muscular', unit: 'kg' },
-    { key: 'waistCm', label: 'Cintura', unit: 'cm' },
     { key: 'bmi', label: 'IMC' },
-    { key: 'basalMetabolism', label: 'Metabolismo basal', unit: 'kcal' }
+    { key: 'basalMetabolism', label: 'Taxa metabólica basal', unit: 'kcal/dia' }
 ];
 
 export default function EvaluationHistory({ evaluations, onEdit, onDelete }) {
@@ -81,9 +83,23 @@ function EvaluationEntry({ evaluation, expanded, onExpand, onEdit, onDelete }) {
                             <div key={key} className="summary-item">
                                 <p className="text-sm text-slate-400">{label}</p>
                                 <p className="mt-1 font-semibold text-white">{formatMeasurement(evaluation[key], unit)}</p>
+                                    {evaluation.estimatedFields?.includes(key) && <p className="text-xs text-slate-400">Estimado</p>}
                             </div>
                         ))}
                     </div>
+                    {circumferences.some(({ key }) => evaluation[key] != null) && (
+                        <div>
+                            <h3 className="mb-2 font-semibold">Circunferências</h3>
+                            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                {circumferences.filter(({ key }) => evaluation[key] != null).map(({ key, label }) => (
+                                    <div key={key} className="rounded-lg bg-slate-800/60 p-3">
+                                        <dt className="text-sm text-slate-400">{label}</dt>
+                                        <dd className="mt-1 font-semibold">{formatMeasurement(evaluation[key], 'cm')}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </div>
+                    )}
 
                     {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}
                     {confirming ? (

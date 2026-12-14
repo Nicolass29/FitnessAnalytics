@@ -9,6 +9,7 @@ import { toLocalDate } from '../service/dates';
 import { fitnessGoals } from '../service/fitnessGoals';
 import { getProfile, updateProfile, uploadProfilePhoto } from '../service/profile';
 import PageHeading from '../components/layout/PageHeading';
+import PhotoCropDialog from '../components/layout/PhotoCropDialog';
 
 const fieldClass = 'field-control';
 
@@ -21,7 +22,7 @@ export default function Perfil() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState(null);
-    const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    const [cropFile, setCropFile] = useState(null);
     const [photoMessage, setPhotoMessage] = useState(null);
     const avatarUrl = user?.avatarUrl?.startsWith('/') ? api.getUri({ url: user.avatarUrl }) : user?.avatarUrl;
 
@@ -80,26 +81,24 @@ export default function Perfil() {
         }
     }
 
-    async function handlePhotoChange(event) {
+    function handlePhotoChange(event) {
         const file = event.target.files[0];
         event.target.value = '';
-        if (!file || uploadingPhoto) return;
+        if (!file) return;
         if (!/\.(jpe?g|png)$/i.test(file.name) || file.size === 0 || file.size > 5 * 1024 * 1024) {
             setPhotoMessage({ error: true, text: 'Escolha uma foto JPG ou PNG de até 5 MB.' });
             return;
         }
 
-        setUploadingPhoto(true);
         setPhotoMessage(null);
-        try {
-            const { avatarUrl } = await uploadProfilePhoto(file);
-            updateUser(user.id, { avatarUrl });
-            setPhotoMessage({ text: 'Foto de perfil atualizada.' });
-        } catch (error) {
-            setPhotoMessage({ error: true, text: getApiError(error, 'Não foi possível enviar a foto.') });
-        } finally {
-            setUploadingPhoto(false);
-        }
+        setCropFile(file);
+    }
+
+    async function savePhoto(photo) {
+        const { avatarUrl } = await uploadProfilePhoto(photo);
+        updateUser(user.id, { avatarUrl });
+        setPhotoMessage({ text: 'Foto de perfil atualizada.' });
+        setCropFile(null);
     }
 
     return (
@@ -116,12 +115,11 @@ export default function Perfil() {
                     <label className="w-full min-w-0 space-y-2 text-sm sm:flex-1">
                         <span className="block font-semibold">Escolher foto do perfil</span>
                         <input type="file" accept="image/jpeg,image/png" onChange={handlePhotoChange}
-                            disabled={uploadingPhoto} aria-describedby="profile-photo-formats"
+                            aria-describedby="profile-photo-formats"
                             className="block w-full text-sm text-slate-400 file:mr-2 file:min-h-11 file:rounded-xl file:border-0 file:bg-accent-soft file:px-3 file:py-2 file:font-semibold file:text-accent disabled:opacity-60" />
                         <span id="profile-photo-formats" className="block text-slate-400">JPG ou PNG de até 5 MB.</span>
                     </label>
                 </div>
-                {uploadingPhoto && <p role="status" className="text-sm text-slate-400">Enviando foto…</p>}
                 {photoMessage && <p role={photoMessage.error ? 'alert' : 'status'}
                     className={photoMessage.error ? 'text-sm text-rose-400' : 'text-sm text-success'}>{photoMessage.text}</p>}
             </div>}
@@ -187,6 +185,7 @@ export default function Perfil() {
             )}
             {!profile && message && <p className="mt-6 text-sm text-rose-300" role="alert">{message.text}</p>}
             {!firstAccess && <GoogleLink />}
+            {cropFile && <PhotoCropDialog file={cropFile} onCancel={() => setCropFile(null)} onSave={savePhoto} />}
         </section>
     );
 }

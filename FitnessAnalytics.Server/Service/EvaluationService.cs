@@ -1,6 +1,7 @@
-﻿using FitnessAnalytics.Server.Data;
+using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.Evaluations;
 using FitnessAnalytics.Server.Exceptions;
+using FitnessAnalytics.Server.Helpers;
 using FitnessAnalytics.Server.Models;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -29,7 +30,8 @@ public class EvaluationService : IEvaluationService
             .OrderByDescending(e => e.Date)
             .ToListAsync(ct);
 
-        return evaluations.Select(ToResponse).ToList();
+        var profile = await GetProfileAsync(userId, ct);
+        return evaluations.Select(e => ToResponse(e, profile)).ToList();
     }
 
     public async Task<EvaluationResponse> GetByIdAsync(int id, CancellationToken ct)
@@ -41,7 +43,7 @@ public class EvaluationService : IEvaluationService
             .FirstOrDefaultAsync(e => e.Id == id && e.UserId == userId, ct)
             ?? throw EvaluationNotFound();
 
-        return ToResponse(evaluation);
+        return ToResponse(evaluation, await GetProfileAsync(userId, ct));
     }
 
     public async Task<EvaluationResponse> CreateAsync(SaveEvaluationRequest request, CancellationToken ct)
@@ -52,13 +54,14 @@ public class EvaluationService : IEvaluationService
         var date = request.Date!.Value;
         await EnsureDateIsAvailableAsync(userId, date, ignoreEvaluationId: null, ct);
 
-        var heightM = request.Bmi is null ? await GetHeightAsync(userId, ct) : null;
-        var evaluation = ToEntity(request, userId, heightM);
+        var profile = await GetProfileAsync(userId, ct);
+        var evaluation = new BodyEvaluation { UserId = userId };
+        ApplyRequest(evaluation, request, profile?.HeightM);
 
         _db.BodyEvaluations.Add(evaluation);
         await SaveChangesAsync(ct);
 
-        return ToResponse(evaluation);
+        return ToResponse(evaluation, profile);
     }
 
     public async Task<int> ImportAsync(IReadOnlyList<EvaluationImportItem> items, CancellationToken ct)
@@ -74,13 +77,13 @@ public class EvaluationService : IEvaluationService
             throw new ConflictException("Uma das datas da planilha já contém uma avaliação registrada. Revise a planilha novamente.");
         }
 
-        var heightM = await GetHeightAsync(userId, ct);
+        var profile = await GetProfileAsync(userId, ct);
         foreach (var item in items)
         {
-            if (existing.TryGetValue(item.Evaluation.Date!.Value, out var evaluation))
-                ApplyEvaluation(evaluation, item.Evaluation, heightM);
-            else
-                _db.BodyEvaluations.Add(ToEntity(item.Evaluation, userId, heightM));
+            var isNew = !existing.TryGetValue(item.Evaluation.Date!.Value, out var evaluation);
+            evaluation ??= new BodyEvaluation { UserId = userId };
+            ApplyRequest(evaluation, item.Evaluation, profile?.HeightM);
+            if (isNew) _db.BodyEvaluations.Add(evaluation);
         }
         var user = await _db.Users.SingleAsync(user => user.Id == userId, ct);
         user.MeasurementsImported = true;
@@ -90,29 +93,17 @@ public class EvaluationService : IEvaluationService
 
     public async Task<EvaluationSummaryResponse> GetSummaryAsync(CancellationToken ct)
     {
-        var userId = await _currentUser.GetUserIdAsync(ct);
-
-        // Só as colunas necessárias, da mais recente para a mais antiga
-        var history = await _db.BodyEvaluations
-            .AsNoTracking()
-            .Where(e => e.UserId == userId)
-            .OrderByDescending(e => e.Date)
-            .Select(e => new
-            {
-                e.Date,
-                e.WeightKg,
-                e.BodyFatPct,
-                e.MuscleMassKg,
-                e.WaistCm
-            })
-            .ToListAsync(ct);
+        var history = await GetAllAsync(ct);
 
         return new EvaluationSummaryResponse
         {
             Weight = BuildMetric(history.Select(e => new MetricPoint(e.Date, e.WeightKg))),
             BodyFat = BuildMetric(history.Select(e => new MetricPoint(e.Date, e.BodyFatPct))),
             MuscleMass = BuildMetric(history.Select(e => new MetricPoint(e.Date, e.MuscleMassKg))),
-            Waist = BuildMetric(history.Select(e => new MetricPoint(e.Date, e.WaistCm)))
+            Waist = BuildMetric(history.Select(e => new MetricPoint(e.Date, e.WaistCm))),
+            LeanMass = BuildMetric(history.Select(e => new MetricPoint(e.Date, e.LeanMassKg))),
+            FatMass = BuildMetric(history.Select(e => new MetricPoint(e.Date, e.FatMassKg))),
+            BasalMetabolism = BuildMetric(history.Select(e => new MetricPoint(e.Date, e.BasalMetabolism)))
         };
     }
 
@@ -123,19 +114,11 @@ public class EvaluationService : IEvaluationService
         var today = DateOnly.FromDateTime(DateTime.Today);
         var from = today.AddMonths(-months);
 
-        // Só as colunas necessárias, da mais antiga para a mais recente
+        var profile = await GetProfileAsync(userId, ct);
         var rows = await _db.BodyEvaluations
             .AsNoTracking()
             .Where(e => e.UserId == userId && e.Date >= from)
             .OrderBy(e => e.Date)
-            .Select(e => new
-            {
-                e.Date,
-                e.WeightKg,
-                e.BodyFatPct,
-                e.MuscleMassKg,
-                e.WaistCm
-            })
             .ToListAsync(ct);
 
         return new EvaluationEvolutionResponse
@@ -144,7 +127,7 @@ public class EvaluationService : IEvaluationService
             From = from,
             To = today,
             Weight = BuildSeries(rows.Select(r => new MetricPoint(r.Date, r.WeightKg))),
-            BodyFat = BuildSeries(rows.Select(r => new MetricPoint(r.Date, r.BodyFatPct))),
+            BodyFat = BuildSeries(rows.Select(r => new MetricPoint(r.Date, BodyComposition.Calculate(r, profile).FatPercent))),
             MuscleMass = BuildSeries(rows.Select(r => new MetricPoint(r.Date, r.MuscleMassKg))),
             Waist = BuildSeries(rows.Select(r => new MetricPoint(r.Date, r.WaistCm)))
         };
@@ -159,14 +142,13 @@ public class EvaluationService : IEvaluationService
             ?? throw EvaluationNotFound();
 
         var date = request.Date!.Value;
-
         await EnsureDateIsAvailableAsync(userId, date, ignoreEvaluationId: id, ct);
-
-        ApplyEvaluation(evaluation, request, request.Bmi is null ? await GetHeightAsync(userId, ct) : null);
+        var profile = await GetProfileAsync(userId, ct);
+        ApplyRequest(evaluation, request, profile?.HeightM);
 
         await SaveChangesAsync(ct);
 
-        return ToResponse(evaluation);
+        return ToResponse(evaluation, profile);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct)
@@ -206,10 +188,10 @@ public class EvaluationService : IEvaluationService
 
     // IMC = peso / altura². Usa a altura do perfil do usuário.
     // Sem altura cadastrada, não dá para calcular e o IMC fica vazio.
-    private Task<decimal?> GetHeightAsync(int userId, CancellationToken ct) =>
+    private Task<EvaluationProfile?> GetProfileAsync(int userId, CancellationToken ct) =>
         _db.Users
             .Where(u => u.Id == userId)
-            .Select(u => u.HeightM)
+            .Select(u => new EvaluationProfile(u.BirthDate, u.Sex, u.HeightM))
             .FirstOrDefaultAsync(ct);
 
     internal static decimal? CalculateBmi(decimal weightKg, decimal? heightM)
@@ -223,14 +205,7 @@ public class EvaluationService : IEvaluationService
         return bmi < 100 ? bmi : null;
     }
 
-    private static BodyEvaluation ToEntity(SaveEvaluationRequest request, int userId, decimal? heightM)
-    {
-        var evaluation = new BodyEvaluation { UserId = userId };
-        ApplyEvaluation(evaluation, request, heightM);
-        return evaluation;
-    }
-
-    private static void ApplyEvaluation(BodyEvaluation evaluation, SaveEvaluationRequest request, decimal? heightM)
+    private static void ApplyRequest(BodyEvaluation evaluation, SaveEvaluationRequest request, decimal? heightM)
     {
         evaluation.Date = request.Date!.Value;
         evaluation.WeightKg = request.WeightKg!.Value;
@@ -240,6 +215,20 @@ public class EvaluationService : IEvaluationService
         evaluation.Bmi = request.Bmi ?? CalculateBmi(evaluation.WeightKg, heightM);
         evaluation.BasalMetabolism = request.BasalMetabolism;
         evaluation.IsProfileWeightOnly = false;
+        evaluation.BodyType = request.BodyType;
+        evaluation.HeadCm = request.HeadCm;
+        evaluation.NeckCm = request.NeckCm;
+        evaluation.ShoulderCm = request.ShoulderCm;
+        evaluation.ChestCm = request.ChestCm;
+        evaluation.HipCm = request.HipCm;
+        evaluation.LeftArmCm = request.LeftArmCm;
+        evaluation.RightArmCm = request.RightArmCm;
+        evaluation.LeftThighCm = request.LeftThighCm;
+        evaluation.RightThighCm = request.RightThighCm;
+        evaluation.LeftCalfCm = request.LeftCalfCm;
+        evaluation.RightCalfCm = request.RightCalfCm;
+        evaluation.LeanMassKg = request.LeanMassKg;
+        evaluation.FatMassKg = request.FatMassKg;
     }
 
     // Trata o caso de duas requisições simultâneas na mesma data
@@ -263,19 +252,44 @@ public class EvaluationService : IEvaluationService
     private static NotFoundException EvaluationNotFound() =>
         new("Avaliação não encontrada.");
 
-    private static EvaluationResponse ToResponse(BodyEvaluation e) => new()
+    private static EvaluationResponse ToResponse(BodyEvaluation e, EvaluationProfile? profile)
     {
-        Id = e.Id,
-        IsProfileWeightOnly = e.IsProfileWeightOnly,
-        Date = e.Date,
-        WeightKg = e.WeightKg,
-        BodyFatPct = e.BodyFatPct,
-        MuscleMassKg = e.MuscleMassKg,
-        WaistCm = e.WaistCm,
-        Bmi = e.Bmi,
-        BasalMetabolism = e.BasalMetabolism,
-        CreatedAt = e.CreatedAt
-    };
+        var composition = BodyComposition.Calculate(e, profile);
+        var estimated = new List<string>();
+        if (e.BodyFatPct is null && composition.FatPercent is not null) estimated.Add("bodyFatPct");
+        if (e.FatMassKg is null && composition.FatMass is not null) estimated.Add("fatMassKg");
+        if (e.LeanMassKg is null && composition.LeanMass is not null) estimated.Add("leanMassKg");
+        if (e.BasalMetabolism is null && composition.BasalMetabolism is not null) estimated.Add("basalMetabolism");
+
+        return new EvaluationResponse
+        {
+            Id = e.Id,
+            IsProfileWeightOnly = e.IsProfileWeightOnly,
+            Date = e.Date,
+            WeightKg = e.WeightKg,
+            BodyFatPct = composition.FatPercent,
+            LeanMassKg = composition.LeanMass,
+            FatMassKg = composition.FatMass,
+            MuscleMassKg = e.MuscleMassKg,
+            WaistCm = e.WaistCm,
+            Bmi = e.Bmi,
+            BasalMetabolism = composition.BasalMetabolism,
+            BodyType = e.BodyType,
+            EstimatedFields = estimated,
+            HeadCm = e.HeadCm,
+            NeckCm = e.NeckCm,
+            ShoulderCm = e.ShoulderCm,
+            ChestCm = e.ChestCm,
+            HipCm = e.HipCm,
+            LeftArmCm = e.LeftArmCm,
+            RightArmCm = e.RightArmCm,
+            LeftThighCm = e.LeftThighCm,
+            RightThighCm = e.RightThighCm,
+            LeftCalfCm = e.LeftCalfCm,
+            RightCalfCm = e.RightCalfCm,
+            CreatedAt = e.CreatedAt
+        };
+    }
     // Ponto do histórico de uma medida (o valor pode não ter sido informado)
     private sealed record MetricPoint(DateOnly Date, decimal? Value);
 

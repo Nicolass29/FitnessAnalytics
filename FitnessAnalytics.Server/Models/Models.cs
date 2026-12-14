@@ -75,6 +75,20 @@ public class BodyEvaluation
     public decimal? WaistCm { get; set; }
     public decimal? Bmi { get; set; }
     public int? BasalMetabolism { get; set; }
+    public decimal? HeadCm { get; set; }
+    public decimal? NeckCm { get; set; }
+    public decimal? ShoulderCm { get; set; }
+    public decimal? ChestCm { get; set; }
+    public decimal? HipCm { get; set; }
+    public decimal? LeftArmCm { get; set; }
+    public decimal? RightArmCm { get; set; }
+    public decimal? LeftThighCm { get; set; }
+    public decimal? RightThighCm { get; set; }
+    public decimal? LeftCalfCm { get; set; }
+    public decimal? RightCalfCm { get; set; }
+    public decimal? LeanMassKg { get; set; }
+    public decimal? FatMassKg { get; set; }
+    public string? BodyType { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

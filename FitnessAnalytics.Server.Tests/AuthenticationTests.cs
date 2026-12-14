@@ -7,6 +7,7 @@ using ClosedXML.Excel;
 using FitnessAnalytics.Server;
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.Diet;
+using FitnessAnalytics.Server.Dtos.Evaluations;
 using FitnessAnalytics.Server.Dtos.MealLogs;
 using FitnessAnalytics.Server.Models;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -539,6 +540,58 @@ public sealed class AuthenticationTests
         var form = new MultipartFormDataContent();
         form.Add(new ByteArrayContent(bytes), "file", filename);
         return form;
+    }
+
+    [Theory]
+    [InlineData("male", 1.80, 80, 85, 37, null, "mesomorfo", 18.87, 64.90, 15.10, 2037)]
+    [InlineData("female", 1.65, 65, 75, 34, 100, "ectomorfo", 28.94, 46.19, 18.81, 1564)]
+    public async Task Evaluation_estimates_missing_composition_and_preserves_measured_values(
+        string sex, double height, int weight, int waist, int neck, int? hip, string bodyType,
+        double fatPercent, double leanMass, double fatMass, int basal)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, id);
+        });
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = Origin });
+        await AddCsrfAsync(client);
+        var credentials = new { name = "Pessoa", email = $"{id}@example.test", password = "Senha-Perfil123!" };
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/auth/register", credentials)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/login", credentials)).StatusCode);
+        SetCsrf(client, (await client.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/users/me",
+            new { name = "Pessoa", birthDate = "1990-06-01", sex, heightM = height })).StatusCode);
+
+        var request = new SaveEvaluationRequest
+        {
+            Date = new DateOnly(2025, 7, 1), WeightKg = weight, WaistCm = waist, NeckCm = neck, HipCm = hip,
+            LeftCalfCm = 32.25m, BodyType = bodyType
+        };
+        using var created = await client.PostAsJsonAsync("/api/evaluations", request);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var assessment = (await created.Content.ReadFromJsonAsync<EvaluationResponse>())!;
+        Assert.Equal((decimal)fatPercent, assessment.BodyFatPct);
+        Assert.Equal((decimal)leanMass, assessment.LeanMassKg);
+        Assert.Equal((decimal)fatMass, assessment.FatMassKg);
+        Assert.Equal(basal, assessment.BasalMetabolism);
+        Assert.Equal(32.25m, assessment.LeftCalfCm);
+        Assert.Equal(4, assessment.EstimatedFields.Count);
+        var summary = (await client.GetFromJsonAsync<EvaluationSummaryResponse>("/api/evaluations/summary"))!;
+        Assert.Equal((decimal)fatPercent, summary.BodyFat!.Value);
+
+        request.BodyFatPct = 22m;
+        request.FatMassKg = 12m;
+        request.BasalMetabolism = 1740;
+        using var revised = await client.PutAsJsonAsync($"/api/evaluations/{assessment.Id}", request);
+        Assert.Equal(HttpStatusCode.OK, revised.StatusCode);
+        var measured = (await client.GetFromJsonAsync<EvaluationResponse>($"/api/evaluations/{assessment.Id}"))!;
+        Assert.Equal(22m, measured.BodyFatPct);
+        Assert.Equal(12m, measured.FatMassKg);
+        Assert.Equal(weight - 12m, measured.LeanMassKg);
+        Assert.Equal(1740, measured.BasalMetabolism);
+        Assert.Equal("leanMassKg", Assert.Single(measured.EstimatedFields));
     }
 
     private static async Task AddCsrfAsync(HttpClient client)

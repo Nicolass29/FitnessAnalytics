@@ -85,6 +85,20 @@ namespace FitnessAnalytics.Server.Data
                 e.Property(x => x.IsProfileWeightOnly).IsConcurrencyToken();
                 e.Property(x => x.BodyFatPct).HasPrecision(4, 2);
                 e.Property(x => x.MuscleMassKg).HasPrecision(5, 2);
+                e.Property(x => x.HeadCm).HasPrecision(5, 2);
+                e.Property(x => x.NeckCm).HasPrecision(5, 2);
+                e.Property(x => x.ShoulderCm).HasPrecision(5, 2);
+                e.Property(x => x.ChestCm).HasPrecision(5, 2);
+                e.Property(x => x.HipCm).HasPrecision(5, 2);
+                e.Property(x => x.LeftArmCm).HasPrecision(5, 2);
+                e.Property(x => x.RightArmCm).HasPrecision(5, 2);
+                e.Property(x => x.LeftThighCm).HasPrecision(5, 2);
+                e.Property(x => x.RightThighCm).HasPrecision(5, 2);
+                e.Property(x => x.LeftCalfCm).HasPrecision(5, 2);
+                e.Property(x => x.RightCalfCm).HasPrecision(5, 2);
+                e.Property(x => x.LeanMassKg).HasPrecision(5, 2);
+                e.Property(x => x.FatMassKg).HasPrecision(5, 2);
+                e.Property(x => x.BodyType).HasMaxLength(12);
                 e.Property(x => x.WaistCm).HasPrecision(5, 2);
                 e.Property(x => x.Bmi).HasPrecision(4, 2);
 

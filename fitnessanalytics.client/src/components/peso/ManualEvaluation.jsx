@@ -3,16 +3,21 @@ import { ClipboardPenLine, X } from 'lucide-react';
 import { getApiError } from '../../service/Api';
 import { getEvaluation, saveEvaluation } from '../../service/body';
 import { toLocalDate } from '../../service/dates';
+import { circumferences } from './circumferences';
 
 const fields = [
     { name: 'date', label: 'Data da avaliação', type: 'date', required: true },
     { name: 'weightKg', label: 'Peso (kg)', min: 20, max: 400, required: true },
     { name: 'bodyFatPct', label: 'Gordura corporal (%)', min: 1, max: 75 },
+    { name: 'leanMassKg', label: 'Massa magra (kg)', min: 0, max: 400 },
+    { name: 'fatMassKg', label: 'Massa gorda (kg)', min: 0, max: 400 },
     { name: 'muscleMassKg', label: 'Massa muscular (kg)', min: 5, max: 200 },
-    { name: 'waistCm', label: 'Cintura (cm)', min: 20, max: 300 },
     { name: 'bmi', label: 'IMC', min: 5, max: 99 },
     { name: 'basalMetabolism', label: 'Metabolismo basal (kcal)', min: 500, max: 6000, step: 1 }
 ];
+const circumferenceFields = circumferences.map(({ key, label, min }) => ({
+    name: key, label: `${label} (cm)`, min, max: 300,
+}));
 
 export default function ManualEvaluation({ onNew }) {
     return (
@@ -63,10 +68,11 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
         const payload = {};
-        for (const { name } of fields) {
+        for (const { name } of [...fields, ...circumferenceFields]) {
             const value = values.get(name);
             payload[name] = name === 'date' || value === '' ? value || null : Number(value);
         }
+        payload.bodyType = values.get('bodyType') || null;
         setSaving(true);
         setError('');
         try {
@@ -77,6 +83,21 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
         } finally {
             setSaving(false);
         }
+    }
+
+    function renderField({ name, label, type = 'number', min, max, step = 0.01, required }) {
+        const isEstimated = initial.estimatedFields?.includes(name);
+        return (
+            <label key={name} className="block text-sm font-medium text-slate-300">
+                {label}
+                <input name={name} type={type}
+                    defaultValue={isEstimated ? '' : initial[name] ?? ''}
+                    placeholder={isEstimated ? `Estimativa atual: ${initial[name]}` : undefined}
+                    min={min} max={type === 'date' ? toLocalDate() : max}
+                    step={type === 'number' ? step : undefined} required={required}
+                    className="field-control mt-2" />
+            </label>
+        );
     }
 
     return (
@@ -100,22 +121,27 @@ export function EvaluationDialog({ id, onClose, onSaved }) {
             {error && <p role="alert" className="mb-4 rounded-lg bg-rose-500/10 p-3 text-sm text-rose-300">{error}</p>}
             {initial && (
                 <form onSubmit={handleSubmit}>
-                    <fieldset disabled={saving} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {fields.map(({ name, label, type = 'number', min, max, step = 0.01, required }) => (
-                            <label key={name} className="block text-sm font-medium text-slate-300">
-                                {label}
-                                <input
-                                    name={name}
-                                    type={type}
-                                    defaultValue={initial[name] ?? ''}
-                                    min={min}
-                                    max={type === 'date' ? toLocalDate() : max}
-                                    step={type === 'number' ? step : undefined}
-                                    required={required}
-                                    className="field-control mt-2"
-                                />
-                            </label>
-                        ))}
+                    <fieldset disabled={saving} className="space-y-5">
+                        <div className="grid gap-4 sm:grid-cols-2">{fields.slice(0, 2).map(renderField)}</div>
+                        <details open className="rounded-lg border border-slate-700 p-3">
+                            <summary className="cursor-pointer font-semibold">Circunferências</summary>
+                            <div className="mt-3 grid gap-4 sm:grid-cols-2">{circumferenceFields.map(renderField)}</div>
+                        </details>
+                        <div>
+                            <h3 className="font-semibold">Composição corporal</h3>
+                            <p className="mt-1 text-sm text-slate-400">Deixe os campos vazios para calcular estimativas quando houver dados suficientes.</p>
+                            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                                {fields.slice(2).map(renderField)}
+                                <label className="block text-sm font-medium text-slate-300">Biotipo para a estimativa de TMB
+                                    <select name="bodyType" defaultValue={initial.bodyType ?? ''} className="field-control mt-2">
+                                        <option value="">Mesomorfo (padrão)</option>
+                                        <option value="ectomorfo">Ectomorfo</option>
+                                        <option value="mesomorfo">Mesomorfo</option>
+                                        <option value="endomorfo">Endomorfo</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
                     </fieldset>
                     <div className="mt-6 flex flex-wrap justify-end gap-3">
                         <button type="button" onClick={onClose} disabled={saving} className="button-secondary">
