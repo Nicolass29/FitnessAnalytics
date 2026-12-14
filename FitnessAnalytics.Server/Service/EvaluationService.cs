@@ -20,15 +20,17 @@ public class EvaluationService : IEvaluationService
         _currentUser = currentUser;
     }
 
-    public async Task<IReadOnlyList<EvaluationResponse>> GetAllAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<EvaluationResponse>> GetAllAsync(CancellationToken ct, int? limit = null)
     {
         var userId = await _currentUser.GetUserIdAsync(ct);
 
-        var evaluations = await _db.BodyEvaluations
+        var query = _db.BodyEvaluations
             .AsNoTracking()
             .Where(e => e.UserId == userId)
-            .OrderByDescending(e => e.Date)
-            .ToListAsync(ct);
+            .OrderByDescending(e => e.Date);
+
+        var evaluations = await (limit.HasValue ? query.Take(limit.Value) : query).ToListAsync(ct);
+        if (evaluations.Count == 0) return [];
 
         var profile = await GetProfileAsync(userId, ct);
         return evaluations.Select(e => ToResponse(e, profile)).ToList();

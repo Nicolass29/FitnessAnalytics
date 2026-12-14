@@ -2,8 +2,8 @@ import { api, downloadFile } from './Api';
 
 const evaluations = '/api/evaluations';
 
-export async function getEvaluations(signal) {
-    return (await api.get(evaluations, { signal })).data;
+export async function getEvaluations(signal, limit) {
+    return (await api.get(evaluations, { signal, params: { limit } })).data;
 }
 
 export async function getEvaluation(id, signal) {

@@ -132,6 +132,15 @@ public sealed class AuthenticationTests
         Assert.Equal(HttpStatusCode.NotFound, edit.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync(evaluation.Headers.Location)).StatusCode);
 
+        var latestEvaluation = await first.PostAsJsonAsync("/api/evaluations", new { date = "2025-02-01", weightKg = 72 });
+        Assert.Equal(HttpStatusCode.Created, latestEvaluation.StatusCode);
+        var latest = await first.GetFromJsonAsync<EvaluationResponse[]>("/api/evaluations?limit=1");
+        Assert.Equal(new DateOnly(2025, 2, 1), Assert.Single(latest!).Date);
+        var all = await first.GetFromJsonAsync<EvaluationResponse[]>("/api/evaluations");
+        Assert.Equal(2, all!.Length);
+        Assert.Empty((await second.GetFromJsonAsync<EvaluationResponse[]>("/api/evaluations?limit=1"))!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.GetAsync("/api/evaluations?limit=0")).StatusCode);
+
         var logout = await first.PostAsync("/api/auth/logout", null);
         Assert.Equal("/v2/logout", (await logout.Content.ReadFromJsonAsync<ExternalLogout>())!.RedirectUrl.AbsolutePath);
         Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/users/me")).StatusCode);

@@ -17,34 +17,45 @@ function metricValue(value, unit = '') {
 }
 
 export default function ProgressOverview() {
-    const [overview, setOverview] = useState(null);
+    const [overview, setOverview] = useState({});
+    const [revision, setRevision] = useState(0);
 
     useEffect(() => {
         const controller = new AbortController();
         const { signal } = controller;
         const dates = workoutDates(30);
-        const requests = [
-            getEvaluations(signal),
-            getCurrentDiet(signal),
-            getWorkoutAdherence(dates[0].toISOString().slice(0, 10), dates.at(-1).toISOString().slice(0, 10), signal),
-        ];
+        const requests = {
+            evaluations: getEvaluations(signal, 8),
+            diet: getCurrentDiet(signal),
+            workouts: getWorkoutAdherence(dates[0].toISOString().slice(0, 10), dates.at(-1).toISOString().slice(0, 10), signal)
+        };
 
-        Promise.allSettled(requests).then(([evaluations, diet, workouts]) => {
-            if (!signal.aborted) setOverview({ evaluations, diet, workouts });
-        });
+        for (const [key, request] of Object.entries(requests)) {
+            request.then(
+                value => update(key, { value, revision }),
+                () => update(key, { failed: true, revision })
+            );
+        }
         return () => controller.abort();
-    }, []);
 
-    const loading = overview === null;
-    const hasError = overview && Object.values(overview).some((result) => result.status === 'rejected');
-    const weightHistory = (overview?.evaluations.value ?? []).slice(0, 8).reverse();
+        function update(key, result) {
+            if (!signal.aborted) setOverview(current => ({ ...current, [key]: result }));
+        }
+    }, [revision]);
+
+    const { evaluations, diet: dietResult, workouts } = overview;
+    const results = [evaluations, dietResult, workouts];
+    const loading = results.some(result => result?.revision !== revision);
+    const hasError = results.some(result => result?.revision === revision && result.failed);
+    const weightHistory = (evaluations?.value ?? []).slice(0, 8).reverse();
     const latest = weightHistory.at(-1);
-    const diet = overview?.diet.value;
-    const noDiet = overview?.diet.status === 'fulfilled' && !diet;
-    const dietDescription = noDiet ? 'Sem dieta ativa' : 'Meta da dieta atual';
-    const workoutDays = overview?.workouts.value?.completedDays;
+    const diet = dietResult?.value;
+    const noDiet = dietResult && !dietResult.failed && !diet;
+    const dietDescription = dietResult?.failed ? 'Indisponível' : noDiet ? 'Sem dieta ativa' : diet ? 'Meta da dieta atual' : '';
+    const workoutDays = workouts?.value?.completedDays;
+    const weightDescription = evaluations?.failed ? 'Indisponível' : evaluations ? 'Sem pesagens' : '';
     const metrics = [
-        { title: 'Último peso', value: metricValue(latest?.weightKg, 'kg'), description: latest ? `Medido em ${fullDate.format(new Date(latest.date))}` : 'Sem pesagens', icon: Scale, to: '/peso' },
+        { title: 'Último peso', value: metricValue(latest?.weightKg, 'kg'), description: latest ? `Medido em ${fullDate.format(new Date(latest.date))}` : weightDescription, icon: Scale, to: '/peso' },
         { title: 'Calorias diárias', value: metricValue(diet?.dailyCalories, 'kcal'), description: dietDescription, icon: Flame, to: '/alimentacao' },
         { title: 'Proteína diária', value: metricValue(diet?.proteinGoalG || null, 'g'), description: dietDescription, icon: Beef, to: '/alimentacao' },
         { title: 'Dias com treino concluído', value: metricValue(workoutDays), description: 'Últimos 30 dias', icon: Dumbbell, to: '/treinos' },
@@ -62,7 +73,14 @@ export default function ProgressOverview() {
                 )}
             />
             {loading && <p className="text-sm text-slate-400" role="status">Carregando indicadores…</p>}
-            {hasError && <p className="text-sm text-rose-300" role="alert">Alguns indicadores não puderam ser carregados.</p>}
+            {hasError && (
+                <div className="section-panel flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-rose-300" role="alert">Alguns indicadores não puderam ser carregados.</p>
+                    <button type="button" onClick={() => setRevision(current => current + 1)} className="button-secondary">
+                        Tentar novamente
+                    </button>
+                </div>
+            )}
             <section className="metric-grid" aria-label="Indicadores">
                 {metrics.map(({ title, value, description, icon: Icon, to }) => (
                     <Link key={title} to={to} className="group metric-card">
@@ -72,7 +90,7 @@ export default function ProgressOverview() {
                         </div>
                         <p className="mt-4 text-sm font-medium text-slate-400">{title}</p>
                         <p className="metric-value mt-1">{value}</p>
-                        <p className="mt-1.5 text-sm text-slate-400">{description}</p>
+                        {description && <p className="mt-1.5 text-sm text-slate-400">{description}</p>}
                     </Link>
                 ))}
             </section>
@@ -116,7 +134,8 @@ export default function ProgressOverview() {
                         </div>
                     </>
                 )}
-                {overview?.evaluations.status === 'fulfilled' && weightHistory.length === 0 && (
+                {evaluations?.failed && <p className="mt-3 text-sm text-slate-400">O histórico de peso está indisponível.</p>}
+                {evaluations?.value?.length === 0 && (
                     <Link to="/peso" className="mt-3 inline-block text-sm font-semibold text-accent underline underline-offset-4">Registrar a primeira avaliação</Link>
                 )}
             </section>

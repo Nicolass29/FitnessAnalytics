@@ -1,4 +1,4 @@
-﻿using FitnessAnalytics.Server.Dtos.Evaluations;
+using FitnessAnalytics.Server.Dtos.Evaluations;
 using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Middleware;
 using FitnessAnalytics.Server.Spreadsheets;
@@ -23,9 +23,11 @@ public class EvaluationsController : ControllerBase
     // GET api/evaluations
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<EvaluationResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<EvaluationResponse>>> GetAll(CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<EvaluationResponse>>> GetAll(
+        [FromQuery, Range(1, 100, ErrorMessage = "O limite deve estar entre 1 e 100.")] int? limit,
+        CancellationToken ct)
     {
-        var evaluations = await _evaluationService.GetAllAsync(ct);
+        var evaluations = await _evaluationService.GetAllAsync(ct, limit);
         return Ok(evaluations);
     }
 

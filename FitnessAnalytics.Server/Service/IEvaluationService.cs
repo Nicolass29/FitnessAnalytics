@@ -1,11 +1,11 @@
-﻿using FitnessAnalytics.Server.Dtos.Evaluations;
+using FitnessAnalytics.Server.Dtos.Evaluations;
 
 namespace FitnessAnalytics.Server.Services;
 
 public interface IEvaluationService
 {
     // Histórico do usuário atual, da mais recente para a mais antiga
-    Task<IReadOnlyList<EvaluationResponse>> GetAllAsync(CancellationToken ct);
+    Task<IReadOnlyList<EvaluationResponse>> GetAllAsync(CancellationToken ct, int? limit = null);
 
     // Lança NotFoundException se não existir (ou se for de outro usuário)
     Task<EvaluationResponse> GetByIdAsync(int id, CancellationToken ct);

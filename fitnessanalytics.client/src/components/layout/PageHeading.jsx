@@ -3,7 +3,7 @@ export default function PageHeading({ title, description, actions }) {
         <header className="page-heading">
             <div className="min-w-0 space-y-2">
                 <h1 className="page-title">{title}</h1>
-                <p className="max-w-prose text-pretty text-base text-slate-400">{description}</p>
+                {description && <p className="max-w-prose text-pretty text-base text-slate-400">{description}</p>}
             </div>
             {actions}
         </header>

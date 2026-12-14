@@ -10,7 +10,7 @@ const numberFormat = new Intl.NumberFormat('pt-BR');
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 export default function CurrentWorkout({ revision, onSessionSaved }) {
     const [data, setData] = useState(null);
-    const [draft, setDraft] = useState(null);
+    const [drafts, setDrafts] = useState({});
     const [attempt, setAttempt] = useState(0);
     const [loadError, setLoadError] = useState('');
     const [feedback, setFeedback] = useState(null);
@@ -35,11 +35,12 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
     }, [revision, attempt]);
 
     const schedule = data?.schedule;
-    const activeWorkoutId = selectedWorkoutId ?? schedule?.availableWorkoutId;
+    const selectionAvailable = schedule?.workouts.some(item => item.id === selectedWorkoutId);
+    const activeWorkoutId = selectionAvailable ? selectedWorkoutId : schedule?.availableWorkoutId;
     const workout = data?.workouts.find((item) => item.id === activeWorkoutId);
-    const draftKey = workout && `${schedule.date}/${workout.versionId}`;
+    const draftKey = workout && `${schedule.date}/${workout.id}/${workout.versionId}`;
     const serverLogs = workout && initialLogs(workout.exercises, schedule.savedSets);
-    const logs = workout && (draft?.key === draftKey ? draft.logs : serverLogs);
+    const logs = workout && (drafts[draftKey] ?? serverLogs);
     const loading = data?.revision !== revision || data?.attempt !== attempt;
     const rows = workout ? workout.exercises.flatMap((exercise) => logs[exercise.id]) : [];
     const completedRows = rows.filter((row) => row.done);
@@ -51,15 +52,9 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
         .reduce((sum, row) => sum + Number(row.weightKg.replace(',', '.')) * Number(row.reps), 0);
 
     function updateRows(exerciseId, update) {
-        setDraft((current) => {
-            const byExercise = current?.key === draftKey ? current.logs : serverLogs;
-            return {
-                key: draftKey,
-                logs: {
-                    ...byExercise,
-                    [exerciseId]: update(byExercise[exerciseId]),
-                },
-            };
+        setDrafts(current => {
+            const byExercise = current[draftKey] ?? serverLogs;
+            return { ...current, [draftKey]: { ...byExercise, [exerciseId]: update(byExercise[exerciseId]) } };
         });
         setFeedback(null);
     }
@@ -89,7 +84,11 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                 sets,
             });
 
-            setDraft(null);
+            setDrafts(current => {
+                const next = { ...current };
+                delete next[draftKey];
+                return next;
+            });
             if (!result.finishedAt) {
                 setFeedback({ text: 'Registro parcial salvo. Você pode continuar este treino hoje.' });
             }
@@ -147,7 +146,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
                 </p>
             )}
 
-            {schedule?.workouts.length > 0 && <WorkoutSequence schedule={schedule} activeId={activeWorkoutId} onSelect={setSelectedWorkoutId} />}
+            {schedule?.workouts.length > 0 && <WorkoutSequence schedule={schedule} activeId={activeWorkoutId} disabled={saving || loading} onSelect={setSelectedWorkoutId} />}
 
             {workout && (
                 <fieldset disabled={saving || loading} className="mt-5 min-w-0">
@@ -189,7 +188,7 @@ export default function CurrentWorkout({ revision, onSessionSaved }) {
     );
 }
 
-function WorkoutSequence({ schedule, activeId, onSelect }) {
+function WorkoutSequence({ schedule, activeId, disabled, onSelect }) {
     const completed = schedule.workouts.filter((workout) => workout.isCompleted).length;
     return (
         <section className="summary-item p-4" aria-label="Sequência de treinos">
@@ -203,12 +202,13 @@ function WorkoutSequence({ schedule, activeId, onSelect }) {
                     const suggested = id === schedule.availableWorkoutId;
                     const Icon = isCompleted ? CheckCircle2 : Circle;
                     return (
-                            <li key={id} className="min-w-0">
+                        <li key={id} className="min-w-0">
                             <button
                                 type="button"
                                 aria-pressed={selected}
+                                disabled={disabled}
                                 onClick={() => onSelect(id)}
-                                className={`flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl px-3 py-2 text-sm ${selected
+                                className={`flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl px-3 py-2 text-sm disabled:opacity-60 ${selected
                                     ? 'bg-accent-soft font-semibold text-accent'
                                     : isCompleted ? 'bg-success-soft text-success' : 'text-slate-400 hover:bg-slate-800'}`}
                             >
