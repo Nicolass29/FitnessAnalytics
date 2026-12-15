@@ -42,6 +42,12 @@ A API de produção reportou deploy bem-sucedido da `teste_layoutPM` no commit `
 
 A declaração de maioridade foi separada das estimativas. As importações deixam de exigir dados corporais e a idade é armazenada na avaliação quando informada. A data de nascimento deixou de ser coletada e exposta pela API de perfil. A migration é aditiva e conserva as datas anteriores enquanto a remoção desse dado legado e a recuperação de produção são avaliadas.
 
+## Direitos do titular e acesso profissional na v2
+
+- A exportação autenticada disponibiliza um ZIP da própria conta com perfil, foto enviada, avaliações, alimentação, treino e registros de acesso profissional. Hashes de senha, tokens e códigos de convite ficam fora da cópia.
+- A exclusão pede confirmação explícita e login recente. A transação encerra a conta no banco ativo e remove dados associados. Backups seguem a retenção do ambiente. O procedimento de reaplicação de exclusões após restauração continua relevante para produção.
+- Vínculos profissionais usam código de conta, convite, aceite e revogação. Os escopos atuais permitem importação de alimentação ou treino. O titular consulta as importações delegadas. A validação de registro profissional e as responsabilidades de tratamento permanecem decisões do produto.
+
 ## Sequência de trabalho
 
 1. **Coleta mínima e piloto 18+.** Proposta: declaração de maioridade para o cadastro local e o primeiro acesso por provedor externo. Retirar data de nascimento, sexo e altura como condição para importar treino, dieta ou avaliações com dados já informados. Pedir idade em anos, sexo e altura quando a estimativa escolhida precisar deles. Guardar a idade efetivamente usada na data da avaliação. Quando faltar um dado, permitir salvar e sinalizar quais estimativas estão indisponíveis.

@@ -173,6 +173,14 @@ A aplicação limita as rotas de início de autenticação a 30 solicitações p
 - Com contas de teste, confirme que um e-mail convidado entra pelo Google e um e-mail de fora da lista fica sem sessão. Confirme que o cadastro local está bloqueado e que duas contas convidadas só acessam os próprios perfis, fotos, avaliações, treinos e refeições. Teste o upload, a importação e a reabertura da sessão após reiniciar a API.
 - Restaure um backup em um banco isolado, valide os dados e o acesso com a versão publicada, e registre quanto tempo a recuperação levou. Limpe os dados fictícios antes de convidar participantes.
 
+### Meus dados e acesso profissional
+
+Em **Configurações → Meus dados**, a pessoa pode baixar um ZIP com os dados da própria conta ou confirmar a exclusão. A exclusão exige login recente e afeta o banco ativo, incluindo foto, avaliações, planos, sessões e vínculos. Cópias históricas seguem a retenção do ambiente. Registre exclusões e reaplique-as antes de liberar dados restaurados.
+
+Em **Configurações → Acesso profissional**, o profissional gera um código e compartilha com a pessoa que quer convidá-lo. O titular escolhe a área, Alimentação ou Treino, e o destinatário aceita o convite em sua própria conta. O vínculo autoriza prévia e importação daquela área. O titular pode revogar o acesso e consultar quem importou e quando. O código identifica uma conta do Ritmado. A verificação de credenciais profissionais é uma etapa separada.
+
+Novos nomes de exercícios importados ficam associados à conta do titular. Os exercícios do catálogo anterior só aparecem na importação para contas que já os referenciam. A exclusão remove exercícios privados e registros legados usados apenas pela conta excluída.
+
 ### Privacidade do piloto
 
 Antes de aceitar dados reais, informe aos convidados quem é o responsável e qual é seu canal de contato, a finalidade e a base legal do tratamento, os dados coletados, com quem são compartilhados e os prazos de retenção da conta e dos backups. Revise a classificação das avaliações corporais conforme a finalidade e o contexto. Peça apenas os dados necessários ao teste.

@@ -38,10 +38,10 @@ async function uploadDiet(path, file) {
     return response.data;
 }
 
-export function previewDietImport(file) {
-    return uploadDiet('/api/DietSpreadsheet/import/preview', file);
+export function previewDietImport(file, linkId) {
+    return uploadDiet(linkId ? `/api/professional/${linkId}/diet/import/preview` : '/api/DietSpreadsheet/import/preview', file);
 }
 
-export function importDiet(file) {
-    return uploadDiet('/api/DietSpreadsheet', file);
+export function importDiet(file, linkId) {
+    return uploadDiet(linkId ? `/api/professional/${linkId}/diet/import` : '/api/DietSpreadsheet', file);
 }

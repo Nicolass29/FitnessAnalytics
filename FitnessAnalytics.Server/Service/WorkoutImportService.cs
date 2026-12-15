@@ -1,4 +1,4 @@
-﻿
+
 using ClosedXML.Excel;
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.Workouts.Import;
@@ -45,7 +45,7 @@ public class WorkoutImportService : IWorkoutImportService
         var userId = await _currentUser.GetUserIdAsync(ct);
 
         // 1. Busca os exercícios cadastrados.
-        var catalogExercises = await _db.Exercises
+        var catalogExercises = await CatalogFor(userId)
             .AsNoTracking()
             .Select(e => new
             {
@@ -656,6 +656,13 @@ public class WorkoutImportService : IWorkoutImportService
 
 
 
+    private IQueryable<Exercise> CatalogFor(int userId) => _db.Exercises
+        .Where(e => e.OwnerId == userId || (e.OwnerId == null &&
+            (_db.WorkoutExercises.Any(item => item.ExerciseId == e.Id && item.Workout.UserId == userId)
+             || _db.WorkoutVersionExercises.Any(item => item.ExerciseId == e.Id && item.WorkoutVersion.Workout.UserId == userId)
+             || _db.SetLogs.Any(set => set.ExerciseId == e.Id && set.Session.UserId == userId))))
+        .OrderByDescending(e => e.OwnerId.HasValue).ThenBy(e => e.Id);
+
     public async Task<WorkoutImportResultResponse> ImportAsync(
         Stream fileStream,
         CancellationToken ct)
@@ -663,9 +670,8 @@ public class WorkoutImportService : IWorkoutImportService
         var userId = await _currentUser.GetUserIdAsync(ct);
 
         await using var transaction =
-            await _db.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
-                ct);
+            _db.Database.CurrentTransaction is null
+                ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
 
         try
         {
@@ -674,7 +680,7 @@ public class WorkoutImportService : IWorkoutImportService
 
             if (!preview.IsValid)
             {
-                await transaction.RollbackAsync(ct);
+                if (transaction is not null) await transaction.RollbackAsync(ct);
 
                 return new WorkoutImportResultResponse
                 {
@@ -750,7 +756,7 @@ public class WorkoutImportService : IWorkoutImportService
             await _db.SaveChangesAsync(ct);
 
             // 5. Carrega o catálogo de exercícios.
-            var catalogExercises = await _db.Exercises
+            var catalogExercises = await CatalogFor(userId)
                 .ToListAsync(ct);
 
             var exerciseLookup = catalogExercises
@@ -814,6 +820,7 @@ public class WorkoutImportService : IWorkoutImportService
                     {
                         exercise = new Exercise
                         {
+                            OwnerId = userId,
                             Name = previewExercise.ExerciseName,
                             Type = previewExercise.Type
                         };
@@ -876,7 +883,7 @@ public class WorkoutImportService : IWorkoutImportService
             await _db.SaveChangesAsync(ct);
 
             // 10. Confirma a transação.
-            await transaction.CommitAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
 
             return new WorkoutImportResultResponse
             {
@@ -892,7 +899,7 @@ public class WorkoutImportService : IWorkoutImportService
         }
         catch
         {
-            await transaction.RollbackAsync(ct);
+            if (transaction is not null) await transaction.RollbackAsync(ct);
             throw;
         }
     }

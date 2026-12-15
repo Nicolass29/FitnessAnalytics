@@ -1,4 +1,4 @@
-﻿
+
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.Diet;
 using FitnessAnalytics.Server.Dtos.DietImport;
@@ -73,7 +73,7 @@ public class DietService : IDietService
         // Inicia uma transação para garantir que todas as operações
         // sejam concluídas juntas ou desfeitas em caso de falha.
         await using var transaction =
-            await _db.Database.BeginTransactionAsync(ct);
+            _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(ct) : null;
 
         try
         {
@@ -140,23 +140,13 @@ public class DietService : IDietService
 
             await _db.SaveChangesAsync(ct);
 
-            await transaction.CommitAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
 
             return ToResponse(newDiet, []);
         }
-        catch (DbUpdateException ex)
-        {
-            await transaction.RollbackAsync(ct);
-
-            Console.WriteLine("ERRO AO SALVAR A DIETA:");
-            Console.WriteLine(ex.InnerException?.Message);
-            Console.WriteLine(ex.GetBaseException().Message);
-
-            throw;
-        }
         catch
         {
-            await transaction.RollbackAsync(ct);
+            if (transaction is not null) await transaction.RollbackAsync(ct);
             throw;
         }
     }

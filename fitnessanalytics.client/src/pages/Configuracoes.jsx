@@ -1,5 +1,7 @@
 import { useContext } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import AccountData from '../components/layout/AccountData';
 import PageHeading from '../components/layout/PageHeading';
 import { ThemeContext } from '../components/layout/ThemeContext';
 
@@ -14,6 +16,11 @@ export default function Configuracoes() {
     return (
         <div className="page-content">
             <PageHeading title="Configurações" />
+            <AccountData />
+            <section className="section-panel max-w-xl space-y-3">
+                <h2 className="font-semibold">Acesso profissional</h2>
+                <Link to="/profissional" className="button-secondary">Gerenciar vínculos</Link>
+            </section>
             <section className="section-panel max-w-xl">
                 <fieldset>
                     <legend className="font-semibold">Aparência</legend>

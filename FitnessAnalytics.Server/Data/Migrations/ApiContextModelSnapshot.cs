@@ -225,6 +225,10 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("name");
 
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("text")
@@ -233,9 +237,9 @@ namespace FitnessAnalytics.Server.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_exercises");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("OwnerId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_exercises_name");
+                        .HasDatabaseName("ix_exercises_owner_id_name");
 
                     b.ToTable("exercises", (string)null);
                 });
@@ -337,6 +341,89 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasDatabaseName("ix_meal_logs_meal_id_date");
 
                     b.ToTable("meal_logs", (string)null);
+                });
+
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.ProfessionalAudit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int?>("ProfessionalId")
+                        .HasColumnType("integer")
+                        .HasColumnName("professional_id");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("integer")
+                        .HasColumnName("scope");
+
+                    b.HasKey("Id")
+                        .HasName("pk_professional_audits");
+
+                    b.HasIndex("ProfessionalId")
+                        .HasDatabaseName("ix_professional_audits_professional_id");
+
+                    b.HasIndex("OwnerId", "CreatedAt")
+                        .HasDatabaseName("ix_professional_audits_owner_id_created_at");
+
+                    b.ToTable("professional_audits", (string)null);
+                });
+
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.ProfessionalLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("ProfessionalId")
+                        .HasColumnType("integer")
+                        .HasColumnName("professional_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("integer")
+                        .HasColumnName("scope");
+
+                    b.HasKey("Id")
+                        .HasName("pk_professional_links");
+
+                    b.HasIndex("ProfessionalId")
+                        .HasDatabaseName("ix_professional_links_professional_id");
+
+                    b.HasIndex("OwnerId", "ProfessionalId", "Scope")
+                        .IsUnique()
+                        .HasDatabaseName("ix_professional_links_owner_id_professional_id_scope")
+                        .HasFilter("revoked_at IS NULL");
+
+                    b.ToTable("professional_links", "public");
                 });
 
             modelBuilder.Entity("FitnessAnalytics.Server.Models.ProfilePhoto", b =>
@@ -530,6 +617,10 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("phone_number_confirmed");
 
+                    b.Property<Guid?>("ProfessionalCode")
+                        .HasColumnType("uuid")
+                        .HasColumnName("professional_code");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text")
                         .HasColumnName("security_stamp");
@@ -566,6 +657,10 @@ namespace FitnessAnalytics.Server.Data.Migrations
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
                         .HasDatabaseName("ix_users_normalized_user_name");
+
+                    b.HasIndex("ProfessionalCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_professional_code");
 
                     b.ToTable("users", "public");
                 });
@@ -1038,6 +1133,15 @@ namespace FitnessAnalytics.Server.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.Exercise", b =>
+                {
+                    b.HasOne("FitnessAnalytics.Server.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_exercises_users_owner_id");
+                });
+
             modelBuilder.Entity("FitnessAnalytics.Server.Models.Meal", b =>
                 {
                     b.HasOne("FitnessAnalytics.Server.Models.Diet", "Diet")
@@ -1072,6 +1176,45 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasConstraintName("fk_meal_logs_meals_meal_id");
 
                     b.Navigation("Meal");
+                });
+
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.ProfessionalAudit", b =>
+                {
+                    b.HasOne("FitnessAnalytics.Server.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_professional_audits_users_owner_id");
+
+                    b.HasOne("FitnessAnalytics.Server.Models.User", "Professional")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_professional_audits_users_professional_id");
+
+                    b.Navigation("Professional");
+                });
+
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.ProfessionalLink", b =>
+                {
+                    b.HasOne("FitnessAnalytics.Server.Models.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_professional_links_users_owner_id");
+
+                    b.HasOne("FitnessAnalytics.Server.Models.User", "Professional")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_professional_links_users_professional_id");
+
+                    b.Navigation("Owner");
+
+                    b.Navigation("Professional");
                 });
 
             modelBuilder.Entity("FitnessAnalytics.Server.Models.ProfilePhoto", b =>

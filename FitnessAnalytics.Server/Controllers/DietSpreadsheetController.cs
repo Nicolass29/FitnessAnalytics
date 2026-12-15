@@ -1,6 +1,7 @@
 using FitnessAnalytics.Server.Dtos.Diet;
 using FitnessAnalytics.Server.Dtos.DietImport;
 using FitnessAnalytics.Server.Middleware;
+using FitnessAnalytics.Server.Models;
 using FitnessAnalytics.Server.Service;
 using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Spreadsheets;
@@ -31,6 +32,8 @@ public class DietSpreadsheetController : ControllerBase
         "ModeloDieta.xlsx");
 
     [HttpPost("import/preview")]
+    [HttpPost("/api/professional/{linkId:guid}/diet/import/preview")]
+    [DelegatedImport(ProfessionalScope.Diet)]
     [EnableRateLimiting(RequestLimits.Imports)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
@@ -56,6 +59,8 @@ public class DietSpreadsheetController : ControllerBase
     }
 
     [HttpPost]
+    [HttpPost("/api/professional/{linkId:guid}/diet/import")]
+    [DelegatedImport(ProfessionalScope.Diet, write: true)]
     [EnableRateLimiting(RequestLimits.Imports)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]

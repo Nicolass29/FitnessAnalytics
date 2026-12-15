@@ -609,6 +609,54 @@ public sealed class AuthenticationTests
         Assert.Equal("leanMassKg", Assert.Single(measured.EstimatedFields));
     }
 
+    [Fact]
+    public async Task Professional_invites_are_bound_to_the_recipient_scope_and_revocation()
+    {
+        var testId = Guid.NewGuid().ToString("N");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, testId);
+        });
+        var options = new WebApplicationFactoryClientOptions { BaseAddress = Origin };
+        using var owner = factory.CreateClient(options);
+        using var professional = factory.CreateClient(options);
+        using var outsider = factory.CreateClient(options);
+
+        async Task Authenticate(HttpClient client, string prefix)
+        {
+            await AddCsrfAsync(client);
+            var credentials = new { name = prefix, email = $"{prefix}-{testId}@example.test",
+                password = "Senha-Perfil123!", adultConfirmed = true };
+            Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/auth/register", credentials)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/login", credentials)).StatusCode);
+            SetCsrf(client, (await client.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
+        }
+
+        await Authenticate(owner, "Titular");
+        await Authenticate(professional, "Profissional");
+        await Authenticate(outsider, "Visitante");
+
+        using var codeResponse = await professional.PostAsync("/api/professional/code", null);
+        var code = (await codeResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync("/api/professional/invite", new { code, scope = 1 })).StatusCode);
+        var memberships = await owner.GetFromJsonAsync<JsonElement>("/api/professional");
+        var link = memberships.GetProperty("links")[0].GetProperty("id").GetGuid();
+        var path = $"/api/professional/{link}";
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.PostAsync(path + "/accept", null)).StatusCode);
+
+        using var pendingFile = UploadForm([], "dieta.xlsx");
+        Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/diet/import/preview", pendingFile)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await professional.PostAsync(path + "/accept", null)).StatusCode);
+        using var wrongScopeFile = UploadForm([], "treino.xlsx");
+        Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/workout/import/preview", wrongScopeFile)).StatusCode);
+        using var allowedFile = UploadForm([], "dieta.xlsx");
+        Assert.Equal(HttpStatusCode.BadRequest, (await professional.PostAsync(path + "/diet/import/preview", allowedFile)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(path)).StatusCode);
+        using var revokedFile = UploadForm([], "dieta.xlsx");
+        Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/diet/import/preview", revokedFile)).StatusCode);
+    }
+
     private static async Task AddCsrfAsync(HttpClient client)
     {
         var csrf = await client.GetFromJsonAsync<Csrf>("/api/auth/csrf");

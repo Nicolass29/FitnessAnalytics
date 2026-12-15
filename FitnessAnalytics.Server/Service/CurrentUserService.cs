@@ -11,6 +11,9 @@ public sealed class CurrentUserService(IHttpContextAccessor http) : ICurrentUser
 {
     public Task<int> GetUserIdAsync(CancellationToken ct)
     {
+        if (http.HttpContext?.Items[FitnessAnalytics.Server.Middleware.DelegatedImportFilter.OwnerKey] is int ownerId)
+            return Task.FromResult(ownerId);
+
         var id = http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
         return Task.FromResult(int.Parse(id ?? throw new InvalidOperationException("Sessão sem usuário.")));
     }

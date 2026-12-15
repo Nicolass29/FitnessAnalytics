@@ -26,6 +26,7 @@ public class User : IdentityUser<int>
     public string? AvatarUrl { get; set; }
     public DateOnly? BirthDate { get; set; }
     public DateTime? AdultConfirmedAt { get; set; }
+    public Guid? ProfessionalCode { get; set; }
     public Sex? Sex { get; set; }
     public decimal? HeightM { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -152,6 +153,7 @@ public class MealLog
 public class Exercise
 {
     public int Id { get; set; }
+    public int? OwnerId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? MuscleGroup { get; set; }
     public string Type { get; set; } = "Strength";

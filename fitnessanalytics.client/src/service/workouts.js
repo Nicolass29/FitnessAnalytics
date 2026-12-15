@@ -35,10 +35,10 @@ async function uploadWorkout(path, file) {
     return data;
 }
 
-export function previewWorkoutImport(file) {
-    return uploadWorkout('/api/workouts/import/preview', file);
+export function previewWorkoutImport(file, linkId) {
+    return uploadWorkout(linkId ? `/api/professional/${linkId}/workout/import/preview` : '/api/workouts/import/preview', file);
 }
 
-export function importWorkouts(file) {
-    return uploadWorkout('/api/workouts/import', file);
+export function importWorkouts(file, linkId) {
+    return uploadWorkout(linkId ? `/api/professional/${linkId}/workout/import` : '/api/workouts/import', file);
 }

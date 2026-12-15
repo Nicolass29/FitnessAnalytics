@@ -13,7 +13,7 @@ const actions = {
 
 const primaryClass = 'button-primary';
 
-export default function ImportTraining({ onImported }) {
+export default function ImportTraining({ onImported, linkId }) {
     const inputId = useId();
     const inputRef = useRef(null);
     const [file, setFile] = useState(null);
@@ -60,7 +60,7 @@ export default function ImportTraining({ onImported }) {
         setError('');
         setRowErrors([]);
         try {
-            const result = await previewWorkoutImport(file);
+            const result = await previewWorkoutImport(file, linkId);
             setPreview(result);
             setRowErrors(result.errors ?? []);
         } catch (previewError) {
@@ -76,7 +76,7 @@ export default function ImportTraining({ onImported }) {
         setError('');
         setRowErrors([]);
         try {
-            const result = await importWorkouts(file);
+            const result = await importWorkouts(file, linkId);
             selectFile(null);
             onImported(result.message || 'Treino importado. Confira sua sequência de exercícios.');
         } catch (importError) {

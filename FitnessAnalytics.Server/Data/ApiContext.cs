@@ -1,4 +1,4 @@
-﻿using FitnessAnalytics.Server.Models;
+using FitnessAnalytics.Server.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.AspNetCore.Identity;
@@ -13,6 +13,8 @@ namespace FitnessAnalytics.Server.Data
         }
 
         public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
+        public DbSet<ProfessionalLink> ProfessionalLinks => Set<ProfessionalLink>();
+        public DbSet<ProfessionalAudit> ProfessionalAudits => Set<ProfessionalAudit>();
         public DbSet<ProfilePhoto> ProfilePhotos => Set<ProfilePhoto>();
         public DbSet<BodyEvaluation> BodyEvaluations => Set<BodyEvaluation>();
 
@@ -49,6 +51,7 @@ namespace FitnessAnalytics.Server.Data
                 e.Property(x => x.ContactEmail).HasMaxLength(200);
                 e.Property(x => x.FitnessGoal).HasMaxLength(20);
                 e.Property(x => x.OnboardingCompleted).HasDefaultValue(false);
+                e.HasIndex(x => x.ProfessionalCode).IsUnique();
                 e.Property(x => x.AvatarUrl).HasMaxLength(2048);
                 e.Property(x => x.Email).HasMaxLength(200).IsRequired();
                 e.HasIndex(x => x.Email).IsUnique();
@@ -60,6 +63,24 @@ namespace FitnessAnalytics.Server.Data
                         sex => sex.ToString().ToLowerInvariant(),
                         value => Enum.Parse<Sex>(value, true)))
                     .HasMaxLength(10);
+            });
+
+            modelBuilder.Entity<ProfessionalLink>(e =>
+            {
+                e.ToTable("professional_links", "public");
+                e.HasOne(link => link.Owner).WithMany().HasForeignKey(link => link.OwnerId);
+                e.HasOne(link => link.Professional).WithMany().HasForeignKey(link => link.ProfessionalId);
+                e.Property(link => link.RevokedAt).IsConcurrencyToken();
+                e.HasIndex(link => new { link.OwnerId, link.ProfessionalId, link.Scope })
+                    .IsUnique().HasFilter("revoked_at IS NULL");
+            });
+
+            modelBuilder.Entity<ProfessionalAudit>(e =>
+            {
+                e.HasOne<User>().WithMany().HasForeignKey(entry => entry.OwnerId);
+                e.HasOne(entry => entry.Professional).WithMany().HasForeignKey(entry => entry.ProfessionalId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(entry => new { entry.OwnerId, entry.CreatedAt });
             });
 
             modelBuilder.Entity<ProfilePhoto>(e =>
@@ -136,7 +157,8 @@ namespace FitnessAnalytics.Server.Data
             modelBuilder.Entity<Exercise>(e =>
             {
                 e.Property(x => x.Name).HasMaxLength(120).IsRequired();
-                e.HasIndex(x => x.Name).IsUnique();
+                e.HasIndex(x => new { x.OwnerId, x.Name }).IsUnique();
+                e.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
                 e.Property(x => x.MuscleGroup).HasMaxLength(60);
             });
 

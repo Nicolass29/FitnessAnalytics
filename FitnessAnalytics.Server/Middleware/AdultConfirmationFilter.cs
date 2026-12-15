@@ -29,7 +29,15 @@ public sealed class AdultConfirmationFilter(ApiContext db) : IAsyncResourceFilte
             return;
         }
 
-        if (await db.Users.AnyAsync(user => user.Id == userId && user.AdultConfirmedAt != null, http.RequestAborted))
+        var account = await db.Users.Where(user => user.Id == userId)
+            .Select(user => new { user.AdultConfirmedAt }).SingleOrDefaultAsync(http.RequestAborted);
+        if (account is null)
+        {
+            context.Result = new UnauthorizedObjectResult(new { message = "Entre para continuar." });
+            return;
+        }
+
+        if (account.AdultConfirmedAt.HasValue)
         {
             await next();
             return;

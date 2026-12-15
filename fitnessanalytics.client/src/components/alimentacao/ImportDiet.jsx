@@ -6,7 +6,7 @@ import { getApiError } from '../../service/Api';
 import { downloadDietTemplate, previewDietImport } from '../../service/nutrition';
 import { downloadPdfTemplate } from '../../service/pdfTemplates';
 
-export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
+export default function ImportDiet({ onImport, disabled, hasActiveDiet, linkId }) {
     const { hash } = useLocation();
     const sectionRef = useRef(null);
     const inputRef = useRef(null);
@@ -59,7 +59,7 @@ export default function ImportDiet({ onImport, disabled, hasActiveDiet }) {
         setError(null);
         setPreview(null);
         try {
-            setPreview(await previewDietImport(file));
+            setPreview(await previewDietImport(file, linkId));
         } catch (error) {
             setError(getApiError(error, 'Não foi possível validar o arquivo.'));
         } finally {

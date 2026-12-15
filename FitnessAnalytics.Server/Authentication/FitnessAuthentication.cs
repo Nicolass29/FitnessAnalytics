@@ -1,4 +1,4 @@
-﻿using FitnessAnalytics.Server.Data;
+using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Models;
 using FitnessAnalytics.Server.Services;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -51,6 +51,12 @@ public static class FitnessAuthentication
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = false;
+            options.Events.OnSigningIn = context =>
+            {
+                if (context.Properties.GetString("ritmado_signed_in_at") is null)
+                    context.Properties.SetString("ritmado_signed_in_at", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Task.CompletedTask;
+            };
             if (pilot.Enabled)
             {
                 options.Events.OnValidatePrincipal = async context =>

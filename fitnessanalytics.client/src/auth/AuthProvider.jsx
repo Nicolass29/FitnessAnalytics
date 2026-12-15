@@ -107,6 +107,12 @@ export function AuthProvider({ children }) {
         if (redirectUrl) window.location.assign(redirectUrl);
     }
 
+    async function deleteAccount(confirmation) {
+        await api.delete('/api/users/me', { data: { confirmation } });
+        updateSession(anonymousSession);
+        navigate('/', { replace: true });
+    }
+
     function retry() {
         updateSession({ status: 'loading' });
         return checkSession().catch(() => {});
@@ -118,5 +124,5 @@ export function AuthProvider({ children }) {
             : current);
     }, []);
 
-    return <AuthContext.Provider value={{ ...session, providers, login, register, logout, retry, updateUser }}>{children}</AuthContext.Provider>;
+    return <AuthContext.Provider value={{ ...session, providers, login, register, logout, deleteAccount, retry, updateUser }}>{children}</AuthContext.Provider>;
 }

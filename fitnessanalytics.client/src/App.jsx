@@ -20,6 +20,7 @@ const privateRoutes = [
         title: 'Importar minha ficha',
         Page: lazy(() => import('./pages/Treinos').then(({ ImportarFicha }) => ({ default: ImportarFicha })))
     },
+    { path: '/profissional', title: 'Acesso profissional', Page: lazy(() => import('./pages/Profissional')) },
     { path: '/perfil', title: 'Meu perfil', Page: lazy(() => import('./pages/Perfil')) },
     { path: '/configuracoes', title: 'Configurações', Page: lazy(() => import('./pages/Configuracoes')) }
 ];

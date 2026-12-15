@@ -9,6 +9,7 @@ internal static class RequestLimits
 {
     internal const string Authentication = "authentication";
     internal const string Imports = "spreadsheet-imports";
+    internal const string AccountData = "account-data";
 
     internal static void AddFitnessRequestLimits(this IServiceCollection services)
     {
@@ -27,6 +28,8 @@ internal static class RequestLimits
 
             options.AddPolicy(Authentication, context => PerMinute(
                 context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown", 30));
+            options.AddPolicy(AccountData, context => PerMinute(
+                context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown", 15));
             options.AddPolicy(Imports, context => PerMinute(
                 context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown", 12));
         });

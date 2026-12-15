@@ -2,6 +2,7 @@
 using FitnessAnalytics.Server.Dtos.Workouts.Import;
 using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Middleware;
+using FitnessAnalytics.Server.Models;
 using FitnessAnalytics.Server.Spreadsheets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,8 @@ public class WorkoutImportController : ControllerBase
     }
 
     [HttpPost("preview")]
+    [HttpPost("/api/professional/{linkId:guid}/workout/import/preview")]
+    [DelegatedImport(ProfessionalScope.Workout)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(11 * 1024 * 1024)]
     public async Task<ActionResult<WorkoutImportPreviewResponse>> Preview(
@@ -58,6 +61,8 @@ public class WorkoutImportController : ControllerBase
     }
 
     [HttpPost]
+    [HttpPost("/api/professional/{linkId:guid}/workout/import")]
+    [DelegatedImport(ProfessionalScope.Workout, write: true)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(11 * 1024 * 1024)]
     public async Task<ActionResult<WorkoutImportResultResponse>> Import(
@@ -93,18 +98,8 @@ public class WorkoutImportController : ControllerBase
         {
             return BadRequest("O arquivo possui um formato de dados inválido.");
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException)
         {
-            Console.WriteLine("ERRO AO SALVAR IMPORTAÇÃO:");
-            Console.WriteLine(ex.ToString());
-
-            if (ex.InnerException is Npgsql.PostgresException pgEx)
-            {
-                Console.WriteLine($"Código PostgreSQL: {pgEx.SqlState}");
-                Console.WriteLine($"Restrição: {pgEx.ConstraintName}");
-                Console.WriteLine($"Detalhes: {pgEx.MessageText}");
-            }
-
             return Conflict(
                 "Não foi possível salvar a importação. Verifique os dados e tente novamente."
             );

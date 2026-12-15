@@ -1,5 +1,11 @@
-﻿using FitnessAnalytics.Server.Dtos.Users;
+using FitnessAnalytics.Server.Dtos.Users;
 using FitnessAnalytics.Server.Services;
+using FitnessAnalytics.Server.Service;
+using FitnessAnalytics.Server.Models;
+using FitnessAnalytics.Server.Middleware;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,6 +47,33 @@ public class UsersController : ControllerBase
         var profile = await _userService.UpdateProfileAsync(request, ct);
         return Ok(profile);
     }
+    [HttpGet("me/export")]
+    [EnableRateLimiting(RequestLimits.AccountData)]
+    public async Task<IActionResult> Export([FromServices] AccountDataService data, CancellationToken ct) =>
+        File(await data.ExportAsync(ct), "application/zip", "ritmado-meus-dados.zip");
+
+    [HttpDelete("me")]
+    [EnableRateLimiting(RequestLimits.AccountData)]
+    public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountRequest request,
+        [FromServices] AccountDataService data, [FromServices] SignInManager<User> signIn, CancellationToken ct)
+    {
+        if (!string.Equals(request.Confirmation, "EXCLUIR", StringComparison.Ordinal))
+            return BadRequest(new { message = "Digite EXCLUIR para confirmar a exclusão da conta." });
+
+        var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        if (!long.TryParse(session.Properties?.GetString("ritmado_signed_in_at"), out var issuedAt) ||
+            issuedAt < DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds())
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Saia e entre novamente para confirmar sua identidade antes de excluir a conta.",
+                code = "recent_login_required"
+            });
+
+        await data.DeleteAsync(ct);
+        await signIn.SignOutAsync();
+        return NoContent();
+    }
+
     [HttpGet("me/photo")]
     public async Task<IActionResult> GetPhoto(CancellationToken ct)
     {
@@ -66,3 +99,5 @@ public class UsersController : ControllerBase
         }
     }
 }
+
+public sealed record DeleteAccountRequest(string Confirmation);

@@ -104,6 +104,7 @@ namespace FitnessAnalytics.Server
             builder.Services.AddScoped<IdentityRegistration>();
             builder.Services.AddScoped<IUserService, UserService>();
             builder.Services.AddScoped<ProfilePhotoService>();
+            builder.Services.AddScoped<FitnessAnalytics.Server.Service.AccountDataService>();
             builder.Services.AddScoped<IEvaluationService, EvaluationService>();
             builder.Services.AddScoped<IDietService, DietService>();
             builder.Services.AddScoped<IBodyAnalysisService, BodyAnalysisService>();
