@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import MainLayout from '../components/layout/MainLayout';
 import { useAuth } from './useAuth';
 
-export default function ProtectedRoute({ guestsOnly = false }) {
+export default function ProtectedRoute({ guestsOnly = false, adultConfirmation = false }) {
     const auth = useAuth();
     const location = useLocation();
 
@@ -35,5 +35,13 @@ export default function ProtectedRoute({ guestsOnly = false }) {
         return <Navigate replace to="/login" state={{ from: location.pathname + location.search + location.hash }} />;
     }
 
-    return <MainLayout showNavigation={!guestsOnly}><Outlet /></MainLayout>;
+    const from = location.pathname + location.search + location.hash;
+    if (adultConfirmation && auth.user?.adultConfirmed) {
+        return <Navigate replace to={location.state?.from || '/dashboard'} />;
+    }
+    if (!guestsOnly && !adultConfirmation && !auth.user?.adultConfirmed) {
+        return <Navigate replace to="/confirmar-idade" state={{ from }} />;
+    }
+
+    return <MainLayout showNavigation={!guestsOnly && !adultConfirmation}><Outlet /></MainLayout>;
 }

@@ -21,7 +21,7 @@ export default function SetupChecklist({ noDiet }) {
                     <p className="mt-1 text-sm text-slate-400">
                         {user.onboardingCompleted
                             ? 'Escolha o que quer configurar agora. Você pode voltar depois.'
-                            : 'Complete o perfil para liberar as importações. Faça as outras etapas quando precisar.'}
+                            : 'Escolha por onde começar. Você pode preencher o perfil e importar arquivos quando precisar.'}
                     </p>
                 </div>
                 <Link to={nextStep.to} className="button-primary">{nextStep.title}</Link>

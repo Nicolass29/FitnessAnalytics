@@ -1,4 +1,4 @@
-﻿using FitnessAnalytics.Server.Dtos.Diet;
+using FitnessAnalytics.Server.Dtos.Diet;
 using FitnessAnalytics.Server.Dtos.DietImport;
 using FitnessAnalytics.Server.Middleware;
 using FitnessAnalytics.Server.Service;
@@ -32,7 +32,6 @@ public class DietSpreadsheetController : ControllerBase
 
     [HttpPost("import/preview")]
     [EnableRateLimiting(RequestLimits.Imports)]
-    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public ActionResult<DietImportPreviewResponse> PreviewImport(IFormFile file, CancellationToken ct)
@@ -58,7 +57,6 @@ public class DietSpreadsheetController : ControllerBase
 
     [HttpPost]
     [EnableRateLimiting(RequestLimits.Imports)]
-    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<DietResponse>> Import(IFormFile file, CancellationToken ct)

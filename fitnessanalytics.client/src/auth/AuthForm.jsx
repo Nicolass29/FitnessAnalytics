@@ -48,7 +48,7 @@ export default function AuthForm({ registration = false }) {
         setSubmitting(true);
         try {
             if (registration) {
-                await register({ name, email, password });
+                await register({ name, email, password, adultConfirmed: fields.has('adultConfirmed') });
                 navigate('/login', { replace: true, state: { from, email } });
             } else {
                 await login({ email, password });
@@ -103,6 +103,12 @@ export default function AuthForm({ registration = false }) {
                                 Confirmar senha
                                 <input className={fieldClass} type="password" name="confirmation"
                                     autoComplete="new-password" maxLength={128} required />
+                            </label>
+                        )}
+                        {registration && (
+                            <label className="flex items-start gap-3 text-sm">
+                                <input type="checkbox" name="adultConfirmed" required className="mt-0.5 size-5 shrink-0 accent-accent" />
+                                Declaro que tenho 18 anos ou mais.
                             </label>
                         )}
                         <button type="submit" className="button-primary w-full">

@@ -1,9 +1,8 @@
-﻿using FitnessAnalytics.Server.Data;
+using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.Users;
 using FitnessAnalytics.Server.Exceptions;
 using FitnessAnalytics.Server.Models;
 using Microsoft.EntityFrameworkCore;
-using FitnessAnalytics.Server.Helpers;
 using Npgsql;
 
 namespace FitnessAnalytics.Server.Services;
@@ -30,7 +29,7 @@ public class UserService : IUserService
             ?? throw new NotFoundException("Usuário não encontrado.");
 
         var weight = await LatestEvaluations(userId).Select(e => (decimal?)e.WeightKg).FirstOrDefaultAsync(ct);
-        return ToResponse(user, weight);
+        return ToResponse(user, weight, await GetLastRecordedAgeAsync(userId, ct));
     }
 
     public async Task<UserResponse> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct)
@@ -42,7 +41,6 @@ public class UserService : IUserService
             ?? throw new NotFoundException("Usuário não encontrado.");
 
         user.Name = request.Name.Trim();
-        user.BirthDate = request.BirthDate;
         user.Sex = NormalizeSex(request.Sex);
         user.HeightM = request.HeightM;
 
@@ -64,7 +62,7 @@ public class UserService : IUserService
             latest.WeightKg = weight;
             latest.Bmi = EvaluationService.CalculateBmi(weight, user.HeightM);
         }
-        user.OnboardingCompleted = user.HasCompleteOnboarding(latest?.WeightKg, today);
+        user.OnboardingCompleted = true;
 
         try
         {
@@ -79,11 +77,14 @@ public class UserService : IUserService
             throw new ConflictException("Uma medida foi salva ao mesmo tempo. Recarregue o perfil e tente novamente.");
         }
 
-        return ToResponse(user, latest?.WeightKg);
+        return ToResponse(user, latest?.WeightKg, await GetLastRecordedAgeAsync(userId, ct));
     }
 
     private IOrderedQueryable<BodyEvaluation> LatestEvaluations(int userId) =>
         _db.BodyEvaluations.Where(e => e.UserId == userId).OrderByDescending(e => e.Date);
+
+    private Task<int?> GetLastRecordedAgeAsync(int userId, CancellationToken ct) =>
+        LatestEvaluations(userId).Where(e => e.AgeYears != null).Select(e => e.AgeYears).FirstOrDefaultAsync(ct);
 
     private static Sex? NormalizeSex(string? sex)
     {
@@ -98,21 +99,19 @@ public class UserService : IUserService
     }
 
     // Converte a entidade do banco no DTO que a API devolve
-    private static UserResponse ToResponse(User user, decimal? weight) => new()
+    private static UserResponse ToResponse(User user, decimal? weight, int? age) => new()
     {
         Id = user.Id,
         Name = user.Name,
         Email = user.Email!,
-        BirthDate = user.BirthDate,
-        Age = AgeCalculator.FromBirthDate(user.BirthDate),
+        Age = age,
         Sex = user.Sex?.ToString().ToLowerInvariant(),
         HeightM = user.HeightM,
         WeightKg = weight,
         CanEditContactEmail = true,
         ContactEmail = user.GetContactEmail(),
         FitnessGoal = user.FitnessGoal,
-        OnboardingCompleted = user.HasCompleteOnboarding(weight, DateOnly.FromDateTime(DateTime.Today)),
-        ProfileComplete = User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, DateOnly.FromDateTime(DateTime.Today)),
+        OnboardingCompleted = user.OnboardingCompleted,
         CreatedAt = user.CreatedAt
     };
 }

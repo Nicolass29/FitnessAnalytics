@@ -1,4 +1,4 @@
-﻿
+
 using FitnessAnalytics.Server.Dtos.Workouts.Import;
 using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Middleware;
@@ -23,7 +23,6 @@ public class WorkoutImportController : ControllerBase
     }
 
     [HttpPost("preview")]
-    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(11 * 1024 * 1024)]
     public async Task<ActionResult<WorkoutImportPreviewResponse>> Preview(
@@ -59,7 +58,6 @@ public class WorkoutImportController : ControllerBase
     }
 
     [HttpPost]
-    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(11 * 1024 * 1024)]
     public async Task<ActionResult<WorkoutImportResultResponse>> Import(

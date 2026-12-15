@@ -193,7 +193,7 @@ public class EvaluationService : IEvaluationService
     private Task<EvaluationProfile?> GetProfileAsync(int userId, CancellationToken ct) =>
         _db.Users
             .Where(u => u.Id == userId)
-            .Select(u => new EvaluationProfile(u.BirthDate, u.Sex, u.HeightM))
+            .Select(u => new EvaluationProfile(u.Sex, u.HeightM))
             .FirstOrDefaultAsync(ct);
 
     internal static decimal? CalculateBmi(decimal weightKg, decimal? heightM)
@@ -209,6 +209,8 @@ public class EvaluationService : IEvaluationService
 
     private static void ApplyRequest(BodyEvaluation evaluation, SaveEvaluationRequest request, decimal? heightM)
     {
+        if (request.AgeYearsProvided || evaluation.Date != request.Date)
+            evaluation.AgeYears = request.AgeYears;
         evaluation.Date = request.Date!.Value;
         evaluation.WeightKg = request.WeightKg!.Value;
         evaluation.BodyFatPct = request.BodyFatPct;
@@ -267,6 +269,7 @@ public class EvaluationService : IEvaluationService
         {
             Id = e.Id,
             IsProfileWeightOnly = e.IsProfileWeightOnly,
+            AgeYears = e.AgeYears,
             Date = e.Date,
             WeightKg = e.WeightKg,
             BodyFatPct = composition.FatPercent,

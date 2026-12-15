@@ -2,7 +2,7 @@ using FitnessAnalytics.Server.Models;
 
 namespace FitnessAnalytics.Server.Helpers;
 
-internal sealed record EvaluationProfile(DateOnly? BirthDate, Sex? Sex, decimal? HeightM);
+internal sealed record EvaluationProfile(Sex? Sex, decimal? HeightM);
 
 internal sealed record BodyComposition(decimal? FatPercent, decimal? LeanMass, decimal? FatMass, int? BasalMetabolism)
 {
@@ -10,7 +10,7 @@ internal sealed record BodyComposition(decimal? FatPercent, decimal? LeanMass, d
     {
         var weight = assessment.WeightKg;
         var heightCm = profile?.HeightM * 100m;
-        var age = AgeAt(profile?.BirthDate, assessment.Date);
+        var age = assessment.AgeYears;
         var sex = profile?.Sex;
         var fatPercent = assessment.BodyFatPct;
         var leanMass = assessment.LeanMassKg;
@@ -59,13 +59,6 @@ internal sealed record BodyComposition(decimal? FatPercent, decimal? LeanMass, d
             _ => null
         };
         return estimate is decimal value ? (int)Math.Round(Math.Max(800m, value), MidpointRounding.AwayFromZero) : null;
-    }
-
-    private static int? AgeAt(DateOnly? birthDate, DateOnly date)
-    {
-        if (birthDate is not DateOnly birth || birth > date) return null;
-        var age = date.Year - birth.Year;
-        return birth > date.AddYears(-age) ? age - 1 : age;
     }
 
     private static decimal? Round(decimal? value) =>

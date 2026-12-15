@@ -6,6 +6,7 @@ import { formatEvaluationDate, formatMeasurement } from './format';
 import { circumferences } from './circumferences';
 
 const fields = [
+    { key: 'ageYears', label: 'Idade na avaliação', unit: 'anos' },
     { key: 'weightKg', label: 'Peso corporal', unit: 'kg' },
     { key: 'bodyFatPct', label: 'Gordura corporal', unit: '%' },
     { key: 'leanMassKg', label: 'Massa magra', unit: 'kg' },

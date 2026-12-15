@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, FileUp, Pencil, Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { useImportProgress } from '../auth/useImportProgress';
 import { getApiError } from '../service/Api';
@@ -102,12 +101,6 @@ export default function Peso() {
                 }
             />
 
-            {!user.onboardingCompleted && (
-                <p className="section-panel text-sm text-slate-400">
-                    Complete seu perfil para importar avaliações e calcular os indicadores.{' '}
-                    <Link to="/perfil" className="font-semibold text-accent underline">Completar perfil</Link>
-                </p>
-            )}
             <ImportSuccess message={importNotice} />
             {notice && <p role="status" className="rounded-lg bg-success-soft p-3 text-sm text-success">{notice}</p>}
 

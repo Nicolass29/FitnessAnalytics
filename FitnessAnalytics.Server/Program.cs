@@ -117,6 +117,7 @@ namespace FitnessAnalytics.Server
             builder.Services.AddControllersWithViews(options =>
             {
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+                options.Filters.Add<AdultConfirmationFilter>();
                 options.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
             });
             builder.Services.AddEndpointsApiExplorer();

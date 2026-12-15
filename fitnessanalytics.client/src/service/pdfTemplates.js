@@ -4,9 +4,9 @@ const templates = {
         filename: 'Modelo_Avaliacoes.pdf',
         pages: [{
             title: 'Peso e medidas',
-            hint: 'Preencha a data (DD/MM/AAAA) e o peso. As demais medidas são opcionais.',
-            headers: ['Data', 'Peso (kg)', 'Gordura corporal (%)', 'Massa muscular (kg)', 'Cintura (cm)', 'IMC', 'Metabolismo basal (kcal)'],
-            widths: [100, 72, 105, 110, 92, 55, 145],
+            hint: 'Preencha a data (DD/MM/AAAA) e o peso. Idade e demais medidas são opcionais.',
+            headers: ['Data', 'Peso (kg)', 'Gordura corporal (%)', 'Massa muscular (kg)', 'Cintura (cm)', 'IMC', 'Metabolismo basal (kcal)', 'Idade (anos)'],
+            widths: [100, 72, 105, 110, 92, 55, 145, 85],
             rows: 12,
         }],
     },

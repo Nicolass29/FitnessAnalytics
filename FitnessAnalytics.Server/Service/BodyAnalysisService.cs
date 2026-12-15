@@ -29,7 +29,7 @@ public class BodyAnalysisService : IBodyAnalysisService
         var user = await _db.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.BirthDate, u.Sex, u.HeightM })
+            .Select(u => new { u.Sex, u.HeightM })
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Usuário não encontrado.");
 
@@ -39,7 +39,7 @@ public class BodyAnalysisService : IBodyAnalysisService
             .Where(e => e.UserId == userId)
             .OrderByDescending(e => e.Date)
             .ToListAsync(ct);
-        var profile = new EvaluationProfile(user.BirthDate, user.Sex, user.HeightM);
+        var profile = new EvaluationProfile(user.Sex, user.HeightM);
         var rows = evaluations.Select(e =>
         {
             var composition = BodyComposition.Calculate(e, profile);
@@ -47,14 +47,14 @@ public class BodyAnalysisService : IBodyAnalysisService
                 e.Bmi, composition.BasalMetabolism, e.BasalMetabolism is null);
         }).ToList();
 
-        var age = AgeCalculator.FromBirthDate(user.BirthDate);
+        var age = evaluations.FirstOrDefault()?.AgeYears;
         var sex = user.Sex?.ToString().ToLowerInvariant();
         var isAdult = age is >= 18;
 
         var response = new BodyAnalysisResponse
         {
             Profile = new AnalysisProfile { Age = age, Sex = user.Sex?.ToString().ToLowerInvariant(), HeightM = user.HeightM },
-            MissingProfileFields = GetMissingProfileFields(user.BirthDate, sex, user.HeightM)
+            MissingProfileFields = GetMissingProfileFields(age, sex, user.HeightM)
         };
 
         if (rows.Count == 0)
@@ -316,11 +316,11 @@ public class BodyAnalysisService : IBodyAnalysisService
         return null;
     }
 
-    private static List<string> GetMissingProfileFields(DateOnly? birthDate, string? sex, decimal? heightM)
+    private static List<string> GetMissingProfileFields(int? age, string? sex, decimal? heightM)
     {
         var missing = new List<string>();
 
-        if (birthDate is null) missing.Add("birthDate");
+        if (age is null) missing.Add("ageYears");
         if (string.IsNullOrWhiteSpace(sex)) missing.Add("sex");
         if (heightM is null) missing.Add("heightM");
 

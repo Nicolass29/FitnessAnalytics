@@ -116,6 +116,8 @@ internal static class PdfImport
                 foreach (var table in tables)
                 {
                     var positions = FindColumns(line, table.Headers);
+                    if (positions is null && table == Evaluations)
+                        positions = FindColumns(line, table.Headers[..EvaluationSpreadsheet.RequiredHeaderCount]);
                     if (positions is null)
                         continue;
 

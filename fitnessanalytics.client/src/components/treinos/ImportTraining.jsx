@@ -1,6 +1,5 @@
 import { useId, useRef, useState } from 'react';
 import { FileSpreadsheet, UploadCloud, X } from 'lucide-react';
-import SpreadsheetImportGate from '../layout/SpreadsheetImportGate';
 import ImportTemplateActions from '../layout/ImportTemplateActions';
 import { getApiError } from '../../service/Api';
 import { downloadWorkoutTemplate, importWorkouts, previewWorkoutImport } from '../../service/workouts';
@@ -101,89 +100,87 @@ export default function ImportTraining({ onImported }) {
                 <ImportTemplateActions onDownload={downloadTemplate} disabled={!!busy} />
             </div>
 
-            <SpreadsheetImportGate>
-                <div
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                        event.preventDefault();
-                        if (!busy && event.dataTransfer.files.length) {
-                            inputRef.current.value = '';
-                            selectFile(event.dataTransfer.files[0]);
-                        }
-                    }}
+            <div
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                    event.preventDefault();
+                    if (!busy && event.dataTransfer.files.length) {
+                        inputRef.current.value = '';
+                        selectFile(event.dataTransfer.files[0]);
+                    }
+                }}
+            >
+                <input
+                    ref={inputRef}
+                    id={inputId}
+                    type="file"
+                    accept=".xlsx,.pdf"
+                    aria-label="Escolher treino"
+                    onChange={(event) => selectFile(event.target.files[0])}
+                    disabled={!!busy}
+                    className="peer sr-only"
+                />
+                <label
+                    htmlFor={inputId}
+                    className="upload-surface flex cursor-pointer flex-col items-center gap-2 px-5 py-8 text-center hover:border-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-disabled:cursor-wait"
                 >
-                    <input
-                        ref={inputRef}
-                        id={inputId}
-                        type="file"
-                        accept=".xlsx,.pdf"
-                        aria-label="Escolher treino"
-                        onChange={(event) => selectFile(event.target.files[0])}
+                    <UploadCloud size={28} className="mb-2 text-accent" />
+                    <span className="font-medium text-white">Escolher treino</span>
+                    <span className="text-sm text-slate-400">Selecione ou arraste um Excel ou PDF de até 10 MB</span>
+                </label>
+            </div>
+
+            {file && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2">
+                    <p className="min-w-0 break-all text-sm font-medium text-white">{file.name}</p>
+                    <button
+                        type="button"
+                        onClick={() => selectFile(null)}
                         disabled={!!busy}
-                        className="peer sr-only"
-                    />
-                    <label
-                        htmlFor={inputId}
-                        className="upload-surface flex cursor-pointer flex-col items-center gap-2 px-5 py-8 text-center hover:border-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-disabled:cursor-wait"
+                        aria-label="Remover arquivo de treino"
+                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-700 hover:text-red-400 disabled:opacity-40"
                     >
-                        <UploadCloud size={28} className="mb-2 text-accent" />
-                        <span className="font-medium text-white">Escolher treino</span>
-                        <span className="text-sm text-slate-400">Selecione ou arraste um Excel ou PDF de até 10 MB</span>
-                    </label>
+                        <X size={18} />
+                    </button>
                 </div>
+            )}
 
-                {file && (
-                    <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2">
-                        <p className="min-w-0 break-all text-sm font-medium text-white">{file.name}</p>
-                        <button
-                            type="button"
-                            onClick={() => selectFile(null)}
-                            disabled={!!busy}
-                            aria-label="Remover arquivo de treino"
-                            className="rounded-lg p-2 text-slate-400 hover:bg-slate-700 hover:text-red-400 disabled:opacity-40"
-                        >
-                            <X size={18} />
-                        </button>
-                    </div>
-                )}
-
-                {preview && (
-                    <div className="mt-4 rounded-lg border border-slate-700 bg-slate-800/40 p-4">
-                        <h3 className="font-medium text-white">Prévia da importação</h3>
-                        <p className="mt-1 text-sm text-slate-400">
-                            {preview.totalWorkouts} treinos · {preview.totalExercises} exercícios
-                        </p>
-                        {preview.workouts.map((workout) => (
-                            <details key={workout.name} className="mt-3 text-sm text-slate-300">
-                                <summary className="cursor-pointer text-white">
-                                    {workout.name} · {actions[workout.action] ?? 'Revisar'} · {workout.exerciseCount} exercícios
-                                </summary>
-                                {workout.focus && <p className="ml-4 mt-1">{workout.focus}</p>}
-                                <ul className="ml-4 mt-2 list-disc space-y-1 pl-4">
-                                    {workout.exercises.map((exercise) => (
-                                        <li key={exercise.excelRow}>{exercise.exerciseName} · {exercise.type === 'Cardio'
-                                            ? `${exercise.targetDurationSeconds}s`
-                                            : `${exercise.targetSets} × ${exercise.targetReps}`}</li>
-                                    ))}
-                                </ul>
-                            </details>
-                        ))}
-                    </div>
-                )}
-
-
-                <div className="mt-5 flex flex-wrap justify-end gap-3">
-                    {preview?.isValid ? (
-                        <button type="button" onClick={confirmImport} disabled={!!busy} className={primaryClass}>
-                            <UploadCloud size={17} /> {busy === 'import' ? 'Importando…' : 'Confirmar importação'}
-                        </button>
-                    ) : (
-                        <button type="button" onClick={validateFile} disabled={!file || !!busy} className={primaryClass}>
-                            <FileSpreadsheet size={17} /> {busy === 'preview' ? 'Revisando…' : 'Revisar treino'}
-                        </button>
-                    )}
+            {preview && (
+                <div className="mt-4 rounded-lg border border-slate-700 bg-slate-800/40 p-4">
+                    <h3 className="font-medium text-white">Prévia da importação</h3>
+                    <p className="mt-1 text-sm text-slate-400">
+                        {preview.totalWorkouts} treinos · {preview.totalExercises} exercícios
+                    </p>
+                    {preview.workouts.map((workout) => (
+                        <details key={workout.name} className="mt-3 text-sm text-slate-300">
+                            <summary className="cursor-pointer text-white">
+                                {workout.name} · {actions[workout.action] ?? 'Revisar'} · {workout.exerciseCount} exercícios
+                            </summary>
+                            {workout.focus && <p className="ml-4 mt-1">{workout.focus}</p>}
+                            <ul className="ml-4 mt-2 list-disc space-y-1 pl-4">
+                                {workout.exercises.map((exercise) => (
+                                    <li key={exercise.excelRow}>{exercise.exerciseName} · {exercise.type === 'Cardio'
+                                        ? `${exercise.targetDurationSeconds}s`
+                                        : `${exercise.targetSets} × ${exercise.targetReps}`}</li>
+                                ))}
+                            </ul>
+                        </details>
+                    ))}
                 </div>
-            </SpreadsheetImportGate>
+            )}
+
+
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
+                {preview?.isValid ? (
+                    <button type="button" onClick={confirmImport} disabled={!!busy} className={primaryClass}>
+                        <UploadCloud size={17} /> {busy === 'import' ? 'Importando…' : 'Confirmar importação'}
+                    </button>
+                ) : (
+                    <button type="button" onClick={validateFile} disabled={!file || !!busy} className={primaryClass}>
+                        <FileSpreadsheet size={17} /> {busy === 'preview' ? 'Revisando…' : 'Revisar treino'}
+                    </button>
+                )}
+            </div>
             {(error || rowErrors.length > 0) && (
                 <div role="alert" className="mt-4 space-y-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
                     {error && <p>{error}</p>}

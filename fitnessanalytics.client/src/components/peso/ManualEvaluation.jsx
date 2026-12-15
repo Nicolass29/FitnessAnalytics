@@ -8,6 +8,7 @@ import { circumferences } from './circumferences';
 const fields = [
     { name: 'date', label: 'Data da avaliação', type: 'date', required: true },
     { name: 'weightKg', label: 'Peso (kg)', min: 20, max: 400, required: true },
+    { name: 'ageYears', label: 'Idade na data da avaliação (anos)', min: 0, max: 130, step: 1 },
     { name: 'bodyFatPct', label: 'Gordura corporal (%)', min: 1, max: 75 },
     { name: 'leanMassKg', label: 'Massa magra (kg)', min: 0, max: 400 },
     { name: 'fatMassKg', label: 'Massa gorda (kg)', min: 0, max: 400 },
@@ -113,7 +114,7 @@ export default function EvaluationDialog({ id, today, date = toLocalDate(), onCh
                         </details>
                         <details onInvalidCapture={event => { event.currentTarget.open = true; }} className="rounded-lg border border-slate-700 p-3">
                             <summary className="cursor-pointer font-semibold">Composição corporal</summary>
-                            <p className="mt-1 text-sm text-slate-400">Deixe os campos vazios para calcular estimativas quando houver dados suficientes.</p>
+                            <p className="mt-1 text-sm text-slate-400">Informe a idade na data da avaliação para estimar a taxa metabólica basal. Você pode salvar com os campos opcionais vazios.</p>
                             <div className="mt-3 grid gap-4 sm:grid-cols-2">
                                 {fields.slice(2).map(renderField)}
                                 <label className="block text-sm font-medium text-slate-300">Biotipo para a estimativa de TMB

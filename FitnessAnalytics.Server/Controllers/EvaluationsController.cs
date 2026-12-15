@@ -107,7 +107,6 @@ public class EvaluationsController : ControllerBase
 
     [HttpPost("import/preview")]
     [EnableRateLimiting(RequestLimits.Imports)]
-    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<EvaluationImportPreview>> PreviewImport(IFormFile file, CancellationToken ct)
@@ -131,7 +130,6 @@ public class EvaluationsController : ControllerBase
 
     [HttpPost("import")]
     [EnableRateLimiting(RequestLimits.Imports)]
-    [RequireCompleteProfile]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult> Import(IFormFile file, CancellationToken ct)

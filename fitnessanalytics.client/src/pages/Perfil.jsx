@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { GoogleFeedback, GoogleLink } from '../auth/GoogleAccess';
 import { useAuth } from '../auth/useAuth';
 import { api, getApiError } from '../service/Api';
-import { toLocalDate } from '../service/dates';
 import { fitnessGoals } from '../service/fitnessGoals';
 import { getProfile, updateProfile, uploadProfilePhoto } from '../service/profile';
 import PageHeading from '../components/layout/PageHeading';
@@ -58,15 +57,15 @@ export default function Perfil() {
             const updated = await updateProfile({
                 name: profile.name.trim(),
                 contactEmail: (profile.contactEmail ?? profile.email).trim(),
-                weightKg: Number(profile.weightKg) === savedProfile.weightKg ? undefined : Number(profile.weightKg),
-                birthDate: profile.birthDate || null,
+                weightKg: profile.weightKg == null || profile.weightKg === '' || Number(profile.weightKg) === savedProfile.weightKg
+                    ? undefined : Number(profile.weightKg),
                 sex: profile.sex || null,
                 fitnessGoal: profile.fitnessGoal ?? '',
                 heightM: profile.heightM === '' || profile.heightM === null ? null : Number(profile.heightM),
             });
             setProfile(updated);
             setSavedProfile(updated);
-            updateUser(updated.id, { nome: updated.name, profileComplete: updated.profileComplete, onboardingCompleted: updated.onboardingCompleted });
+            updateUser(updated.id, { nome: updated.name, onboardingCompleted: updated.onboardingCompleted });
             if (firstAccess && updated.onboardingCompleted) {
                 navigate('/dashboard', { replace: true, state: { profileSaved: true } });
                 return;
@@ -137,34 +136,34 @@ export default function Perfil() {
                                 value={profile.contactEmail ?? profile.email} onChange={handleChange} required />
                             <span className="block wrap-anywhere font-normal text-slate-400">Você continua entrando com {profile.email}.</span>
                         </label>
-                        <div className="grid min-w-0 gap-5 sm:col-span-2 sm:grid-cols-2">
-                            <label className="block min-w-0 space-y-2 text-sm font-medium">
-                                <span>Data de nascimento</span>
-                                <input className={fieldClass} type="date" name="birthDate" max={toLocalDate()} value={profile.birthDate ?? ''} onChange={handleChange} required />
-                            </label>
-                            <label className="block min-w-0 space-y-2 text-sm font-medium">
-                                <span>Sexo</span>
-                                <select className={fieldClass} name="sex" value={profile.sex ?? ''} onChange={handleChange} required>
-                                    <option value="">Selecione</option>
-                                    <option value="female">Feminino</option>
-                                    <option value="male">Masculino</option>
-                                    <option value="other">Outro</option>
-                                </select>
-                            </label>
-                        </div>
-                        <label className="block min-w-0 space-y-2 text-sm font-medium">
-                            <span>Altura (m)</span>
-                            <input className={fieldClass} type="number" name="heightM" value={profile.heightM ?? ''} onChange={handleChange} min="0.50" max="2.80" step="0.01" required />
-                        </label>
+                        <details onInvalidCapture={event => { event.currentTarget.open = true; }} className="rounded-xl border border-slate-700 p-3 sm:col-span-2">
+                            <summary className="cursor-pointer text-sm font-semibold">Dados para estimativas corporais (opcionais)</summary>
+                            <p className="mt-2 text-sm text-slate-400">Sexo e altura são usados nas fórmulas. A idade pode ser informada na avaliação.</p>
+                            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                                <label className="block min-w-0 space-y-2 text-sm font-medium">
+                                    <span>Sexo</span>
+                                    <select className={fieldClass} name="sex" value={profile.sex ?? ''} onChange={handleChange}>
+                                        <option value="">Prefiro não informar</option>
+                                        <option value="female">Feminino</option>
+                                        <option value="male">Masculino</option>
+                                        <option value="other">Outro</option>
+                                    </select>
+                                </label>
+                                <label className="block min-w-0 space-y-2 text-sm font-medium">
+                                    <span>Altura (m)</span>
+                                    <input className={fieldClass} type="number" name="heightM" value={profile.heightM ?? ''} onChange={handleChange} min="0.50" max="2.80" step="0.01" />
+                                </label>
+                            </div>
+                        </details>
                         <label className="block min-w-0 space-y-2 text-sm font-medium">
                             <span>Peso atual (kg)</span>
                             <input className={fieldClass} type="number" name="weightKg" value={profile.weightKg ?? ''} onChange={handleChange}
-                                min="20" max="400" step="0.01" required />
+                                min="20" max="400" step="0.01" />
                         </label>
                         <label className="block min-w-0 space-y-2 text-sm font-medium sm:col-span-2">
                             <span>Qual é seu objetivo?</span>
                             <select className={fieldClass} name="fitnessGoal" value={profile.fitnessGoal ?? ''} onChange={handleChange}
-                                aria-describedby="fitness-goal-help" required>
+                                aria-describedby="fitness-goal-help">
                                 <option value="">Selecione seu objetivo</option>
                                 {Object.entries(fitnessGoals).map(([value, goal]) => (
                                     <option key={value} value={value}>{goal.label}</option>

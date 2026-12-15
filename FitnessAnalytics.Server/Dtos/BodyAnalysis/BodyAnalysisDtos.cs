@@ -1,4 +1,4 @@
-﻿namespace FitnessAnalytics.Server.Dtos.BodyAnalysis;
+namespace FitnessAnalytics.Server.Dtos.BodyAnalysis;
 
 public class BodyAnalysisResponse
 {
@@ -16,7 +16,7 @@ public class BodyAnalysisResponse
     // Interpretação geral, na ordem em que deve ser exibida
     public List<Insight> Insights { get; set; } = new();
 
-    // Dados do perfil que faltam e limitam a análise: birthDate, sex, heightM
+    // Campos opcionais que faltam para as estimativas: ageYears, sex e heightM.
     public List<string> MissingProfileFields { get; set; } = new();
 }
 

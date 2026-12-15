@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { FileSpreadsheet, UploadCloud } from 'lucide-react';
 import ImportTemplateActions from '../layout/ImportTemplateActions';
-import SpreadsheetImportGate from '../layout/SpreadsheetImportGate';
 import { getApiError } from '../../service/Api';
 import { downloadEvaluationTemplate, uploadEvaluationSpreadsheet } from '../../service/body';
 import { downloadPdfTemplate } from '../../service/pdfTemplates';
@@ -70,53 +69,51 @@ export default function ImportExcel({ onImported }) {
                 <ImportTemplateActions onDownload={handleDownload} disabled={Boolean(action)} />
             </div>
 
-            <SpreadsheetImportGate>
-                <div className="flex flex-wrap items-center gap-3">
-                    <button type="button" onClick={() => input.current.click()} disabled={Boolean(action)} className="button-secondary">
-                        <UploadCloud size={17} aria-hidden="true" /> Escolher avaliação
-                    </button>
-                    <span className="min-w-0 break-all text-sm text-slate-400">{file?.name ?? 'Excel ou PDF de até 5 MB'}</span>
-                    <input
-                        ref={input}
-                        type="file"
-                        accept=".xlsx,.pdf"
-                        disabled={Boolean(action)}
-                        hidden
-                        onChange={event => {
-                            const selected = event.target.files[0];
-                            const invalid = selected && (!/\.(xlsx|pdf)$/i.test(selected.name) || !selected.size || selected.size > 5 * 1024 * 1024);
-                            if (invalid) event.target.value = '';
-                            setFile(invalid ? null : selected ?? null);
-                            setError(invalid ? 'Selecione um arquivo .xlsx ou .pdf de até 5 MB.' : '');
-                            setPreview(null);
-                        }}
-                    />
-                </div>
+            <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => input.current.click()} disabled={Boolean(action)} className="button-secondary">
+                    <UploadCloud size={17} aria-hidden="true" /> Escolher avaliação
+                </button>
+                <span className="min-w-0 break-all text-sm text-slate-400">{file?.name ?? 'Excel ou PDF de até 5 MB'}</span>
+                <input
+                    ref={input}
+                    type="file"
+                    accept=".xlsx,.pdf"
+                    disabled={Boolean(action)}
+                    hidden
+                    onChange={event => {
+                        const selected = event.target.files[0];
+                        const invalid = selected && (!/\.(xlsx|pdf)$/i.test(selected.name) || !selected.size || selected.size > 5 * 1024 * 1024);
+                        if (invalid) event.target.value = '';
+                        setFile(invalid ? null : selected ?? null);
+                        setError(invalid ? 'Selecione um arquivo .xlsx ou .pdf de até 5 MB.' : '');
+                        setPreview(null);
+                    }}
+                />
+            </div>
 
-                {preview && (
-                    <div className="mt-4">
-                        {preview.errors.length > 0 && (
-                            <ul role="alert" className="mb-4 max-h-40 list-disc space-y-1 overflow-auto rounded-lg bg-rose-500/10 py-3 pl-8 pr-3 text-sm text-rose-300">
-                                {preview.errors.map(({ row, message }, index) => (
-                                    <li key={`${row}-${index}`}>{row > 0 ? `Linha ${row} — ` : ''}{message}</li>
-                                ))}
-                            </ul>
-                        )}
-                        {preview.items.length > 0 && <EvaluationPreview items={preview.items} />}
-                    </div>
-                )}
-
-                <div className="mt-4 flex flex-wrap gap-3">
-                    <button type="button" onClick={() => handleUpload(true)} disabled={!file || Boolean(action)} className="button-secondary">
-                        {action === 'preview' ? 'Revisando…' : 'Revisar avaliação'}
-                    </button>
-                    {preview?.isValid && (
-                        <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="button-primary">
-                            {action === 'import' ? 'Importando…' : 'Confirmar importação'}
-                        </button>
+            {preview && (
+                <div className="mt-4">
+                    {preview.errors.length > 0 && (
+                        <ul role="alert" className="mb-4 max-h-40 list-disc space-y-1 overflow-auto rounded-lg bg-rose-500/10 py-3 pl-8 pr-3 text-sm text-rose-300">
+                            {preview.errors.map(({ row, message }, index) => (
+                                <li key={`${row}-${index}`}>{row > 0 ? `Linha ${row} — ` : ''}{message}</li>
+                            ))}
+                        </ul>
                     )}
+                    {preview.items.length > 0 && <EvaluationPreview items={preview.items} />}
                 </div>
-            </SpreadsheetImportGate>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-3">
+                <button type="button" onClick={() => handleUpload(true)} disabled={!file || Boolean(action)} className="button-secondary">
+                    {action === 'preview' ? 'Revisando…' : 'Revisar avaliação'}
+                </button>
+                {preview?.isValid && (
+                    <button type="button" onClick={() => handleUpload(false)} disabled={Boolean(action)} className="button-primary">
+                        {action === 'import' ? 'Importando…' : 'Confirmar importação'}
+                    </button>
+                )}
+            </div>
             {error && <p role="alert" className="mt-4 text-sm text-rose-400">{error}</p>}
         </div>
     );
@@ -131,7 +128,7 @@ function EvaluationPreview({ items }) {
                 </caption>
                 <thead className="bg-slate-800 text-slate-300">
                     <tr>
-                        {['Linha', 'Data', 'Peso', 'Gordura', 'Músculo', 'Cintura', 'IMC', 'Metabolismo basal'].map(label => (
+                        {['Linha', 'Data', 'Peso', 'Gordura', 'Músculo', 'Cintura', 'IMC', 'Metabolismo basal', 'Idade'].map(label => (
                             <th scope="col" key={label} className="whitespace-nowrap p-2">{label}</th>
                         ))}
                     </tr>
@@ -147,6 +144,7 @@ function EvaluationPreview({ items }) {
                             <td className="p-2">{formatMeasurement(evaluation.waistCm, 'cm')}</td>
                             <td className="p-2">{formatMeasurement(evaluation.bmi)}</td>
                             <td className="p-2">{formatMeasurement(evaluation.basalMetabolism, 'kcal')}</td>
+                            <td className="p-2">{formatMeasurement(evaluation.ageYears, 'anos')}</td>
                         </tr>
                     ))}
                 </tbody>

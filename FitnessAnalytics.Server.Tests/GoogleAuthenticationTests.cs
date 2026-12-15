@@ -176,6 +176,14 @@ public sealed class GoogleAuthenticationTests
         Assert.Equal(Avatar, me.AvatarUrl);
         Assert.True(me.Authenticated);
         Assert.True(me.GoogleLinked);
+        Assert.False(me.AdultConfirmed);
+        Assert.Equal(HttpStatusCode.Forbidden, (await visitor.GetAsync("/api/users/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await visitor.PostAsJsonAsync("/api/auth/confirm-adult", new { adultConfirmed = true })).StatusCode);
+        using var confirmation = new HttpRequestMessage(HttpMethod.Post, "/api/auth/confirm-adult");
+        confirmation.Headers.Add("X-CSRF-Token", me.CsrfToken);
+        confirmation.Content = JsonContent.Create(new { adultConfirmed = true });
+        Assert.Equal(HttpStatusCode.NoContent, (await visitor.SendAsync(confirmation)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync("/api/users/me")).StatusCode);
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
@@ -191,13 +199,14 @@ public sealed class GoogleAuthenticationTests
         Assert.Equal("/treinos/importar", repeat.Headers.Location?.OriginalString);
         var repeated = (await visitor.GetFromJsonAsync<Session>("/api/auth/me"))!;
         Assert.Equal(me.Id, repeated.Id);
+        Assert.True(repeated.AdultConfirmed);
         Assert.Equal(email, repeated.Email);
         Assert.Equal(HttpStatusCode.NoContent, (await LogoutAsync(visitor, repeated.CsrfToken)).StatusCode);
 
         var csrf = (await existing.GetFromJsonAsync<Csrf>("/api/auth/csrf"))!;
         existing.DefaultRequestHeaders.Add("X-CSRF-Token", csrf.CsrfToken);
         Assert.Equal(HttpStatusCode.Created,
-            (await existing.PostAsJsonAsync("/api/auth/register", new { name = "Conta local", email = localEmail, password = Password })).StatusCode);
+            (await existing.PostAsJsonAsync("/api/auth/register", new { name = "Conta local", email = localEmail, password = Password, adultConfirmed = true })).StatusCode);
         var localSub = testId + "local";
         using var conflict = await Complete(visitor, await visitor.GetAsync("/api/auth/google/login"), localSub, localEmail);
         Assert.Equal("/login?google=conta-existente", conflict.Headers.Location?.OriginalString);
@@ -258,7 +267,7 @@ public sealed class GoogleAuthenticationTests
         });
 
     private sealed record Providers(bool GoogleLoginAvailable);
-    private sealed record Session(int Id, string Email, string Nome, string? AvatarUrl, bool Authenticated, bool GoogleLinked, string CsrfToken);
+    private sealed record Session(int Id, string Email, string Nome, string? AvatarUrl, bool Authenticated, bool GoogleLinked, string CsrfToken, bool AdultConfirmed);
     private sealed record Csrf(string CsrfToken);
 
     private sealed class OAuthTestLogger : ILogger<GoogleLoginConfiguration>

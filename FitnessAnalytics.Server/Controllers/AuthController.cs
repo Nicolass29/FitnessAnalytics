@@ -49,13 +49,18 @@ public sealed class AuthController(
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
     {
         if (pilot.Enabled) return PilotSignInRequired();
+        if (!request.AdultConfirmed) return AdultConfirmationRequired();
 
         var email = request.Email.ToLowerInvariant();
         var normalizedEmail = users.NormalizeEmail(email);
         if (await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail || u.Email!.ToLower() == email, ct))
             return DuplicateEmail();
 
-        var user = new User { Name = request.Name.Trim(), Email = email, UserName = Guid.NewGuid().ToString("N") };
+        var user = new User
+        {
+            Name = request.Name.Trim(), Email = email, UserName = Guid.NewGuid().ToString("N"),
+            AdultConfirmedAt = DateTime.UtcNow
+        };
         IdentityResult result;
         try
         {
@@ -95,7 +100,7 @@ public sealed class AuthController(
         return Unauthorized(new { message = "E-mail ou senha inválidos. Após várias tentativas, aguarde 15 minutos antes de tentar novamente." });
     }
 
-    [HttpPost("logout")]
+    [AllowPendingAdultConfirmation, HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
         var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
@@ -108,26 +113,35 @@ public sealed class AuthController(
         return Ok(new { redirectUrl });
     }
 
-    [HttpGet("me")]
+    [AllowPendingAdultConfirmation, HttpPost("confirm-adult")]
+    public async Task<IActionResult> ConfirmAdult(ConfirmAdultRequest request, CancellationToken ct)
+    {
+        if (!request.AdultConfirmed) return AdultConfirmationRequired();
+        var user = await users.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+        if (user.AdultConfirmedAt is null)
+        {
+            user.AdultConfirmedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+        }
+        return NoContent();
+    }
+
+    [AllowPendingAdultConfirmation, HttpGet("me")]
     public async Task<IActionResult> Me()
     {
         var user = await users.GetUserAsync(User);
         if (user is null) return Unauthorized(new { authenticated = false, message = "Entre para continuar." });
         var photoVersion = await db.ProfilePhotos.Where(photo => photo.UserId == user.Id)
             .Select(photo => (Guid?)photo.Version).SingleOrDefaultAsync(HttpContext.RequestAborted);
-        var weight = await db.BodyEvaluations.Where(evaluation => evaluation.UserId == user.Id)
-            .OrderByDescending(evaluation => evaluation.Date).Select(evaluation => (decimal?)evaluation.WeightKg)
-            .FirstOrDefaultAsync(HttpContext.RequestAborted);
-        var today = DateOnly.FromDateTime(DateTime.Today);
-
         return Ok(new
         {
             id = user.Id,
             email = user.Email,
             nome = user.Name,
             avatarUrl = photoVersion is Guid version ? ProfilePhoto.Url(version) : user.AvatarUrl,
-            profileComplete = Models.User.HasRequiredProfile(user.BirthDate, user.Sex, user.HeightM, today),
-            onboardingCompleted = user.HasCompleteOnboarding(weight, today),
+            adultConfirmed = user.AdultConfirmedAt.HasValue,
+            onboardingCompleted = user.OnboardingCompleted,
             measurementsImported = user.MeasurementsImported,
             hasRecordedEvaluation = await db.BodyEvaluations.AnyAsync(evaluation =>
                 evaluation.UserId == user.Id && !evaluation.IsProfileWeightOnly, HttpContext.RequestAborted),
@@ -269,6 +283,9 @@ public sealed class AuthController(
             uri.Host.EndsWith(".ggpht.com", StringComparison.OrdinalIgnoreCase) ? uri.AbsoluteUri : null;
     }
 
+    private BadRequestObjectResult AdultConfirmationRequired() =>
+        BadRequest(new { message = "Confirme que você tem 18 anos ou mais para continuar.", code = "adult_confirmation_required" });
+
     private ConflictObjectResult DuplicateEmail() => Conflict(new { message = "Já existe um perfil com este e-mail." });
 
     private ObjectResult PilotSignInRequired() =>
@@ -279,7 +296,10 @@ public sealed record RegisterRequest(
     [Required(ErrorMessage = "Informe seu nome."), StringLength(120, ErrorMessage = "O nome deve ter até 120 caracteres.")] string Name,
     [Required(ErrorMessage = "Informe seu e-mail."), EmailAddress(ErrorMessage = "Informe um e-mail válido."),
         StringLength(200, ErrorMessage = "O e-mail deve ter até 200 caracteres.")] string Email,
-    [Required(ErrorMessage = "Informe sua senha."), StringLength(128, ErrorMessage = "A senha deve ter até 128 caracteres.")] string Password);
+    [Required(ErrorMessage = "Informe sua senha."), StringLength(128, ErrorMessage = "A senha deve ter até 128 caracteres.")] string Password,
+    bool AdultConfirmed);
+
+public sealed record ConfirmAdultRequest(bool AdultConfirmed);
 
 public sealed record LoginRequest(
     [Required(ErrorMessage = "Informe seu e-mail."), EmailAddress(ErrorMessage = "Informe um e-mail válido."),

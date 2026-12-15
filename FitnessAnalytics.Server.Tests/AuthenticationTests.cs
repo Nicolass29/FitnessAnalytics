@@ -115,19 +115,25 @@ public sealed class AuthenticationTests
         var profile = new { name = "Primeira pessoa", contactEmail = "contato-federado@example.test" };
         Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsJsonAsync("/api/users/me", profile)).StatusCode);
         var session = await first.GetFromJsonAsync<Session>("/api/auth/me");
-        first.DefaultRequestHeaders.Add("X-CSRF-Token", session!.CsrfToken);
+        Assert.False(session!.AdultConfirmed);
+        Assert.Equal(HttpStatusCode.Forbidden, (await first.GetAsync("/api/users/me")).StatusCode);
+        first.DefaultRequestHeaders.Add("X-CSRF-Token", session.CsrfToken);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await first.PostAsJsonAsync("/api/auth/confirm-adult", new { adultConfirmed = true })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await first.PutAsJsonAsync("/api/users/me", profile)).StatusCode);
         var updated = await first.GetFromJsonAsync<Profile>("/api/users/me");
         Assert.Equal(profile.name, updated!.Name);
         Assert.Equal(profile.contactEmail, updated.ContactEmail);
         Assert.Equal(session.Email, updated.Email);
+        var secondSession = await second.GetFromJsonAsync<Session>("/api/auth/me");
+        second.DefaultRequestHeaders.Add("X-CSRF-Token", secondSession!.CsrfToken);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await second.PostAsJsonAsync("/api/auth/confirm-adult", new { adultConfirmed = true })).StatusCode);
         Assert.Equal(database + "second@example.test", (await second.GetFromJsonAsync<Profile>("/api/users/me"))!.Email);
         Assert.NotEqual(profile.name, (await second.GetFromJsonAsync<Profile>("/api/users/me"))!.Name);
         var evaluation = await first.PostAsJsonAsync("/api/evaluations", new { date = "2025-01-01", weightKg = 70 });
         Assert.Equal(HttpStatusCode.Created, evaluation.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await second.GetAsync(evaluation.Headers.Location)).StatusCode);
-        var secondSession = await second.GetFromJsonAsync<Session>("/api/auth/me");
-        second.DefaultRequestHeaders.Add("X-CSRF-Token", secondSession!.CsrfToken);
         var edit = await second.PutAsJsonAsync(evaluation.Headers.Location, new { date = "2025-01-01", weightKg = 80 });
         Assert.Equal(HttpStatusCode.NotFound, edit.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync(evaluation.Headers.Location)).StatusCode);
@@ -176,20 +182,24 @@ public sealed class AuthenticationTests
         Assert.Equal("application/json", challenge.Content.Headers.ContentType?.MediaType);
         Assert.Null(challenge.Headers.Location);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await first.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email = firstEmail, password })).StatusCode);
+            (await first.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email = firstEmail, password, adultConfirmed = true })).StatusCode);
 
         await AddCsrfAsync(first);
-        var weak = await first.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email = firstEmail, password = "fraca" });
+        var noConfirmation = await first.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email = firstEmail, password });
+        Assert.Equal(HttpStatusCode.BadRequest, noConfirmation.StatusCode);
+        Assert.Equal("adult_confirmation_required", (await noConfirmation.Content.ReadFromJsonAsync<ProfileError>())!.Code);
+
+        var weak = await first.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email = firstEmail, password = "fraca", adultConfirmed = true });
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
         Assert.Contains("12 caracteres", (await weak.Content.ReadFromJsonAsync<ApiMessage>())!.Message);
         Assert.Equal(HttpStatusCode.Created,
-            (await first.PostAsJsonAsync("/api/auth/register", new { name = "Primeira", email = firstEmail, password })).StatusCode);
+            (await first.PostAsJsonAsync("/api/auth/register", new { name = "Primeira", email = firstEmail, password, adultConfirmed = true })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict,
-            (await first.PostAsJsonAsync("/api/auth/register", new { name = "Duplicada", email = firstEmail.ToUpperInvariant(), password })).StatusCode);
+            (await first.PostAsJsonAsync("/api/auth/register", new { name = "Duplicada", email = firstEmail.ToUpperInvariant(), password, adultConfirmed = true })).StatusCode);
 
         await AddCsrfAsync(second);
         Assert.Equal(HttpStatusCode.Created,
-            (await second.PostAsJsonAsync("/api/auth/register", new { name = "Segunda", email = secondEmail, password })).StatusCode);
+            (await second.PostAsJsonAsync("/api/auth/register", new { name = "Segunda", email = secondEmail, password, adultConfirmed = true })).StatusCode);
 
         using var scope = factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
@@ -294,7 +304,7 @@ public sealed class AuthenticationTests
     }
 
     [Fact]
-    public async Task Spreadsheet_imports_require_initial_profile_data_and_profile_photos_are_private()
+    public async Task Spreadsheet_imports_do_not_require_profile_data_and_profile_photos_are_private()
     {
         var id = Guid.NewGuid().ToString("N");
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
@@ -311,11 +321,11 @@ public sealed class AuthenticationTests
         {
             await AddCsrfAsync(client);
             Assert.Equal(HttpStatusCode.Created,
-                (await client.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password })).StatusCode);
+                (await client.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password, adultConfirmed = true })).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent,
                 (await client.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
             var authenticated = (await client.GetFromJsonAsync<Session>("/api/auth/me"))!;
-            Assert.False(authenticated.ProfileComplete);
+            Assert.True(authenticated.AdultConfirmed);
             Assert.False(authenticated.OnboardingCompleted);
             SetCsrf(client, authenticated.CsrfToken);
         }
@@ -331,29 +341,15 @@ public sealed class AuthenticationTests
         {
             using var form = UploadForm([], "import.xlsx");
             using var response = await first.PostAsync(route, form);
-            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-            Assert.Equal("profile_incomplete", (await response.Content.ReadFromJsonAsync<ProfileError>())!.Code);
+            Assert.Contains(response.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.OK });
         }
 
-        using var futureProfile = await first.PutAsJsonAsync("/api/users/me",
-            new { name = "Pessoa", birthDate = "2999-05-10", sex = "other", heightM = 1.75m });
-        Assert.Equal(HttpStatusCode.BadRequest, futureProfile.StatusCode);
         using var savedProfile = await first.PutAsJsonAsync("/api/users/me",
-            new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m, weightKg = 72.5m });
+            new { name = "Pessoa", weightKg = 72.5m });
         Assert.Equal(HttpStatusCode.OK, savedProfile.StatusCode);
-        var pending = (await first.GetFromJsonAsync<Session>("/api/auth/me"))!;
-        Assert.True(pending.ProfileComplete);
-        Assert.False(pending.OnboardingCompleted);
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
-            var legacy = await db.Users.SingleAsync(user => user.Id == pending.Id);
-            legacy.OnboardingCompleted = true;
-            await db.SaveChangesAsync();
-        }
-        Assert.False((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
+        Assert.True((await first.GetFromJsonAsync<Session>("/api/auth/me"))!.OnboardingCompleted);
         Assert.Equal(72.5m, (await first.GetFromJsonAsync<Profile>("/api/users/me"))!.WeightKg);
-        var completed = new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m,
+        var completed = new { name = "Pessoa", sex = "other", heightM = 1.75m,
             weightKg = 72.5m, contactEmail = "contato@example.test", fitnessGoal = "reduce-body-fat" };
         for (var attempt = 0; attempt < 2; attempt++)
         {
@@ -380,6 +376,8 @@ public sealed class AuthenticationTests
         sheet.Cell("A2").Value = DateTime.Today;
         sheet.Cell("B2").Value = 73;
         sheet.Cell("C2").Value = 20;
+        sheet.Cell("H1").Value = "Idade (anos)";
+        sheet.Cell("H2").Value = 35;
         using var spreadsheet = new MemoryStream();
         workbook.SaveAs(spreadsheet);
         using var importForm = UploadForm(spreadsheet.ToArray(), "avaliacoes.xlsx");
@@ -387,6 +385,7 @@ public sealed class AuthenticationTests
         var afterImport = (await first.GetFromJsonAsync<Session>("/api/auth/me"))!;
         Assert.True(afterImport.MeasurementsImported);
         Assert.True(afterImport.HasRecordedEvaluation);
+        Assert.Equal(35, Assert.Single((await first.GetFromJsonAsync<EvaluationResponse[]>("/api/evaluations"))!).AgeYears);
         Assert.Equal(73m, (await first.GetFromJsonAsync<Profile>("/api/users/me"))!.WeightKg);
 
         using var duplicateForm = UploadForm(spreadsheet.ToArray(), "avaliacoes.xlsx");
@@ -431,7 +430,8 @@ public sealed class AuthenticationTests
 
         using var otherForm = UploadForm([], "import.xlsx");
         using var otherResponse = await second.PostAsync(importRoute, otherForm);
-        Assert.Equal(HttpStatusCode.Conflict, otherResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, otherResponse.StatusCode);
+        Assert.False((await otherResponse.Content.ReadFromJsonAsync<EvaluationImportPreview>())!.IsValid);
     }
 
     [Fact]
@@ -448,13 +448,13 @@ public sealed class AuthenticationTests
         const string password = "Senha-Perfil123!";
         await AddCsrfAsync(client);
         Assert.Equal(HttpStatusCode.Created,
-            (await client.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password })).StatusCode);
+            (await client.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password, adultConfirmed = true })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent,
             (await client.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
         var session = (await client.GetFromJsonAsync<Session>("/api/auth/me"))!;
         SetCsrf(client, session.CsrfToken);
         using var profile = await client.PutAsJsonAsync("/api/users/me",
-            new { name = "Pessoa", birthDate = "1990-05-10", sex = "other", heightM = 1.75m });
+            new { name = "Pessoa" });
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
 
         async Task<JsonElement> Preview(string url, byte[] bytes, string filename = "import.PDF")
@@ -571,17 +571,17 @@ public sealed class AuthenticationTests
         });
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = Origin });
         await AddCsrfAsync(client);
-        var credentials = new { name = "Pessoa", email = $"{id}@example.test", password = "Senha-Perfil123!" };
+        var credentials = new { name = "Pessoa", email = $"{id}@example.test", password = "Senha-Perfil123!", adultConfirmed = true };
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/auth/register", credentials)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/login", credentials)).StatusCode);
         SetCsrf(client, (await client.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/users/me",
-            new { name = "Pessoa", birthDate = "1990-06-01", sex, heightM = height })).StatusCode);
+            new { name = "Pessoa", sex, heightM = height })).StatusCode);
 
         var request = new SaveEvaluationRequest
         {
             Date = new DateOnly(2025, 7, 1), WeightKg = weight, WaistCm = waist, NeckCm = neck, HipCm = hip,
-            LeftCalfCm = 32.25m, BodyType = bodyType
+            LeftCalfCm = 32.25m, BodyType = bodyType, AgeYears = 35
         };
         using var created = await client.PostAsJsonAsync("/api/evaluations", request);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -590,6 +590,7 @@ public sealed class AuthenticationTests
         Assert.Equal((decimal)leanMass, assessment.LeanMassKg);
         Assert.Equal((decimal)fatMass, assessment.FatMassKg);
         Assert.Equal(basal, assessment.BasalMetabolism);
+        Assert.Equal(35, assessment.AgeYears);
         Assert.Equal(32.25m, assessment.LeftCalfCm);
         Assert.Equal(4, assessment.EstimatedFields.Count);
         var summary = (await client.GetFromJsonAsync<EvaluationSummaryResponse>("/api/evaluations/summary"))!;
@@ -639,7 +640,7 @@ public sealed class AuthenticationTests
     }
 
     private sealed record Profile(string Email, string Name, string? ContactEmail, decimal? WeightKg, string? FitnessGoal);
-    private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool ProfileComplete,
+    private sealed record Session(int Id, string Email, string Nome, string[] Roles, string CsrfToken, bool AdultConfirmed,
         string? AvatarUrl, bool OnboardingCompleted, bool MeasurementsImported, bool HasActiveDiet, bool WorkoutsImported, bool HasRecordedEvaluation);
     private sealed record ProfileError(string Code);
     private sealed record Avatar(string AvatarUrl);

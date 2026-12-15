@@ -25,21 +25,12 @@ public class User : IdentityUser<int>
     public bool WorkoutsImported { get; set; }
     public string? AvatarUrl { get; set; }
     public DateOnly? BirthDate { get; set; }
+    public DateTime? AdultConfirmedAt { get; set; }
     public Sex? Sex { get; set; }
     public decimal? HeightM { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    public static bool HasRequiredProfile(DateOnly? birthDate, Sex? sex, decimal? height, DateOnly today) =>
-        birthDate is not null && birthDate <= today &&
-        sex is Models.Sex.Male or Models.Sex.Female or Models.Sex.Other &&
-        height is >= 0.5m and <= 2.8m;
-
     public string? GetContactEmail() => ContactEmail ?? Email;
-
-    public bool HasCompleteOnboarding(decimal? weightKg, DateOnly today) =>
-        HasRequiredProfile(BirthDate, Sex, HeightM, today) &&
-        !string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(GetContactEmail()) &&
-        !string.IsNullOrWhiteSpace(FitnessGoal) && weightKg is >= 20m and <= 400m;
 
     public List<BodyEvaluation> Evaluations { get; set; } = new();
     public List<Diet> Diets { get; set; } = new();
@@ -70,6 +61,7 @@ public class BodyEvaluation
     public DateOnly Date { get; set; }
     public decimal WeightKg { get; set; }
     public bool IsProfileWeightOnly { get; set; }
+    public int? AgeYears { get; set; }
     public decimal? BodyFatPct { get; set; }
     public decimal? MuscleMassKg { get; set; }
     public decimal? WaistCm { get; set; }

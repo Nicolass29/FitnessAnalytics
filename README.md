@@ -13,7 +13,7 @@ Aplicação web para acompanhar peso, medidas corporais, alimentação e treinos
 | Peso e medidas | Cadastro e importação de avaliações, histórico, gráficos e análise corporal |
 | Alimentação | Dieta atual, registro de refeições, adesão e importação de Excel ou PDF |
 | Treinos | Planos de treino, séries de musculação e cardio, adesão e importação de Excel ou PDF |
-| Meu perfil | Nome, data de nascimento, sexo e altura usados nas análises |
+| Meu perfil | Nome e contato. Sexo e altura são opcionais para as estimativas |
 
 ## Importar avaliações, dietas e treinos
 
@@ -33,7 +33,11 @@ Capturas do ambiente de desenvolvimento com dados fictícios.
 
 ## Autenticação e banco de dados
 
-O primeiro login abre **Peso e medidas**. Complete **Meu perfil** para habilitar a importação da planilha de avaliações. O e-mail de contato pode ser editado separadamente do endereço de login. A importação de avaliações leva a **Alimentação**, onde é possível consultar sugestões e importar uma dieta. A importação da dieta leva a **Treinos** quando a ficha ainda estiver pendente. O próximo login retoma a primeira etapa pendente ou abre a **Visão geral** quando a configuração estiver concluída.
+O cadastro local exige uma declaração de 18 anos ou mais. Contas existentes e contas com login externo confirmam a maioridade antes de acessar as áreas privadas. A **Visão geral** mostra os primeiros passos depois da confirmação. O e-mail de contato pode ser editado separadamente do endereço de login.
+
+As importações funcionam com uma conta autenticada e com maioridade confirmada. Sexo e altura são opcionais no perfil, e a idade pode ser informada em anos completos na data da avaliação. Sem os dados necessários, o app salva as medidas e deixa a respectiva estimativa indisponível. Os modelos antigos continuam aceitos. Os novos modelos de avaliações incluem a coluna opcional **Idade (anos)**.
+
+Na transição para a v2, a migration adiciona a confirmação de maioridade e preenche a idade das avaliações históricas válidas a partir das datas já armazenadas. Ela não apaga as datas de nascimento antigas. Valide a conversão e o plano de recuperação antes de aplicá-la em produção.
 
 A página inicial e a ficha de exemplo são públicas. As telas pessoais e o importador exigem uma sessão. Use `/register` para criar uma conta e `/login` para entrar com e-mail e senha. A senha deve ter de 12 a 128 caracteres, com maiúscula, minúscula, número e símbolo. O ASP.NET Core Identity armazena o hash da senha e bloqueia o login por 15 minutos depois de cinco tentativas malsucedidas. O identificador do perfil continua associado ao histórico de avaliações, refeições e treinos.
 

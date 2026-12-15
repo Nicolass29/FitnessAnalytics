@@ -8,6 +8,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/useAuth';
 import ProtectedRoute from './auth/ProtectedRoute';
 import AuthForm from './auth/AuthForm';
+import AdultConfirmation from './auth/AdultConfirmation';
 
 const privateRoutes = [
     { path: '/dashboard', title: 'Visão geral', Page: lazy(() => import('./pages/Dashboard')) },
@@ -24,13 +25,14 @@ const privateRoutes = [
 ];
 
 function HomeRoute() {
-    const { status } = useAuth();
+    const { status, user } = useAuth();
+    if (status === 'authenticated' && !user.adultConfirmed) return <Navigate replace to="/confirmar-idade" />;
     return <MainLayout showNavigation={status === 'authenticated'}><Inicio /></MainLayout>;
 }
 
 function NotFound() {
-    const { status } = useAuth();
-    const isAuthenticated = status === 'authenticated';
+    const { status, user } = useAuth();
+    const isAuthenticated = status === 'authenticated' && user.adultConfirmed;
     return (
         <MainLayout showNavigation={isAuthenticated}>
             <div className="page-content">
@@ -52,6 +54,7 @@ const routeTitles = new Map([
     ['/', ''],
     ['/login', 'Entrar'],
     ['/register', 'Criar conta'],
+    ['/confirmar-idade', 'Confirmar maioridade'],
     ...privateRoutes.map(({ path, title }) => [path, title])
 ]);
 
@@ -71,6 +74,9 @@ function AppRoutes() {
             <Route element={<ProtectedRoute guestsOnly />}>
                 <Route path="/login" element={<AuthForm key="login" />} />
                 <Route path="/register" element={<AuthForm key="register" registration />} />
+            </Route>
+            <Route element={<ProtectedRoute adultConfirmation />}>
+                <Route path="/confirmar-idade" element={<AdultConfirmation />} />
             </Route>
             <Route element={<ProtectedRoute />}>
                 {privateRoutes.map(({ path, Page }) => <Route key={path} path={path} element={<Page />} />)}

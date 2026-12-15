@@ -10,10 +10,11 @@ internal static class EvaluationSpreadsheet
     internal const string SheetName = "Avaliações";
     private const int MaxRows = 1000;
     private static readonly CultureInfo Brazilian = CultureInfo.GetCultureInfo("pt-BR");
+    internal const int RequiredHeaderCount = 7;
     internal static readonly string[] Headers =
     [
         "Data", "Peso (kg)", "Gordura corporal (%)", "Massa muscular (kg)",
-        "Cintura (cm)", "IMC", "Metabolismo basal (kcal)"
+        "Cintura (cm)", "IMC", "Metabolismo basal (kcal)", "Idade (anos)"
     ];
 
     public static byte[] BuildTemplate()
@@ -31,7 +32,7 @@ internal static class EvaluationSpreadsheet
         sheet.SheetView.FreezeRows(1);
         sheet.Column(1).Style.DateFormat.Format = "dd/mm/yyyy";
         sheet.Columns(2, 6).Style.NumberFormat.Format = "0.00";
-        sheet.Column(7).Style.NumberFormat.Format = "0";
+        sheet.Columns(7, 8).Style.NumberFormat.Format = "0";
         sheet.Columns(1, Headers.Length).AdjustToContents();
         sheet.Column(1).Width = 15;
         PdfImport.ConfigurePrintLayout(sheet);
@@ -44,6 +45,7 @@ internal static class EvaluationSpreadsheet
         instructions.Cell("A4").Value = "Informe as medidas como números. Para 24,5% de gordura, digite 24,5.";
         instructions.Cell("A5").Value = "O metabolismo basal é opcional e deve ser um número inteiro em kcal.";
         instructions.Cell("A6").Value = "Com a altura cadastrada no perfil, o IMC pode ser calculado automaticamente.";
+        instructions.Cell("A8").Value = "Se informar a idade, use os anos completos na data de cada avaliação.";
         instructions.Cell("A7").Value = "Salve como .xlsx e revise a planilha no app antes de confirmar a importação.";
         instructions.Column(1).AdjustToContents();
 
@@ -57,7 +59,7 @@ internal static class EvaluationSpreadsheet
         using var workbook = new XLWorkbook(stream);
         var result = new EvaluationImportPreview();
         if (!workbook.Worksheets.TryGetWorksheet(SheetName, out var sheet)
-            || !Headers.Select((header, index) => header.Equals(
+            || !Headers.Take(RequiredHeaderCount).Select((header, index) => header.Equals(
                 sheet.Cell(1, index + 1).GetString().Trim(),
                 StringComparison.OrdinalIgnoreCase)).All(matches => matches))
         {
@@ -72,6 +74,7 @@ internal static class EvaluationSpreadsheet
             return result;
         }
 
+        var readsAge = Headers[7].Equals(sheet.Cell(1, 8).GetString().Trim(), StringComparison.OrdinalIgnoreCase);
         var dates = new HashSet<DateOnly>();
         foreach (var row in rows)
         {
@@ -95,6 +98,13 @@ internal static class EvaluationSpreadsheet
                     Bmi = ReadNumber(row.Cell(6)),
                     BasalMetabolism = (int?)metabolism
                 };
+
+                if (readsAge && ReadNumber(row.Cell(8)) is decimal age)
+                {
+                    if (age != decimal.Truncate(age))
+                        throw new FormatException("A idade deve ser um número inteiro.");
+                    evaluation.AgeYears = (int)age;
+                }
 
                 var errors = new List<ValidationResult>();
                 if (!Validator.TryValidateObject(evaluation, new ValidationContext(evaluation), errors, true))

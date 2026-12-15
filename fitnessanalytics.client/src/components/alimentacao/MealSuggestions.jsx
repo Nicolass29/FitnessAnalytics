@@ -33,7 +33,7 @@ function EnergyExplanation({ profile, energy, terms }) {
                     altura em centímetros e peso em quilos. Os coeficientes variam conforme o sexo informado.</p>
                 {energy > 0 ? (
                     <p className="rounded-lg bg-slate-950 p-3 tabular-nums">
-                        {formatNumber(terms.base)} − ({formatNumber(terms.age)} × {profile.age} anos) +{' '}
+                        {formatNumber(terms.base)} − ({formatNumber(terms.age)} × {profile.age} anos na avaliação) +{' '}
                         ({formatNumber(terms.height)} × {heightCm} cm) +{' '}
                         ({formatNumber(terms.weight)} × {formatNumber(profile.weightKg)} kg)
                         {' ≈ '}{roundedEnergy(energy)} kcal/dia

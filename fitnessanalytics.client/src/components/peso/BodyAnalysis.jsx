@@ -9,7 +9,7 @@ const statuses = {
 };
 
 const sexLabels = { male: 'Masculino', female: 'Feminino', other: 'Outro' };
-const profileFields = { birthDate: 'data de nascimento', sex: 'sexo', heightM: 'altura' };
+const profileFields = { ageYears: 'idade na avaliação', sex: 'sexo', heightM: 'altura' };
 
 function IndicatorCard({ title, indicator, unit, icon: Icon, leading }) {
     const classification = indicator?.isEstimated ? 'Estimativa' : indicator?.classification;
@@ -42,7 +42,7 @@ export default function BodyAnalysis({ analysis }) {
             )}
             <dl className="section-panel mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <div>
-                    <dt className="text-sm text-slate-400">Idade</dt>
+                    <dt className="text-sm text-slate-400">Idade na avaliação</dt>
                     <dd className="mt-1 text-sm font-medium text-white">{formatMeasurement(profile.age, 'anos')}</dd>
                 </div>
                 <div>
@@ -56,8 +56,11 @@ export default function BodyAnalysis({ analysis }) {
             </dl>
             {missingProfileFields.length > 0 && (
                 <p className="mb-5 text-sm text-slate-400">
-                    Complete seu perfil para a análise. Campos pendentes: {missingProfileFields.map(field => profileFields[field]).filter(Boolean).join(', ')}.{' '}
-                    <Link to="/perfil" className="font-medium text-accent underline">Editar perfil</Link>
+                    Para obter mais estimativas, informe os dados que faltam: {missingProfileFields.map(field => profileFields[field]).filter(Boolean).join(', ')}.{' '}
+                    {missingProfileFields.includes('ageYears') && 'Registre a idade na avaliação correspondente. '}
+                    {(missingProfileFields.includes('sex') || missingProfileFields.includes('heightM')) && (
+                        <Link to="/perfil" className="font-medium text-accent underline">Editar perfil</Link>
+                    )}
                 </p>
             )}
             {evaluationDate ? (

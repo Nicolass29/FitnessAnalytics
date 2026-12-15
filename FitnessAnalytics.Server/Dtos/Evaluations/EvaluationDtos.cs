@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace FitnessAnalytics.Server.Dtos.Evaluations;
 
@@ -12,6 +12,20 @@ public class SaveEvaluationRequest : IValidatableObject
     [Required(ErrorMessage = "O peso é obrigatório.")]
     [Range(20, 400, ErrorMessage = "O peso deve estar entre 20 e 400 kg.")]
     public decimal? WeightKg { get; set; }
+
+    [Range(0, 130, ErrorMessage = "Informe a idade na avaliação em anos completos, de 0 a 130.")]
+    public int? AgeYears
+    {
+        get => _ageYears;
+        set
+        {
+            _ageYears = value;
+            AgeYearsProvided = true;
+        }
+    }
+
+    private int? _ageYears;
+    internal bool AgeYearsProvided { get; private set; }
 
     [Range(1, 75, ErrorMessage = "A gordura corporal deve estar entre 1% e 75%.")]
     public decimal? BodyFatPct { get; set; }
@@ -94,6 +108,7 @@ public class EvaluationResponse
 {
     public int Id { get; set; }
     public bool IsProfileWeightOnly { get; set; }
+    public int? AgeYears { get; set; }
     public DateOnly Date { get; set; }
     public decimal WeightKg { get; set; }
     public decimal? BodyFatPct { get; set; }
