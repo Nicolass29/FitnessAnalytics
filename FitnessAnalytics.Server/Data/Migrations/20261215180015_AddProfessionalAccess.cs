@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -12,9 +12,10 @@ namespace FitnessAnalytics.Server.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "ix_exercises_name",
-                table: "exercises");
+            migrationBuilder.Sql("""
+                ALTER TABLE public.exercises DROP CONSTRAINT IF EXISTS exercises_name_key;
+                DROP INDEX IF EXISTS public.ix_exercises_name;
+                """);
 
             migrationBuilder.AddColumn<Guid>(
                 name: "professional_code",
