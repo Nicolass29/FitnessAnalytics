@@ -19,7 +19,8 @@ export default function Configuracoes() {
             <AccountData />
             <section className="section-panel max-w-xl space-y-3">
                 <h2 className="font-semibold">Acesso profissional</h2>
-                <Link to="/profissional" className="button-secondary">Gerenciar vínculos</Link>
+                <p className="text-sm text-slate-400">Convide seu nutricionista ou treinador, ou acompanhe as pessoas que convidaram você.</p>
+                <Link to="/profissional" className="button-secondary">Abrir acesso profissional</Link>
             </section>
             <section className="section-panel max-w-xl">
                 <fieldset>
