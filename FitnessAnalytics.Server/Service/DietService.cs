@@ -36,7 +36,7 @@ public class DietService : IDietService
 
         if (diet is null) return null;
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = FitnessCalendar.Today();
 
         var mealIds = diet.Meals
             .Select(m => m.Id)

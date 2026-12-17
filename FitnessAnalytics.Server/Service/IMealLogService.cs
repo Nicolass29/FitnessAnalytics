@@ -1,4 +1,4 @@
-﻿using FitnessAnalytics.Server.Dtos.MealLogs;
+using FitnessAnalytics.Server.Dtos.MealLogs;
 
 namespace FitnessAnalytics.Server.Services;
 
@@ -11,7 +11,6 @@ public interface IMealLogService
     // Desfaz a conclusão de hoje. Não dá erro se não estava marcada.
     // Lança NotFoundException se a refeição não for da dieta ativa do usuário.
     Task UndoAsync(int mealId, CancellationToken ct);
-    // Planejado x concluído por dia nos últimos N dias (para o gráfico de adesão).
-    // Lança NotFoundException se o usuário não tiver dieta ativa.
-    Task<MealAdherenceResponse> GetAdherenceAsync(int days, CancellationToken ct);
+    // Planejado x concluído por dia nos últimos N dias ou na semana atual.
+    Task<MealAdherenceResponse> GetAdherenceAsync(int days, CancellationToken ct, bool currentWeek = false);
 }

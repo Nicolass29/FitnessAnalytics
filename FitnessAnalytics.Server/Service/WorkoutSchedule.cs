@@ -14,10 +14,7 @@ internal sealed record RecordedWorkout(
 
 internal sealed class WorkoutSchedule
 {
-    private static readonly TimeZoneInfo WorkoutTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
-
-    public static DateOnly TodayDate() =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, WorkoutTimeZone));
+    public static DateOnly TodayDate() => FitnessCalendar.Today();
 
     public RecordedWorkout? Today { get; }
     public WorkoutPlanEntry? Available { get; }

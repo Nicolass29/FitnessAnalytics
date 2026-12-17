@@ -1,4 +1,4 @@
-﻿namespace FitnessAnalytics.Server.Dtos.MealLogs;
+namespace FitnessAnalytics.Server.Dtos.MealLogs;
 
 // Resultado de marcar uma refeição como concluída
 public class MealCompletionResponse
@@ -20,7 +20,7 @@ public class MealAdherenceResponse
     // Refeições da dieta ativa (planejadas por dia)
     public int MealsPerDay { get; set; }
 
-    // Um item por dia, do mais antigo para o mais recente (o último é hoje)
+    // Um item por dia, do mais antigo para o mais recente.
     public List<MealAdherenceDay> Daily { get; set; } = new();
 
     // Totais dos dias encerrados e do dia de hoje, se concluído

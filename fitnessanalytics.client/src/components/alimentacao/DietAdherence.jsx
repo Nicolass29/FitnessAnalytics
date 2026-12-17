@@ -4,17 +4,14 @@ import {
     ResponsiveContainer,
     BarChart,
     Bar,
+    Cell,
     XAxis,
     YAxis,
     CartesianGrid,
     Tooltip,
 } from 'recharts';
 
-const dateLabel = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
-
-function formatDate(date) {
-    return dateLabel.format(new Date(`${date}T00:00:00`));
-}
+import { shortDayLabel, shortWeekday } from '../../service/dates';
 
 export default function DietAdherence({ adherence, error, loading, disabled, onRetry }) {
     if (!adherence?.daily?.length) {
@@ -42,6 +39,8 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
         );
     }
 
+    const today = adherence.daily.find(day => day.isToday)?.date ?? adherence.to;
+    const week = adherence.daily.map(day => day.date > today ? { ...day, completed: null } : day);
     const { eligibleDays = 0, completedDays = 0, percent = null } = adherence.summary ?? {};
     return (
         <section className="section-panel">
@@ -133,7 +132,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                         </h3>
 
                         <p className="mt-1 text-sm text-slate-500">
-                            Compare quantas refeições foram planejadas e registradas.
+                            Acompanhe a semana de segunda a domingo.
                         </p>
                     </div>
 
@@ -153,7 +152,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                 <div className="h-56 w-full sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart
-                            data={adherence.daily}
+                            data={week}
                             margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                             barGap={8}
                         >
@@ -165,7 +164,8 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
 
                             <XAxis
                                 dataKey="date"
-                                tickFormatter={formatDate}
+                                tickFormatter={day => shortWeekday(day)}
+                                interval={0}
                                 stroke="var(--color-slate-500)"
                                 tickLine={false}
                                 axisLine={false}
@@ -181,7 +181,7 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                             />
 
                             <Tooltip
-                                labelFormatter={(date) => date === adherence.to ? `Hoje (${formatDate(date)})` : formatDate(date)}
+                                labelFormatter={day => `${day === today ? 'Hoje · ' : ''}${shortWeekday(day)} ${shortDayLabel(day)}`}
                                 cursor={{ fill: 'var(--color-slate-700)', opacity: 0.2 }}
                                 contentStyle={{
                                     backgroundColor: 'var(--color-slate-900)',
@@ -197,7 +197,12 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
                                 name="Planejadas"
                                 fill="var(--color-chart-plan)"
                                 radius={[4, 4, 0, 0]}
-                            />
+                            >
+                                {week.map(day => (
+                                    <Cell key={day.date} stroke={day.isToday ? 'var(--color-accent)' : undefined}
+                                        strokeWidth={day.isToday ? 2 : 0} fillOpacity={day.date > today ? 0.4 : 1} />
+                                ))}
+                            </Bar>
 
                             <Bar
                                 dataKey="completed"
@@ -214,7 +219,8 @@ export default function DietAdherence({ adherence, error, loading, disabled, onR
             {/* Período */}
             <div className="mt-4 flex items-center gap-2 text-sm text-slate-500">
                 <CalendarDays size={15} />
-                <span>{formatDate(adherence.from)} a {formatDate(adherence.to)}</span>
+                <span>{shortDayLabel(adherence.from)} a {shortDayLabel(adherence.to)}</span>
+                <span className="font-semibold text-accent">Hoje · {shortWeekday(today)} {shortDayLabel(today)}</span>
             </div>
 
         </section>

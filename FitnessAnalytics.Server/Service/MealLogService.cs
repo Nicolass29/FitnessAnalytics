@@ -1,4 +1,4 @@
-﻿using FitnessAnalytics.Server.Data;
+using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Dtos.MealLogs;
 using FitnessAnalytics.Server.Exceptions;
 using FitnessAnalytics.Server.Models;
@@ -24,7 +24,7 @@ public class MealLogService : IMealLogService
         var userId = await _currentUser.GetUserIdAsync(ct);
         await EnsureMealBelongsToUserAsync(mealId, userId, ct);
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = FitnessCalendar.Today();
 
         // Já estava marcada: devolve o registro existente (duplo clique não é erro)
         var existing = await FindLogAsync(mealId, today, ct);
@@ -66,19 +66,21 @@ public class MealLogService : IMealLogService
         var userId = await _currentUser.GetUserIdAsync(ct);
         await EnsureMealBelongsToUserAsync(mealId, userId, ct);
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = FitnessCalendar.Today();
 
         // Apaga o registro de hoje, se existir. Se não existir, não há o que fazer.
         await _db.MealLogs
             .Where(l => l.MealId == mealId && l.Date == today)
             .ExecuteDeleteAsync(ct);
     }
-    public async Task<MealAdherenceResponse> GetAdherenceAsync(int days, CancellationToken ct)
+    public async Task<MealAdherenceResponse> GetAdherenceAsync(int days, CancellationToken ct, bool currentWeek = false)
     {
         var userId = await _currentUser.GetUserIdAsync(ct);
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var from = today.AddDays(-(days - 1));
+        var today = FitnessCalendar.Today();
+        var from = currentWeek ? today.AddDays(-((int)today.DayOfWeek + 6) % 7) : today.AddDays(-(days - 1));
+        if (currentWeek) days = 7;
+        var to = from.AddDays(days - 1);
 
         // Refeições da dieta ativa: definem o "planejado" de cada dia
         var mealIds = await _db.Meals
@@ -89,7 +91,7 @@ public class MealLogService : IMealLogService
 
         if (mealIds.Count == 0)
         {
-            return new MealAdherenceResponse { Days = days, From = from, To = today };
+            return new MealAdherenceResponse { Days = days, From = from, To = to };
         }
 
         // Quantas refeições foram concluídas em cada data do período
@@ -119,7 +121,7 @@ public class MealLogService : IMealLogService
             .ToList();
 
         // O dia de hoje entra na adesão assim que todas as refeições são concluídas.
-        var eligibleDays = daily.Where(d => !d.IsToday || d.IsCompleted).ToList();
+        var eligibleDays = daily.Where(d => d.Date < today || (d.IsToday && d.IsCompleted)).ToList();
         var planned = eligibleDays.Sum(d => d.Planned);
         var completed = eligibleDays.Sum(d => d.Completed);
         var completedDays = eligibleDays.Count(d => d.IsCompleted);
@@ -128,7 +130,7 @@ public class MealLogService : IMealLogService
         {
             Days = days,
             From = from,
-            To = today,
+            To = to,
             MealsPerDay = mealIds.Count,
             Daily = daily,
             Summary = new MealAdherenceSummary

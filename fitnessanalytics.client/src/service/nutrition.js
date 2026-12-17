@@ -5,8 +5,8 @@ export async function getCurrentDiet(signal) {
     return data ?? null;
 }
 
-export async function getMealAdherence(days = 7, signal) {
-    const { data } = await api.get('/api/meal-logs/adherence', { signal, params: { days } });
+export async function getMealAdherence(signal) {
+    const { data } = await api.get('/api/meal-logs/adherence', { signal, params: { currentWeek: true } });
     return data ?? null;
 }
 

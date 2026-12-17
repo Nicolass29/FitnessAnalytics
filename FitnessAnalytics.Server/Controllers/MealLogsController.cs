@@ -1,4 +1,4 @@
-﻿using FitnessAnalytics.Server.Dtos.MealLogs;
+using FitnessAnalytics.Server.Dtos.MealLogs;
 using FitnessAnalytics.Server.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,9 +42,10 @@ public class MealLogsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<MealAdherenceResponse>> GetAdherence(
         [FromQuery, Range(1, 90, ErrorMessage = "O período deve estar entre 1 e 90 dias.")] int days = 7,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        [FromQuery] bool currentWeek = false)
     {
-        var adherence = await _mealLogService.GetAdherenceAsync(days, ct);
+        var adherence = await _mealLogService.GetAdherenceAsync(days, ct, currentWeek);
         return Ok(adherence);
     }
 }

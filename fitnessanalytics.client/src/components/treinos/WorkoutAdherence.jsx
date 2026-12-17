@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, TrendingUp } from 'lucide-react';
 import { getApiError } from '../../service/Api';
-import { workoutDates } from '../../service/dates';
+import { calendarWeek, shortDayLabel } from '../../service/dates';
 import { getWorkoutAdherence } from '../../service/workouts';
 
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
-const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' });
 const percentageFormat = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 
 function workoutLabel(name) {
@@ -17,12 +15,12 @@ function workoutLabel(name) {
 export function WorkoutWeek({ days }) {
     return (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7" aria-label="Treinos concluídos por dia">
-            {days.map(({ date, label, weekday, isToday, record }) => {
+            {days.map(({ date, label, weekday, isToday, isFuture, record }) => {
                 const name = record?.completedWorkouts?.[0];
                 return (
                     <li key={date} className={`min-w-0 rounded-xl border bg-slate-950/50 px-3 py-3 ${isToday ? 'border-accent' : 'border-slate-800'}`}>
                         <time dateTime={date} className="mb-2 block text-sm font-semibold">
-                            {label} <span className="font-normal text-slate-400">{isToday ? 'Hoje' : weekday}</span>
+                            {weekday} {label} {isToday && <span className="text-accent">Hoje</span>}
                         </time>
                         {name ? (
                             <span title={name} className="inline-block max-w-full rounded-md bg-success-soft px-2 py-0.5 text-sm font-semibold break-words text-success">
@@ -31,7 +29,7 @@ export function WorkoutWeek({ days }) {
                             </span>
                         ) : (
                             <p className="text-sm text-slate-400">
-                                {record?.isCompleted ? 'Concluído' : record ? 'Parcial' : 'Sem registro'}
+                                {record?.isCompleted ? 'Concluído' : record ? 'Parcial' : isFuture ? 'Dia futuro' : 'Sem registro'}
                             </p>
                         )}
                     </li>
@@ -48,14 +46,9 @@ export default function WorkoutAdherence({ revision }) {
 
     useEffect(() => {
         const controller = new AbortController();
-        const days = workoutDates(7).map((day, index) => ({
-            date: day.toISOString().slice(0, 10),
-            label: dateFormat.format(day),
-            weekday: weekdayFormat.format(day),
-            isToday: index === 6,
-        }));
+        const { days, today } = calendarWeek();
 
-        getWorkoutAdherence(days[0].date, days.at(-1).date, controller.signal)
+        getWorkoutAdherence(days[0].date, today, controller.signal)
             .then((response) => {
                 if (controller.signal.aborted) return;
                 const recordedDays = new Map(response.days.map((day) => [day.date, day]));
@@ -85,7 +78,7 @@ export default function WorkoutAdherence({ revision }) {
                     <p className="mt-1 text-sm text-slate-400">Veja qual treino você concluiu em cada dia.</p>
                 </div>
                 <span className="inline-flex items-center gap-2 rounded-lg bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent">
-                    <CalendarDays size={16} aria-hidden="true" /> Últimos 7 dias
+                    <CalendarDays size={16} aria-hidden="true" /> Esta semana{data && ` · ${shortDayLabel(data.days[0].date)} a ${shortDayLabel(data.days.at(-1).date)}`}
                 </span>
             </header>
 

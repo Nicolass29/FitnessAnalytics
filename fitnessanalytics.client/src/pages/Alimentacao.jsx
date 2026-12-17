@@ -29,7 +29,7 @@ export default function Alimentacao() {
         const controller = new AbortController();
         Promise.allSettled([
             getCurrentDiet(controller.signal),
-            getMealAdherence(7, controller.signal),
+            getMealAdherence(controller.signal),
         ]).then(([diet, adherence]) => {
             if (controller.signal.aborted) return;
 
