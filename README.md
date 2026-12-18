@@ -201,6 +201,8 @@ Novos nomes de exercícios importados ficam associados à conta do titular. Os e
 
 ### Privacidade do piloto
 
+Consulte o [inventário de dados](docs/inventario-dados-privacidade.md), o [rascunho do aviso](docs/aviso-privacidade-piloto.md) e o [procedimento de atendimento e restauração](docs/atendimento-privacidade.md).
+
 Antes de aceitar dados reais, informe aos convidados quem é o responsável e qual é seu canal de contato, a finalidade e a base legal do tratamento, os dados coletados, com quem são compartilhados e os prazos de retenção da conta e dos backups. Revise a classificação das avaliações corporais conforme a finalidade e o contexto. Peça apenas os dados necessários ao teste.
 
 Para um grupo pequeno, receba solicitações de acesso ou exclusão pelo canal informado. Confirme a identidade do solicitante, localize os dados pelo identificador da conta e registre o atendimento com o mínimo de dados pessoais. Entregue cópias por um canal privado ao titular verificado.

@@ -769,6 +769,77 @@ public sealed class AuthenticationTests
     }
 
     [Fact]
+    public async Task Account_data_stays_isolated_across_access_correction_export_and_deletion()
+    {
+        var testId = Guid.NewGuid().ToString("N");
+        var email = $"titular-{testId}@example.test";
+        var otherEmail = $"outra-{testId}@example.test";
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, testId);
+        });
+        var options = new WebApplicationFactoryClientOptions { BaseAddress = Origin };
+        using var owner = factory.CreateClient(options);
+        using var other = factory.CreateClient(options);
+
+        await SignInAsync(owner, "Titular fictício", email);
+        await SignInAsync(other, "Outra pessoa fictícia", otherEmail);
+        var profile = await owner.GetFromJsonAsync<Profile>("/api/users/me");
+        Assert.Equal(email, profile!.Email);
+
+        using var correction = await owner.PutAsJsonAsync("/api/users/me", new { name = "Titular corrigido" });
+        Assert.Equal(HttpStatusCode.OK, correction.StatusCode);
+        Assert.Equal("Titular corrigido", (await owner.GetFromJsonAsync<Profile>("/api/users/me"))!.Name);
+        Assert.Equal("Outra pessoa fictícia", (await other.GetFromJsonAsync<Profile>("/api/users/me"))!.Name);
+
+        using var export = await owner.GetAsync("/api/users/me/export");
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        Assert.Equal("application/zip", export.Content.Headers.ContentType?.MediaType);
+        using var archive = new ZipArchive(await export.Content.ReadAsStreamAsync());
+        using var exportedProfile = archive.GetEntry("perfil.json")!.Open();
+        using var profileJson = await JsonDocument.ParseAsync(exportedProfile);
+        Assert.Equal(email, profileJson.RootElement.GetProperty("email").GetString());
+        Assert.Equal("Titular corrigido", profileJson.RootElement.GetProperty("name").GetString());
+        Assert.False(profileJson.RootElement.TryGetProperty("passwordHash", out _));
+        Assert.False(profileJson.RootElement.TryGetProperty("professionalCode", out _));
+
+        using var invalidRequest = new HttpRequestMessage(HttpMethod.Delete, "/api/users/me")
+        {
+            Content = JsonContent.Create(new { confirmation = "INCORRETA" })
+        };
+        using var rejected = await other.SendAsync(invalidRequest);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
+        // A exclusão usa transação, bloqueio de linha e chaves estrangeiras do PostgreSQL.
+        if (!db.Database.IsRelational()) return;
+
+        using var deleteRequest = new HttpRequestMessage(HttpMethod.Delete, "/api/users/me")
+        {
+            Content = JsonContent.Create(new { confirmation = "EXCLUIR" })
+        };
+        using var deleted = await owner.SendAsync(deleteRequest);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.False(await db.Users.AnyAsync(user => user.Email == email));
+        Assert.True(await db.Users.AnyAsync(user => user.Email == otherEmail));
+        using var deletedSession = await owner.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, deletedSession.StatusCode);
+        Assert.Equal(otherEmail, (await other.GetFromJsonAsync<Profile>("/api/users/me"))!.Email);
+
+        async Task SignInAsync(HttpClient client, string name, string address)
+        {
+            await AddCsrfAsync(client);
+            const string password = "Senha-Perfil123!";
+            await RegistrationMailbox.CreateAccountAsync(factory.Services, client, address, name, password);
+            using var login = await client.PostAsJsonAsync("/api/auth/login", new { email = address, password });
+            Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+            SetCsrf(client, (await client.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
+        }
+    }
+
+    [Fact]
     public async Task Professional_invites_are_bound_to_the_recipient_scope_and_revocation()
     {
         var testId = Guid.NewGuid().ToString("N");
