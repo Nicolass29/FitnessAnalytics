@@ -7,6 +7,7 @@ using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Spreadsheets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace FitnessAnalytics.Server.Controllers;
@@ -35,6 +36,7 @@ public class DietSpreadsheetController : ControllerBase
     [HttpPost("/api/professional/{linkId:guid}/diet/import/preview")]
     [DelegatedImport(ProfessionalScope.Diet)]
     [EnableRateLimiting(RequestLimits.Imports)]
+    [RequestTimeout(RequestLimits.Imports)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public ActionResult<DietImportPreviewResponse> PreviewImport(IFormFile file, CancellationToken ct)
@@ -46,7 +48,7 @@ public class DietSpreadsheetController : ControllerBase
         try
         {
             using var stream = PdfImport.Open(file, ImportDocument.Diet, ct);
-            return Ok(_spreadsheetService.PreviewImport(stream));
+            return Ok(_spreadsheetService.PreviewImport(stream, ct));
         }
         catch (InvalidDataException ex)
         {
@@ -62,6 +64,7 @@ public class DietSpreadsheetController : ControllerBase
     [HttpPost("/api/professional/{linkId:guid}/diet/import")]
     [DelegatedImport(ProfessionalScope.Diet, write: true)]
     [EnableRateLimiting(RequestLimits.Imports)]
+    [RequestTimeout(RequestLimits.Imports)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<DietResponse>> Import(IFormFile file, CancellationToken ct)
@@ -73,7 +76,7 @@ public class DietSpreadsheetController : ControllerBase
         try
         {
             using var stream = PdfImport.Open(file, ImportDocument.Diet, ct);
-            var preview = _spreadsheetService.PreviewImport(stream);
+            var preview = _spreadsheetService.PreviewImport(stream, ct);
             if (!preview.IsValid || preview.Errors.Count > 0)
                 return BadRequest(preview);
 

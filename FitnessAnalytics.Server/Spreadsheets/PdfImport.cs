@@ -18,7 +18,7 @@ internal static class PdfImport
 {
     private const int MaxPages = 30;
     private const int MaxWordsPerPage = 8_000;
-    private const int MaxRowsPerTable = 1_000;
+    private const int MaxRowsPerTable = ImportWorkbook.MaxDataRows;
 
     private sealed record Table(string Sheet, string[] Headers, string[]? RowLabels = null);
 
@@ -47,6 +47,7 @@ internal static class PdfImport
     // A representação intermediária permite aplicar as mesmas regras de prévia e gravação aos dois formatos.
     public static Stream Open(IFormFile file, ImportDocument kind, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (!IsPdf(file.FileName))
             return file.OpenReadStream();
 
@@ -68,7 +69,9 @@ internal static class PdfImport
             var output = new MemoryStream();
             try
             {
+                ct.ThrowIfCancellationRequested();
                 workbook.SaveAs(output);
+                ct.ThrowIfCancellationRequested();
                 output.Position = 0;
                 return output;
             }

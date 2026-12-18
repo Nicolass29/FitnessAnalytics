@@ -6,6 +6,7 @@ using FitnessAnalytics.Server.Models;
 using FitnessAnalytics.Server.Spreadsheets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace FitnessAnalytics.Server.Controllers;
@@ -14,6 +15,7 @@ namespace FitnessAnalytics.Server.Controllers;
 [Authorize]
 [Route("api/workouts/import")]
 [EnableRateLimiting(RequestLimits.Imports)]
+[RequestTimeout(RequestLimits.Imports)]
 public class WorkoutImportController : ControllerBase
 {
     private readonly IWorkoutImportService _service;

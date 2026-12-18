@@ -1,6 +1,7 @@
 ﻿using FitnessAnalytics.Server.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Npgsql;
 
 namespace FitnessAnalytics.Server.Middleware;
 
@@ -9,9 +10,12 @@ public class GlobalExceptionHandler : IExceptionHandler
 {
     private readonly ILogger<GlobalExceptionHandler> _logger;
 
-    public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
+    private readonly IHostEnvironment _environment;
+
+    public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IHostEnvironment environment)
     {
         _logger = logger;
+        _environment = environment;
     }
 
     public async ValueTask<bool> TryHandleAsync(
@@ -28,7 +32,16 @@ public class GlobalExceptionHandler : IExceptionHandler
 
         if (status == StatusCodes.Status500InternalServerError)
         {
-            _logger.LogError(exception, "Erro não tratado");
+            if (_environment.IsDevelopment())
+            {
+                _logger.LogError(exception, "Erro não tratado");
+            }
+            else
+            {
+                var cause = exception.GetBaseException();
+                _logger.LogError("Falha inesperada {ExceptionType}. SQLSTATE {SqlState}. Rastreio {TraceId}.",
+                    cause.GetType().Name, (cause as PostgresException)?.SqlState, httpContext.TraceIdentifier);
+            }
         }
 
         var problem = new ProblemDetails

@@ -8,15 +8,17 @@ const fieldClass = 'field-control mt-1';
 const passwordPattern = '(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+';
 const passwordRules = 'Use de 12 a 128 caracteres, incluindo maiúscula, minúscula, número e símbolo.';
 
-export default function AuthForm({ registration = false }) {
-    const { login, register, providers } = useAuth();
+export default function AuthForm({ registration = false, confirmation = false }) {
+    const { login, register, completeRegistration, providers } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const externalError = new URLSearchParams(location.search).get('erro');
-    const { from, email: registeredEmail } = location.state ?? {};
-    const title = registration ? 'Criar conta' : 'Entrar';
+    const { from, email: registeredEmail, registrationComplete } = location.state ?? {};
+    const token = new URLSearchParams(location.hash.slice(1)).get('token');
+    const [emailSent, setEmailSent] = useState(false);
+    const title = registration ? 'Criar conta' : confirmation ? 'Concluir cadastro' : 'Entrar';
 
     if (providers?.pilot) {
         return (
@@ -35,11 +37,11 @@ export default function AuthForm({ registration = false }) {
         event.preventDefault();
         if (submitting) return;
         const fields = new FormData(event.currentTarget);
-        const email = fields.get('email').trim();
+        const email = fields.get('email')?.trim();
         const password = fields.get('password');
-        const name = registration ? fields.get('name').trim() : '';
+        const name = confirmation ? fields.get('name').trim() : '';
 
-        if (registration && (!name || password !== fields.get('confirmation'))) {
+        if (confirmation && (!name || password !== fields.get('confirmation'))) {
             setError(name ? 'As senhas precisam ser iguais.' : 'Informe seu nome.');
             return;
         }
@@ -48,8 +50,11 @@ export default function AuthForm({ registration = false }) {
         setSubmitting(true);
         try {
             if (registration) {
-                await register({ name, email, password, adultConfirmed: fields.has('adultConfirmed') });
-                navigate('/login', { replace: true, state: { from, email } });
+                await register({ email });
+                setEmailSent(true);
+            } else if (confirmation) {
+                await completeRegistration({ token, name, password, adultConfirmed: fields.has('adultConfirmed') });
+                navigate('/login', { replace: true, state: { registrationComplete: true } });
             } else {
                 await login({ email, password });
             }
@@ -65,8 +70,11 @@ export default function AuthForm({ registration = false }) {
             <section className="section-panel auth-panel" aria-labelledby="auth-title">
                 <h1 id="auth-title" className="page-title">{title}</h1>
                 <GoogleFeedback />
-                {!registration && <GoogleSignIn returnTo={from} />}
-                {registeredEmail && <p role="status">Conta criada. Entre com seu e-mail e senha.</p>}
+                {!registration && !confirmation && <GoogleSignIn returnTo={from} />}
+                {registrationComplete && <p role="status">Entre com seu e-mail e senha. Se já usava o Google, entre pelo Google.</p>}
+                {registration && !emailSent && <p>Enviaremos um link para você confirmar seu e-mail e criar a senha.</p>}
+                {emailSent && <p role="status">Confira sua caixa de entrada e o spam. Abra o link para continuar o cadastro.</p>}
+                {confirmation && !token && <p role="alert">Abra o link recebido por e-mail ou solicite um novo em Criar conta.</p>}
                 {(error || externalError) && (
                     <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-300">
                         {error || (externalError === 'cadastro'
@@ -74,53 +82,53 @@ export default function AuthForm({ registration = false }) {
                             : 'O acesso pelo Auth0 foi interrompido. Tente novamente.')}
                     </p>
                 )}
-                <form onSubmit={handleSubmit} aria-busy={submitting}>
+                {(!confirmation || token) && <form onSubmit={handleSubmit} aria-busy={submitting}>
                     <fieldset disabled={submitting} className="space-y-4">
-                        {registration && (
+                        {confirmation && (
                             <label className="block text-sm font-medium">
                                 Nome completo
                                 <input className={fieldClass} name="name" autoComplete="name" maxLength={120} required />
                             </label>
                         )}
-                        <label className="block text-sm font-medium">
+                        {!confirmation && <label className="block text-sm font-medium">
                             E-mail
                             <input className={fieldClass} type="email" name="email" autoComplete="username"
                                 defaultValue={registeredEmail} maxLength={200} required />
-                        </label>
-                        <div>
+                        </label>}
+                        {!registration && <div>
                             <label className="block text-sm font-medium">
                                 Senha
                                 <input className={fieldClass} type="password" name="password"
-                                    autoComplete={registration ? 'new-password' : 'current-password'}
-                                    minLength={registration ? 12 : undefined} maxLength={128}
-                                    pattern={registration ? passwordPattern : undefined}
-                                    aria-describedby={registration ? 'password-rules' : undefined} required />
+                                    autoComplete={confirmation ? 'new-password' : 'current-password'}
+                                    minLength={confirmation ? 12 : undefined} maxLength={128}
+                                    pattern={confirmation ? passwordPattern : undefined}
+                                    aria-describedby={confirmation ? 'password-rules' : undefined} required />
                             </label>
-                            {registration && <p id="password-rules" className="mt-1.5 text-sm text-slate-400">{passwordRules}</p>}
-                        </div>
-                        {registration && (
+                            {confirmation && <p id="password-rules" className="mt-1.5 text-sm text-slate-400">{passwordRules}</p>}
+                        </div>}
+                        {confirmation && (
                             <label className="block text-sm font-medium">
                                 Confirmar senha
                                 <input className={fieldClass} type="password" name="confirmation"
                                     autoComplete="new-password" maxLength={128} required />
                             </label>
                         )}
-                        {registration && (
+                        {confirmation && (
                             <label className="flex items-start gap-3 text-sm">
                                 <input type="checkbox" name="adultConfirmed" required className="mt-0.5 size-5 shrink-0 accent-accent" />
                                 Declaro que tenho 18 anos ou mais.
                             </label>
                         )}
                         <button type="submit" className="button-primary w-full">
-                            {submitting ? 'Aguarde…' : title}
+                            {submitting ? 'Aguarde…' : registration ? (emailSent ? 'Reenviar link' : 'Enviar link de confirmação') : title}
                         </button>
                     </fieldset>
-                </form>
-                {submitting && <p className="sr-only" role="status">{registration ? 'Criando conta…' : 'Entrando…'}</p>}
+                </form>}
+                {submitting && <p className="sr-only" role="status">{registration ? 'Enviando link…' : confirmation ? 'Concluindo cadastro…' : 'Entrando…'}</p>}
                 <Link className="text-sm font-semibold text-accent underline underline-offset-4" to={registration ? '/login' : '/register'} state={{ from }}>
                     {registration ? 'Já tenho conta' : 'Criar uma conta'}
                 </Link>
-                {!registration && providers?.externalLoginAvailable && (
+                {!registration && !confirmation && providers?.externalLoginAvailable && (
                     <a className="block font-semibold text-accent underline"
                         href={api.getUri({ url: '/api/auth/login', params: { returnUrl: from } })}>
                         Entrar com Auth0

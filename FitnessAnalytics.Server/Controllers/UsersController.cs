@@ -1,3 +1,4 @@
+using FitnessAnalytics.Server.Authentication;
 using FitnessAnalytics.Server.Dtos.Users;
 using FitnessAnalytics.Server.Services;
 using FitnessAnalytics.Server.Service;
@@ -49,8 +50,13 @@ public class UsersController : ControllerBase
     }
     [HttpGet("me/export")]
     [EnableRateLimiting(RequestLimits.AccountData)]
-    public async Task<IActionResult> Export([FromServices] AccountDataService data, CancellationToken ct) =>
-        File(await data.ExportAsync(ct), "application/zip", "ritmado-meus-dados.zip");
+    public async Task<IActionResult> Export([FromServices] AccountDataService data, CancellationToken ct)
+    {
+        if (!await HasRecentLoginAsync())
+            return RecentLoginRequired("Saia e entre novamente. Depois, volte a Configurações para baixar seus dados.");
+
+        return File(await data.ExportAsync(ct), "application/zip", "ritmado-meus-dados.zip");
+    }
 
     [HttpDelete("me")]
     [EnableRateLimiting(RequestLimits.AccountData)]
@@ -60,26 +66,31 @@ public class UsersController : ControllerBase
         if (!string.Equals(request.Confirmation, "EXCLUIR", StringComparison.Ordinal))
             return BadRequest(new { message = "Digite EXCLUIR para confirmar a exclusão da conta." });
 
-        var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
-        if (!long.TryParse(session.Properties?.GetString("ritmado_signed_in_at"), out var issuedAt) ||
-            issuedAt < DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds())
-            return StatusCode(StatusCodes.Status403Forbidden, new
-            {
-                message = "Saia e entre novamente para confirmar sua identidade antes de excluir a conta.",
-                code = "recent_login_required"
-            });
+        if (!await HasRecentLoginAsync())
+            return RecentLoginRequired("Saia e entre novamente para confirmar sua identidade antes de excluir a conta.");
 
         await data.DeleteAsync(ct);
         await signIn.SignOutAsync();
         return NoContent();
     }
 
+    private async Task<bool> HasRecentLoginAsync()
+    {
+        var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        var now = DateTimeOffset.UtcNow;
+        return long.TryParse(session.Properties?.GetString(FitnessAuthentication.SignedInAt), out var issuedAt)
+            && issuedAt >= now.AddMinutes(-10).ToUnixTimeSeconds()
+            && issuedAt <= now.ToUnixTimeSeconds();
+    }
+
+    private ObjectResult RecentLoginRequired(string message) =>
+        StatusCode(StatusCodes.Status403Forbidden, new { message, code = "recent_login_required" });
+
     [HttpGet("me/photo")]
     public async Task<IActionResult> GetPhoto(CancellationToken ct)
     {
         var photo = await _photos.GetAsync(ct);
         if (photo is null) return NotFound();
-        Response.Headers["X-Content-Type-Options"] = "nosniff";
         return File(photo.Content, photo.ContentType);
     }
 

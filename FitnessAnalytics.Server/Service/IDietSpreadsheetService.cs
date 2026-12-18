@@ -12,5 +12,5 @@ public interface IDietSpreadsheetService
     byte[] ExportDiet(DietResponse diet);
 
     // Importa uma planilha de dieta e retorna uma pré-visualização do que será importado.
-    DietImportPreviewResponse PreviewImport(Stream file);
+    DietImportPreviewResponse PreviewImport(Stream file, CancellationToken ct = default);
 }

@@ -37,11 +37,12 @@ public class DietSpreadsheetService : IDietSpreadsheetService
 
         return stream.ToArray();
     }
-    public DietImportPreviewResponse PreviewImport(Stream file)
+    public DietImportPreviewResponse PreviewImport(Stream file, CancellationToken ct = default)
     {
         var result = new DietImportPreviewResponse();
 
-        using var workbook = new XLWorkbook(file);
+        using var workbook = ImportWorkbook.Open(file, ct);
+        ct.ThrowIfCancellationRequested();
 
         // Verifica se as abas obrigatórias existem.
         if (!workbook.Worksheets.TryGetWorksheet(
@@ -74,7 +75,7 @@ public class DietSpreadsheetService : IDietSpreadsheetService
 
         ReadDietData(dietSheet!, result);
 
-        ReadMealsData(mealsSheet!, result);
+        ReadMealsData(mealsSheet!, result, ct);
 
         result.IsValid = result.Errors.Count == 0;
 
@@ -150,9 +151,7 @@ public class DietSpreadsheetService : IDietSpreadsheetService
             }
         }
     }
-    private static void ReadMealsData(
-    IXLWorksheet sheet,
-    DietImportPreviewResponse result)
+    private static void ReadMealsData(IXLWorksheet sheet, DietImportPreviewResponse result, CancellationToken ct)
     {
         var lastRow = sheet.LastRowUsed()?.RowNumber()
                       ?? DietSheetLayout.MealsHeaderRow;
@@ -163,6 +162,7 @@ public class DietSpreadsheetService : IDietSpreadsheetService
              row <= lastRow;
              row++)
         {
+            ct.ThrowIfCancellationRequested();
             var name = sheet.Cell(row, DietSheetLayout.MealColumn)
                 .GetString().Trim();
 

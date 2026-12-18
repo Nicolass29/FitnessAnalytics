@@ -81,6 +81,10 @@ export function AuthProvider({ children }) {
         return submitCredentials('/api/auth/register', credentials);
     }
 
+    function completeRegistration(details) {
+        return submitCredentials('/api/auth/register/complete', details);
+    }
+
     async function logout() {
         let token = csrfToken.current;
         updateSession({ status: 'signingOut' });
@@ -124,5 +128,5 @@ export function AuthProvider({ children }) {
             : current);
     }, []);
 
-    return <AuthContext.Provider value={{ ...session, providers, login, register, logout, deleteAccount, retry, updateUser }}>{children}</AuthContext.Provider>;
+    return <AuthContext.Provider value={{ ...session, providers, login, register, completeRegistration, logout, deleteAccount, retry, updateUser }}>{children}</AuthContext.Provider>;
 }

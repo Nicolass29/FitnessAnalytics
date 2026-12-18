@@ -12,6 +12,7 @@ public sealed record LoginProvider(string Authority, string PublicOrigin, string
 public static class FitnessAuthentication
 {
     internal const string ExternalSession = "fitness.external";
+    internal const string SignedInAt = "ritmado_signed_in_at";
 
     public static void AddFitnessAuthentication(this IServiceCollection services, IConfiguration config)
     {
@@ -53,8 +54,8 @@ public static class FitnessAuthentication
             options.SlidingExpiration = false;
             options.Events.OnSigningIn = context =>
             {
-                if (context.Properties.GetString("ritmado_signed_in_at") is null)
-                    context.Properties.SetString("ritmado_signed_in_at", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (context.Properties.GetString(SignedInAt) is null)
+                    context.Properties.SetString(SignedInAt, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
                 return Task.CompletedTask;
             };
             if (pilot.Enabled)

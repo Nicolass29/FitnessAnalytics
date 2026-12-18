@@ -361,3 +361,29 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Credenciais, chaves e configurações locais
+.env
+.env.*
+!.env.example
+!.env.template
+*.pem
+*.key
+*.p12
+secrets.json
+appsettings.Local.json
+appsettings.*.Local.json
+
+# Backups do PostgreSQL e de outros bancos
+*.bak
+*.backup
+*.dump
+*.backup.*
+*.dump.*
+*.sql
+*.sql.gz
+*.sql.zip
+*.sql.bz2
+*.sql.xz
+*.sql.zst
+!/FitnessAnalytics.Server/Data/Sql/*.sql

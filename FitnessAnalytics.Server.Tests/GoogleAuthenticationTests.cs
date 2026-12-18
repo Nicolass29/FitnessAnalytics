@@ -184,6 +184,13 @@ public sealed class GoogleAuthenticationTests
         confirmation.Content = JsonContent.Create(new { adultConfirmed = true });
         Assert.Equal(HttpStatusCode.NoContent, (await visitor.SendAsync(confirmation)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync("/api/users/me")).StatusCode);
+        using var export = await visitor.GetAsync("/api/users/me/export");
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        Assert.Equal("application/zip", export.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("DENY", Assert.Single(export.Headers.GetValues("X-Frame-Options")));
+        Assert.Contains("frame-ancestors 'none'", Assert.Single(export.Headers.GetValues("Content-Security-Policy")));
+        Assert.Equal("no-referrer", Assert.Single(export.Headers.GetValues("Referrer-Policy")));
+        Assert.Contains("camera=()", Assert.Single(export.Headers.GetValues("Permissions-Policy")));
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
@@ -205,8 +212,7 @@ public sealed class GoogleAuthenticationTests
 
         var csrf = (await existing.GetFromJsonAsync<Csrf>("/api/auth/csrf"))!;
         existing.DefaultRequestHeaders.Add("X-CSRF-Token", csrf.CsrfToken);
-        Assert.Equal(HttpStatusCode.Created,
-            (await existing.PostAsJsonAsync("/api/auth/register", new { name = "Conta local", email = localEmail, password = Password, adultConfirmed = true })).StatusCode);
+        await RegistrationMailbox.CreateAccountAsync(factory.Services, existing, localEmail, "Conta local", Password);
         var localSub = testId + "local";
         using var conflict = await Complete(visitor, await visitor.GetAsync("/api/auth/google/login"), localSub, localEmail);
         Assert.Equal("/login?google=conta-existente", conflict.Headers.Location?.OriginalString);
@@ -245,6 +251,7 @@ public sealed class GoogleAuthenticationTests
         new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment("Testing");
+            RegistrationMailbox.Configure(host);
             host.UseSetting("Authentication:Google:ClientId", "google-test");
             host.UseSetting("Authentication:Google:ClientSecret", "fixture-only");
             if (invitedEmail is not null)

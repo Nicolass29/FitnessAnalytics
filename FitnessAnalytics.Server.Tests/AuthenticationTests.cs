@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -13,7 +14,9 @@ using FitnessAnalytics.Server.Models;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
@@ -185,25 +188,33 @@ public sealed class AuthenticationTests
             (await first.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email = firstEmail, password, adultConfirmed = true })).StatusCode);
 
         await AddCsrfAsync(first);
-        var noConfirmation = await first.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email = firstEmail, password });
+        var token = await RegistrationMailbox.RequestTokenAsync(factory.Services, first, firstEmail);
+        using var notRegistered = await first.PostAsJsonAsync("/api/auth/login", new { email = firstEmail, password });
+        Assert.Equal(HttpStatusCode.Unauthorized, notRegistered.StatusCode);
+        const string completion = "/api/auth/register/complete";
+        var noConfirmation = await first.PostAsJsonAsync(completion, new { token, name = "Pessoa", password });
         Assert.Equal(HttpStatusCode.BadRequest, noConfirmation.StatusCode);
         Assert.Equal("adult_confirmation_required", (await noConfirmation.Content.ReadFromJsonAsync<ProfileError>())!.Code);
 
-        var weak = await first.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email = firstEmail, password = "fraca", adultConfirmed = true });
+        using var wrongToken = await first.PostAsJsonAsync(completion,
+            new { token = "invalido", name = "Pessoa", password, adultConfirmed = true });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongToken.StatusCode);
+
+        var weak = await first.PostAsJsonAsync(completion, new { token, name = "Pessoa", password = "fraca", adultConfirmed = true });
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
         Assert.Contains("12 caracteres", (await weak.Content.ReadFromJsonAsync<ApiMessage>())!.Message);
-        Assert.Equal(HttpStatusCode.Created,
-            (await first.PostAsJsonAsync("/api/auth/register", new { name = "Primeira", email = firstEmail, password, adultConfirmed = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict,
-            (await first.PostAsJsonAsync("/api/auth/register", new { name = "Duplicada", email = firstEmail.ToUpperInvariant(), password, adultConfirmed = true })).StatusCode);
+        using var verified = await first.PostAsJsonAsync(completion, new { token, name = "Primeira", password, adultConfirmed = true });
+        Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
 
+        await RegistrationMailbox.CreateAccountAsync(factory.Services, first, firstEmail.ToUpperInvariant(), "Duplicada", "OutraSenha-2026!");
         await AddCsrfAsync(second);
-        Assert.Equal(HttpStatusCode.Created,
-            (await second.PostAsJsonAsync("/api/auth/register", new { name = "Segunda", email = secondEmail, password, adultConfirmed = true })).StatusCode);
+        await RegistrationMailbox.CreateAccountAsync(factory.Services, second, secondEmail, "Segunda", password);
 
         using var scope = factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         var firstAccount = (await users.FindByEmailAsync(firstEmail))!;
+        Assert.True(firstAccount.EmailConfirmed);
+        Assert.Equal("Primeira", firstAccount.Name);
         Assert.False(string.IsNullOrWhiteSpace(firstAccount.PasswordHash));
         Assert.NotEqual(password, firstAccount.PasswordHash);
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<int>>>();
@@ -320,8 +331,7 @@ public sealed class AuthenticationTests
         async Task SignIn(HttpClient client, string email)
         {
             await AddCsrfAsync(client);
-            Assert.Equal(HttpStatusCode.Created,
-                (await client.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password, adultConfirmed = true })).StatusCode);
+            await RegistrationMailbox.CreateAccountAsync(factory.Services, client, email, "Pessoa", password);
             Assert.Equal(HttpStatusCode.NoContent,
                 (await client.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
             var authenticated = (await client.GetFromJsonAsync<Session>("/api/auth/me"))!;
@@ -447,8 +457,7 @@ public sealed class AuthenticationTests
         var email = $"{id}@example.test";
         const string password = "Senha-Perfil123!";
         await AddCsrfAsync(client);
-        Assert.Equal(HttpStatusCode.Created,
-            (await client.PostAsJsonAsync("/api/auth/register", new { name = "Pessoa", email, password, adultConfirmed = true })).StatusCode);
+        await RegistrationMailbox.CreateAccountAsync(factory.Services, client, email, "Pessoa", password);
         Assert.Equal(HttpStatusCode.NoContent,
             (await client.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
         var session = (await client.GetFromJsonAsync<Session>("/api/auth/me"))!;
@@ -549,6 +558,156 @@ public sealed class AuthenticationTests
         return document.Build();
     }
 
+    [Fact]
+    public async Task Personal_data_requires_a_recent_login_even_when_the_session_is_still_valid()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, id);
+            host.ConfigureServices(services => services.ConfigureApplicationCookie(options =>
+            {
+                options.Events.OnSigningIn = context =>
+                {
+                    context.Properties.SetString("ritmado_signed_in_at",
+                        DateTimeOffset.UtcNow.AddMinutes(-11).ToUnixTimeSeconds().ToString());
+                    return Task.CompletedTask;
+                };
+            }));
+        });
+        using var client = await CreateSignedInClient(factory, id);
+        using var export = await client.GetAsync("/api/users/me/export");
+        Assert.Equal(HttpStatusCode.Forbidden, export.StatusCode);
+        Assert.Equal("recent_login_required", (await export.Content.ReadFromJsonAsync<ProfileError>())!.Code);
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/users/me")
+        {
+            Content = JsonContent.Create(new { confirmation = "EXCLUIR" })
+        };
+        using var delete = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
+        Assert.Equal("recent_login_required", (await delete.Content.ReadFromJsonAsync<ProfileError>())!.Code);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/users/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Import_limits_apply_to_all_previews_and_writes_before_processing_data()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, id, ignoreInMemoryTransactions: true);
+        });
+        using var client = await CreateSignedInClient(factory, id);
+        foreach (var (template, preview) in new[]
+        {
+            ("/api/DietSpreadsheet/template", "/api/DietSpreadsheet/import/preview"),
+            ("/api/workouts/export/template", "/api/workouts/import/preview")
+        })
+        {
+            using var sample = UploadForm(await client.GetByteArrayAsync(template), "modelo.xlsx");
+            using var result = await client.PostAsync(preview, sample);
+            result.EnsureSuccessStatusCode();
+            Assert.True((await result.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("isValid").GetBoolean());
+        }
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.AddWorksheet("Dados");
+        sheet.Cell("A1002").SetValue("Fim");
+        using var rows = new MemoryStream();
+        workbook.SaveAs(rows);
+        foreach (var route in new[] { "/api/evaluations/import/preview", "/api/evaluations/import",
+            "/api/DietSpreadsheet/import/preview", "/api/DietSpreadsheet",
+            "/api/workouts/import/preview", "/api/workouts/import" })
+        {
+            using var form = UploadForm(rows.ToArray(), "dados.xlsx");
+            using var response = await client.PostAsync(route, form);
+            var expected = route == "/api/evaluations/import/preview" ? HttpStatusCode.OK : HttpStatusCode.BadRequest;
+            Assert.Equal(expected, response.StatusCode);
+            Assert.Contains("1.000", await response.Content.ReadAsStringAsync());
+        }
+
+        sheet.Clear();
+        for (var row = 1; row <= 501; row++)
+            for (var column = 1; column <= 50; column++)
+                sheet.Cell(row, column).SetValue(row);
+        using var cells = new MemoryStream();
+        workbook.SaveAs(cells);
+        using var cellUpload = UploadForm(cells.ToArray(), "celulas.xlsx");
+        using var cellResponse = await client.PostAsync("/api/workouts/import/preview", cellUpload);
+        Assert.Equal(HttpStatusCode.BadRequest, cellResponse.StatusCode);
+        Assert.Contains("25.000", await cellResponse.Content.ReadAsStringAsync());
+
+        using var parts = new MemoryStream();
+        using (var zip = new ZipArchive(parts, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var block = new byte[1024 * 1024];
+            for (var index = 0; index < 21; index++)
+            {
+                using var part = zip.CreateEntry($"media/{index}.bin").Open();
+                part.Write(block);
+            }
+        }
+        using var sizeUpload = UploadForm(parts.ToArray(), "tamanho.xlsx");
+        using var sizeResponse = await client.PostAsync("/api/DietSpreadsheet/import/preview", sizeUpload);
+        Assert.Equal(HttpStatusCode.BadRequest, sizeResponse.StatusCode);
+        Assert.Contains("20 MB", await sizeResponse.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<HttpClient> CreateSignedInClient(WebApplicationFactory<Program> factory, string id)
+    {
+        var client = factory.CreateClient(new() { BaseAddress = Origin, AllowAutoRedirect = false });
+        await AddCsrfAsync(client);
+        var account = new { name = "Pessoa", email = $"{id}@example.test", password = "Senha-Perfil123!", adultConfirmed = true };
+        await RegistrationMailbox.CreateAccountAsync(factory.Services, client, account.email, account.name, account.password);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/login", account)).StatusCode);
+        SetCsrf(client, (await client.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
+        return client;
+    }
+
+    [Fact]
+    public async Task Slow_imports_receive_a_timeout_instead_of_saving_data()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, id);
+            host.ConfigureServices(services =>
+            {
+                services.PostConfigure<RequestTimeoutOptions>(options =>
+                {
+                    var policy = options.Policies["spreadsheet-imports"];
+                    Assert.Equal(TimeSpan.FromSeconds(15), policy.Timeout);
+                    options.AddPolicy("spreadsheet-imports", new RequestTimeoutPolicy
+                    {
+                        Timeout = TimeSpan.FromMilliseconds(150),
+                        TimeoutStatusCode = policy.TimeoutStatusCode,
+                        WriteTimeoutResponse = policy.WriteTimeoutResponse
+                    });
+                });
+                services.Configure<MvcOptions>(options => options.Filters.Add(new SlowImportFilter()));
+            });
+        });
+        using var client = await CreateSignedInClient(factory, id);
+        using var file = UploadForm([], "teste.xlsx");
+        using var response = await client.PostAsync("/api/evaluations/import", file);
+        Assert.Equal(HttpStatusCode.GatewayTimeout, response.StatusCode);
+        Assert.Contains("15 segundos", (await response.Content.ReadFromJsonAsync<ApiMessage>())!.Message);
+        Assert.Empty((await client.GetFromJsonAsync<EvaluationResponse[]>("/api/evaluations"))!);
+    }
+
+    private sealed class SlowImportFilter : IAsyncActionFilter
+    {
+        public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+        {
+            if (context.HttpContext.Request.Path == "/api/evaluations/import")
+                await Task.Delay(TimeSpan.FromSeconds(2), context.HttpContext.RequestAborted);
+            await next();
+        }
+    }
+
     private static MultipartFormDataContent UploadForm(byte[] bytes, string filename)
     {
         var form = new MultipartFormDataContent();
@@ -572,7 +731,7 @@ public sealed class AuthenticationTests
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = Origin });
         await AddCsrfAsync(client);
         var credentials = new { name = "Pessoa", email = $"{id}@example.test", password = "Senha-Perfil123!", adultConfirmed = true };
-        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/auth/register", credentials)).StatusCode);
+        await RegistrationMailbox.CreateAccountAsync(factory.Services, client, credentials.email, credentials.name, credentials.password);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/login", credentials)).StatusCode);
         SetCsrf(client, (await client.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/users/me",
@@ -628,7 +787,7 @@ public sealed class AuthenticationTests
             await AddCsrfAsync(client);
             var credentials = new { name = prefix, email = $"{prefix}-{testId}@example.test",
                 password = "Senha-Perfil123!", adultConfirmed = true };
-            Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/auth/register", credentials)).StatusCode);
+            await RegistrationMailbox.CreateAccountAsync(factory.Services, client, credentials.email, credentials.name, credentials.password);
             Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/login", credentials)).StatusCode);
             SetCsrf(client, (await client.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
         }
@@ -643,7 +802,11 @@ public sealed class AuthenticationTests
         var memberships = await owner.GetFromJsonAsync<JsonElement>("/api/professional");
         var link = memberships.GetProperty("links")[0].GetProperty("id").GetGuid();
         var path = $"/api/professional/{link}";
+        var outsiderAccess = await outsider.GetFromJsonAsync<JsonElement>("/api/professional");
+        Assert.Empty(outsiderAccess.GetProperty("links").EnumerateArray());
         Assert.Equal(HttpStatusCode.NotFound, (await outsider.PostAsync(path + "/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsync(path + "/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.DeleteAsync(path)).StatusCode);
 
         using var pendingFile = UploadForm([], "dieta.xlsx");
         Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/diet/import/preview", pendingFile)).StatusCode);
@@ -652,7 +815,12 @@ public sealed class AuthenticationTests
         Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/workout/import/preview", wrongScopeFile)).StatusCode);
         using var allowedFile = UploadForm([], "dieta.xlsx");
         Assert.Equal(HttpStatusCode.BadRequest, (await professional.PostAsync(path + "/diet/import/preview", allowedFile)).StatusCode);
+        using var outsiderWrite = UploadForm([], "dieta.xlsx");
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.PostAsync(path + "/diet/import", outsiderWrite)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/accept", null)).StatusCode);
+        using var revokedWrite = UploadForm([], "dieta.xlsx");
+        Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/diet/import", revokedWrite)).StatusCode);
         using var revokedFile = UploadForm([], "dieta.xlsx");
         Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/diet/import/preview", revokedFile)).StatusCode);
     }
@@ -671,6 +839,7 @@ public sealed class AuthenticationTests
 
     private static void UseTestDatabase(IWebHostBuilder host, string database, bool ignoreInMemoryTransactions = false)
     {
+        RegistrationMailbox.Configure(host);
         var postgres = Environment.GetEnvironmentVariable("FITNESS_TEST_POSTGRES");
         host.UseSetting("ConnectionStrings:DefaultConnection", postgres ?? "Host=unused");
         if (postgres != null) return;

@@ -8,7 +8,7 @@ namespace FitnessAnalytics.Server.Spreadsheets;
 internal static class EvaluationSpreadsheet
 {
     internal const string SheetName = "Avaliações";
-    private const int MaxRows = 1000;
+    private const int MaxRows = ImportWorkbook.MaxDataRows;
     private static readonly CultureInfo Brazilian = CultureInfo.GetCultureInfo("pt-BR");
     internal const int RequiredHeaderCount = 7;
     internal static readonly string[] Headers =
@@ -56,7 +56,8 @@ internal static class EvaluationSpreadsheet
 
     public static EvaluationImportPreview Preview(Stream stream, CancellationToken ct)
     {
-        using var workbook = new XLWorkbook(stream);
+        using var workbook = ImportWorkbook.Open(stream, ct);
+        ct.ThrowIfCancellationRequested();
         var result = new EvaluationImportPreview();
         if (!workbook.Worksheets.TryGetWorksheet(SheetName, out var sheet)
             || !Headers.Take(RequiredHeaderCount).Select((header, index) => header.Equals(

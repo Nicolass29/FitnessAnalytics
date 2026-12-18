@@ -19,6 +19,8 @@ Aplicação web para acompanhar peso, medidas corporais, alimentação e treinos
 
 Os importadores aceitam Excel (`.xlsx`) e PDF. Cada tela oferece os dois formatos de modelo. No PDF, preencha os campos editáveis em um leitor de PDF, salve com as alterações e envie o arquivo. O limite é de 5 MB para avaliações e dietas, e 10 MB para treinos. O PDF pode ter até 30 páginas.
 
+Cada arquivo Excel pode ocupar até 20 MB depois da descompactação e conter até 128 partes internas. O limite é de 1.000 linhas de dados por aba, além do cabeçalho, e de 25.000 células no arquivo inteiro. A API solicita o cancelamento de prévias e importações após 15 segundos. Se o arquivo ultrapassar esses limites, remova abas e formatações desnecessárias e use o modelo da aplicação.
+
 Para importar uma tabela a partir de outro PDF com texto selecionável, use os cabeçalhos e a ordem de colunas do Excel. Uma forma de obter esse layout é exportar **somente as abas de dados para um PDF**, sem a aba Instruções. Mantenha cada registro em uma linha, repita os cabeçalhos em cada página e ajuste a impressão para que todas as colunas caibam na largura. Em dieta, inclua as tabelas Dieta e Refeições. Em treino, inclua Treinos e Exercícios.
 
 Revise os dados na prévia do Ritmado antes de confirmar. Para documentos digitalizados, protegidos por senha ou com outro layout, transfira os dados para o modelo em Excel.
@@ -46,12 +48,27 @@ A API usa um cookie de sessão HTTPS, `HttpOnly` e `SameSite=Lax`, com validade 
 | Endpoint | Resultado |
 | --- | --- |
 | `GET /api/auth/csrf` | Retorna o token antifalsificação para a sessão atual |
-| `POST /api/auth/register` | Cria uma conta com `name`, `email` e `password`. Retorna `201` ou `409` se o e-mail já estiver em uso |
+| `POST /api/auth/register` | Recebe `email` e retorna `202` para endereços válidos quando o envio está disponível, incluindo endereços cadastrados |
+| `POST /api/auth/register/complete` | Recebe `token`, `name`, `password` e `adultConfirmed`. Retorna `204` após concluir o cadastro ou quando o endereço já possui uma conta |
 | `POST /api/auth/login` | Autentica com `email` e `password`, define o cookie e retorna `204` |
 | `GET /api/auth/me` | Retorna `id`, `email`, `nome`, `avatarUrl`, `authenticated`, `googleLinked`, `roles` e `csrfToken`. Para visitantes, retorna `401` |
 | `POST /api/auth/logout` | Encerra a sessão. Retorna `204` no login local ou a URL de saída para sessões Auth0 |
 
 As rotas privadas retornam `401` em JSON quando a sessão está ausente ou expirada e `403` quando falta permissão. O frontend redireciona para o login ao receber `401` de uma rota privada.
+
+### Configurar o e-mail de cadastro
+
+O cadastro local envia um link com validade de 30 minutos. O titular confirma o endereço pelo link, escolhe a senha e declara a maioridade. Contas existentes continuam entrando com suas credenciais atuais.
+
+Para entregar mensagens pelo Resend, verifique o domínio do remetente e configure as variáveis abaixo no serviço ASP.NET Core. Em desenvolvimento, use os user-secrets com as chaves correspondentes separadas por dois-pontos. Guarde a chave de API no gerenciador de segredos da hospedagem.
+
+| Variável | Valor |
+| --- | --- |
+| `Email__ResendApiKey` | Chave do Resend com permissão de envio |
+| `Email__From` | Endereço remetente de um domínio verificado no Resend |
+| `Email__ConfirmationOrigin` | Origem HTTPS do site, como `https://localhost:61869` para Vite local. Pode ser omitida quando `Frontend__Origin` ou `Hosting__PublicOrigin` já aponta para o site |
+
+A API limita solicitações por IP e envios a cinco por destinatário por hora, por instância. Configure chaves persistentes de Data Protection para preservar os links durante reinicializações. O modo piloto continua com login exclusivo pelo Google. [Documentação do Resend](https://resend.com/docs/api-reference/emails/send-email)
 
 ### Configurar e migrar o PostgreSQL
 
@@ -139,6 +156,7 @@ dotnet user-secrets set "Auth0:PublicOrigin" "https://localhost:61869" --project
 
 ### Railway
 
+Para revisar a separação das contas do banco, os certificados, a retenção dos logs e o ensaio de recuperação, consulte o [guia de infraestrutura](docs/infraestrutura-railway.md).
 1. Crie um projeto com um serviço **Postgres** e um serviço ligado a este repositório. Deixe o PostgreSQL na rede privada do projeto e a raiz do repositório como diretório de build da API. O [Dockerfile](Dockerfile) publica React e ASP.NET Core na mesma imagem Linux, com o runtime .NET `10.0.16` incluído.
 2. Gere um domínio público apenas para a aplicação. Cadastre no Google o callback `https://SEU-DOMINIO/api/auth/google/oauth-response`. Se o aplicativo OAuth estiver em modo de teste, adicione os convidados também à lista de usuários de teste do Google. Use as variáveis abaixo no serviço da aplicação e preencha os segredos no painel do Railway.
 
@@ -175,7 +193,7 @@ A aplicação limita as rotas de início de autenticação a 30 solicitações p
 
 ### Meus dados e acesso profissional
 
-Em **Configurações → Meus dados**, a pessoa pode baixar um ZIP com os dados da própria conta ou confirmar a exclusão. A exclusão exige login recente e afeta o banco ativo, incluindo foto, avaliações, planos, sessões e vínculos. Cópias históricas seguem a retenção do ambiente. Registre exclusões e reaplique-as antes de liberar dados restaurados.
+Em **Configurações → Meus dados**, a pessoa pode baixar um relatório em PDF ou um ZIP com os dados estruturados da própria conta ou confirmar a exclusão. A exportação e a exclusão exigem login nos últimos 10 minutos. Se o prazo tiver passado, saia, entre novamente e volte a **Configurações**. A exclusão afeta o banco ativo, incluindo foto, avaliações, planos, sessões e vínculos. Cópias históricas seguem a retenção do ambiente. Registre exclusões e reaplique-as antes de liberar dados restaurados.
 
 Em **Configurações → Acesso profissional**, o profissional gera um código e compartilha com a pessoa que quer convidá-lo. O titular escolhe a área, Alimentação ou Treino, e o destinatário aceita o convite em sua própria conta. O vínculo autoriza prévia e importação daquela área. O titular pode revogar o acesso e consultar quem importou e quando. O código identifica uma conta do Ritmado. A verificação de credenciais profissionais é uma etapa separada.
 

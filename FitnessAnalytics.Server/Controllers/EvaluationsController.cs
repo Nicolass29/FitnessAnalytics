@@ -4,6 +4,7 @@ using FitnessAnalytics.Server.Middleware;
 using FitnessAnalytics.Server.Spreadsheets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
 namespace FitnessAnalytics.Server.Controllers;
@@ -107,6 +108,7 @@ public class EvaluationsController : ControllerBase
 
     [HttpPost("import/preview")]
     [EnableRateLimiting(RequestLimits.Imports)]
+    [RequestTimeout(RequestLimits.Imports)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<EvaluationImportPreview>> PreviewImport(IFormFile file, CancellationToken ct)
@@ -130,6 +132,7 @@ public class EvaluationsController : ControllerBase
 
     [HttpPost("import")]
     [EnableRateLimiting(RequestLimits.Imports)]
+    [RequestTimeout(RequestLimits.Imports)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult> Import(IFormFile file, CancellationToken ct)

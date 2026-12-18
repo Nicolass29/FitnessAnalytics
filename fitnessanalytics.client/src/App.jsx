@@ -55,6 +55,7 @@ const routeTitles = new Map([
     ['/', ''],
     ['/login', 'Entrar'],
     ['/register', 'Criar conta'],
+    ['/confirmar-email', 'Confirmar e-mail'],
     ['/confirmar-idade', 'Confirmar maioridade'],
     ...privateRoutes.map(({ path, title }) => [path, title])
 ]);
@@ -75,6 +76,7 @@ function AppRoutes() {
             <Route element={<ProtectedRoute guestsOnly />}>
                 <Route path="/login" element={<AuthForm key="login" />} />
                 <Route path="/register" element={<AuthForm key="register" registration />} />
+                <Route path="/confirmar-email" element={<AuthForm key="confirm-email" confirmation />} />
             </Route>
             <Route element={<ProtectedRoute adultConfirmation />}>
                 <Route path="/confirmar-idade" element={<AdultConfirmation />} />

@@ -28,6 +28,7 @@ public sealed class AuthController(
     IAntiforgery antiforgery,
     GoogleAccounts googleAccounts,
     PilotAccess pilot,
+    RegistrationEmail registrationEmail,
     LoginProvider? provider = null,
     GoogleLoginConfiguration? google = null) : ControllerBase
 {
@@ -49,17 +50,32 @@ public sealed class AuthController(
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
     {
         if (pilot.Enabled) return PilotSignInRequired();
+
+        // Envia a mesma mensagem para todo endereço válido, sem consultar o cadastro.
+        if (!await registrationEmail.SendAsync(request.Email.Trim().ToLowerInvariant(), ct))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "O envio de confirmação está indisponível. Tente mais tarde." });
+
+        return Accepted();
+    }
+
+    [AllowAnonymous, HttpPost("register/complete")]
+    [EnableRateLimiting(RequestLimits.Authentication)]
+    public async Task<IActionResult> CompleteRegistration(CompleteRegistrationRequest request, CancellationToken ct)
+    {
+        if (pilot.Enabled) return PilotSignInRequired();
         if (!request.AdultConfirmed) return AdultConfirmationRequired();
 
-        var email = request.Email.ToLowerInvariant();
+        var email = registrationEmail.ReadEmail(request.Token);
+        if (email is null)
+            return BadRequest(new { message = "O link é inválido ou expirou. Solicite outro na página Criar conta." });
         var normalizedEmail = users.NormalizeEmail(email);
         if (await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail || u.Email!.ToLower() == email, ct))
-            return DuplicateEmail();
+            return NoContent();
 
         var user = new User
         {
             Name = request.Name.Trim(), Email = email, UserName = Guid.NewGuid().ToString("N"),
-            AdultConfirmedAt = DateTime.UtcNow
+            EmailConfirmed = true, AdultConfirmedAt = DateTime.UtcNow
         };
         IdentityResult result;
         try
@@ -72,14 +88,14 @@ public sealed class AuthController(
             ConstraintName: "ix_users_email" or "ix_users_normalized_email"
         })
         {
-            return DuplicateEmail();
+            return NoContent();
         }
 
         if (result.Succeeded)
-            return StatusCode(StatusCodes.Status201Created);
+            return NoContent();
 
         if (result.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.DuplicateEmail)))
-            return DuplicateEmail();
+            return NoContent();
 
         return BadRequest(new { message = string.Join(" ", result.Errors.Select(error => error.Description)) });
     }
@@ -286,16 +302,18 @@ public sealed class AuthController(
     private BadRequestObjectResult AdultConfirmationRequired() =>
         BadRequest(new { message = "Confirme que você tem 18 anos ou mais para continuar.", code = "adult_confirmation_required" });
 
-    private ConflictObjectResult DuplicateEmail() => Conflict(new { message = "Já existe um perfil com este e-mail." });
 
     private ObjectResult PilotSignInRequired() =>
         StatusCode(StatusCodes.Status403Forbidden, new { message = "Entre com a conta Google que recebeu o convite." });
 }
 
 public sealed record RegisterRequest(
-    [Required(ErrorMessage = "Informe seu nome."), StringLength(120, ErrorMessage = "O nome deve ter até 120 caracteres.")] string Name,
     [Required(ErrorMessage = "Informe seu e-mail."), EmailAddress(ErrorMessage = "Informe um e-mail válido."),
-        StringLength(200, ErrorMessage = "O e-mail deve ter até 200 caracteres.")] string Email,
+        StringLength(200, ErrorMessage = "O e-mail deve ter até 200 caracteres.")] string Email);
+
+public sealed record CompleteRegistrationRequest(
+    [Required, StringLength(2048)] string Token,
+    [Required(ErrorMessage = "Informe seu nome."), StringLength(120, ErrorMessage = "O nome deve ter até 120 caracteres.")] string Name,
     [Required(ErrorMessage = "Informe sua senha."), StringLength(128, ErrorMessage = "A senha deve ter até 128 caracteres.")] string Password,
     bool AdultConfirmed);
 

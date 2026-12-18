@@ -27,7 +27,8 @@ public class WorkoutImportService : IWorkoutImportService
         Stream fileStream,
         CancellationToken ct)
     {
-        using var workbook = new XLWorkbook(fileStream);
+        using var workbook = ImportWorkbook.Open(fileStream, ct);
+        ct.ThrowIfCancellationRequested();
 
         var response = new WorkoutImportPreviewResponse();
 
@@ -580,6 +581,7 @@ public class WorkoutImportService : IWorkoutImportService
 
         foreach (var importedWorkout in response.Workouts)
         {
+            ct.ThrowIfCancellationRequested();
             var existingWorkout = existingWorkouts.FirstOrDefault(w =>
                 Normalize(w.Name) == Normalize(importedWorkout.Name));
 
@@ -811,6 +813,7 @@ public class WorkoutImportService : IWorkoutImportService
                 // 7. Monta os exercícios da nova versão.
                 foreach (var previewExercise in previewWorkout.Exercises)
                 {
+                    ct.ThrowIfCancellationRequested();
                     var normalizedExerciseName =
                         Normalize(previewExercise.ExerciseName);
 

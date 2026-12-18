@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.Mvc;
 using FitnessAnalytics.Server.Service;
 using FitnessAnalytics.Server.Services;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using System.Net;
+using System.Threading.RateLimiting;
 namespace FitnessAnalytics.Server
 {
     public class Program
@@ -25,6 +27,16 @@ namespace FitnessAnalytics.Server
             if (migrateDatabase)
                 connectionString = builder.Configuration.GetConnectionString("Migrations") ?? connectionString;
 
+            if (builder.Environment.IsProduction() && !string.IsNullOrWhiteSpace(connectionString))
+            {
+                var postgres = new NpgsqlConnectionStringBuilder(connectionString)
+                {
+                    IncludeErrorDetail = false,
+                    LogParameters = false
+                };
+                connectionString = postgres.ConnectionString;
+            }
+
             builder.Services.AddDbContext<ApiContext>(options =>
                 options.UseNpgsql(connectionString, postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", "public"))
                     .UseSnakeCaseNamingConvention());
@@ -39,7 +51,17 @@ namespace FitnessAnalytics.Server
                 await using var migrationApp = builder.Build();
                 await using var scope = migrationApp.Services.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
-                await db.Database.MigrateAsync();
+                try
+                {
+                    await db.Database.MigrateAsync();
+                }
+                catch (Exception error) when (builder.Environment.IsProduction())
+                {
+                    var cause = error.GetBaseException();
+                    Console.Error.WriteLine($"Falha na migration do PostgreSQL ({cause.GetType().Name}, SQLSTATE {(cause as PostgresException)?.SqlState ?? "indisponível"}).");
+                    Environment.ExitCode = 1;
+                    return;
+                }
                 Console.WriteLine("Migrations do PostgreSQL aplicadas.");
                 return;
             }
@@ -65,6 +87,16 @@ namespace FitnessAnalytics.Server
             }));
 
             builder.Services.AddFitnessAuthentication(builder.Configuration);
+            builder.Services.AddSingleton(_ => PartitionedRateLimiter.Create<string, string>(email =>
+                RateLimitPartition.GetSlidingWindowLimiter(email, _ => new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromHours(1),
+                    SegmentsPerWindow = 6,
+                    QueueLimit = 0
+                })));
+            builder.Services.AddHttpClient<RegistrationEmail>(client => client.Timeout = TimeSpan.FromSeconds(10))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
             var dataProtection = builder.Services.AddDataProtection();
             if (builder.Configuration.GetValue<bool>("Pilot:Enabled"))
                 dataProtection.SetApplicationName("FitnessAnalytics.Pilot");
@@ -151,12 +183,14 @@ namespace FitnessAnalytics.Server
                 });
             }
 
+            app.UseFitnessSecurityHeaders(publicOrigin);
             if (app.Environment.IsProduction()) app.UseHsts();
             app.UseHttpsRedirection();
             app.UseDefaultFiles();
             app.UseStaticFiles();
             app.UseExceptionHandler();
             app.UseRouting();
+            app.UseRequestTimeouts();
             app.UseCors();
             app.UseAuthentication();
             app.UseAuthorization();
