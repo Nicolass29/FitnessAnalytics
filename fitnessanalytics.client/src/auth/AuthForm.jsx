@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import PrivacyContactLink from '../components/layout/PrivacyContactLink';
 import { api, getApiError } from '../service/Api';
@@ -8,6 +9,30 @@ import { useAuth } from './useAuth';
 const fieldClass = 'field-control mt-1';
 const passwordPattern = '(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+';
 const passwordRules = 'Use de 12 a 128 caracteres, incluindo maiúscula, minúscula, número e símbolo.';
+
+function PasswordField({ name, label, visibilityLabel, autoComplete, minLength, pattern, describedBy }) {
+    const id = useId();
+    const [visible, setVisible] = useState(false);
+    const Icon = visible ? EyeOff : Eye;
+
+    return (
+        <div>
+            <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+            <div className="relative mt-1">
+                <input id={id} name={name} type={visible ? 'text' : 'password'}
+                    className="field-control pr-12 [&::-ms-reveal]:hidden"
+                    autoComplete={autoComplete} autoCapitalize="none" spellCheck={false}
+                    minLength={minLength} maxLength={128} pattern={pattern}
+                    aria-describedby={describedBy} required />
+                <button type="button" aria-controls={id} aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${visibilityLabel}`}
+                    className="absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
+                    onClick={() => setVisible(previous => !previous)}>
+                    <Icon size={18} aria-hidden="true" />
+                </button>
+            </div>
+        </div>
+    );
+}
 
 export default function AuthForm({ registration = false, confirmation = false }) {
     const { login, register, completeRegistration, providers } = useAuth();
@@ -98,22 +123,16 @@ export default function AuthForm({ registration = false, confirmation = false })
                                 defaultValue={registeredEmail} maxLength={200} required />
                         </label>}
                         {!registration && <div>
-                            <label className="block text-sm font-medium">
-                                Senha
-                                <input className={fieldClass} type="password" name="password"
-                                    autoComplete={confirmation ? 'new-password' : 'current-password'}
-                                    minLength={confirmation ? 12 : undefined} maxLength={128}
-                                    pattern={confirmation ? passwordPattern : undefined}
-                                    aria-describedby={confirmation ? 'password-rules' : undefined} required />
-                            </label>
+                            <PasswordField name="password" label="Senha" visibilityLabel="senha"
+                                autoComplete={confirmation ? 'new-password' : 'current-password'}
+                                minLength={confirmation ? 12 : undefined}
+                                pattern={confirmation ? passwordPattern : undefined}
+                                describedBy={confirmation ? 'password-rules' : undefined} />
                             {confirmation && <p id="password-rules" className="mt-1.5 text-sm text-slate-400">{passwordRules}</p>}
                         </div>}
                         {confirmation && (
-                            <label className="block text-sm font-medium">
-                                Confirmar senha
-                                <input className={fieldClass} type="password" name="confirmation"
-                                    autoComplete="new-password" maxLength={128} required />
-                            </label>
+                            <PasswordField name="confirmation" label="Confirmar senha" visibilityLabel="confirmação da senha"
+                                autoComplete="new-password" />
                         )}
                         {confirmation && (
                             <label className="flex items-start gap-3 text-sm">
