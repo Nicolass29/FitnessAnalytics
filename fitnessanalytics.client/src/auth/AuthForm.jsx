@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import PrivacyContactLink from '../components/layout/PrivacyContactLink';
 import { api, getApiError } from '../service/Api';
 import { GoogleFeedback, GoogleSignIn } from './GoogleAccess';
 import { useAuth } from './useAuth';
@@ -28,6 +29,7 @@ export default function AuthForm({ registration = false, confirmation = false })
                     <p>Use a conta Google que recebeu o convite.</p>
                     <GoogleFeedback />
                     <GoogleSignIn returnTo={from} />
+                    <PrivacyContactLink />
                 </section>
             </div>
         );
@@ -134,6 +136,7 @@ export default function AuthForm({ registration = false, confirmation = false })
                         Entrar com Auth0
                     </a>
                 )}
+                <PrivacyContactLink />
             </section>
         </div>
     );

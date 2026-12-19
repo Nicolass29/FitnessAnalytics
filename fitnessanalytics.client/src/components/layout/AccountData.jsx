@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Download, Trash2 } from 'lucide-react';
 import { useAuth } from '../../auth/useAuth';
 import { api, downloadFile, getApiError } from '../../service/Api';
+import PrivacyContactLink from './PrivacyContactLink';
 
 export default function AccountData() {
     const { deleteAccount, logout } = useAuth();
@@ -100,6 +101,7 @@ export default function AccountData() {
                     </button>
                 )}
             </div>
+            <PrivacyContactLink />
         </section>
     );
 }

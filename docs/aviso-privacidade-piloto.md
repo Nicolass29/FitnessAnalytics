@@ -4,7 +4,7 @@ Rascunho para revisão. A publicação depende da confirmação do controlador, 
 
 ## Quem trata seus dados
 
-O piloto é operado por **[nome ou razão social do controlador]**. Você pode falar sobre privacidade e exercer seus direitos em **[e-mail ativo de privacidade]**, inclusive se perdeu o acesso à conta. **[Se houver encarregado, informar sua identidade e contato.]**
+O piloto é operado por **[nome ou razão social do controlador]**. Você pode falar sobre privacidade e exercer seus direitos pelo e-mail [privacidade.ritmado@gmail.com](mailto:privacidade.ritmado@gmail.com), inclusive se perdeu o acesso à conta. **[Se houver encarregado, informar sua identidade e contato.]**
 
 ## Que dados usamos e para quê
 
