@@ -29,7 +29,7 @@ export default function ProgressOverview() {
         const { signal } = controller;
         const dates = workoutDates(30);
         const requests = {
-            evaluations: getEvaluations(signal, 8),
+            evaluations: user.bodyConsentGranted ? getEvaluations(signal, 8) : Promise.resolve([]),
             diet: getCurrentDiet(signal),
             workouts: getWorkoutAdherence(dates[0].toISOString().slice(0, 10), dates.at(-1).toISOString().slice(0, 10), signal)
         };
@@ -45,7 +45,7 @@ export default function ProgressOverview() {
         function update(key, result) {
             if (!signal.aborted) setOverview(current => ({ ...current, [key]: result }));
         }
-    }, [revision]);
+    }, [revision, user.bodyConsentGranted]);
 
     const { evaluations, diet: dietResult, workouts } = overview;
     const results = [evaluations, dietResult, workouts];

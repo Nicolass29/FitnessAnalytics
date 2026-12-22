@@ -22,6 +22,42 @@ namespace FitnessAnalytics.Server.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.BodyConsentDecision", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Granted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("granted");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_body_consent_decisions");
+
+                    b.HasIndex("UserId", "Id")
+                        .HasDatabaseName("ix_body_consent_decisions_user_id_id");
+
+                    b.ToTable("body_consent_decisions", "public");
+                });
+
             modelBuilder.Entity("FitnessAnalytics.Server.Models.BodyEvaluation", b =>
                 {
                     b.Property<int>("Id")
@@ -1107,6 +1143,16 @@ namespace FitnessAnalytics.Server.Data.Migrations
                         .HasName("pk_identity_user_tokens");
 
                     b.ToTable("identity_user_tokens", "public");
+                });
+
+            modelBuilder.Entity("FitnessAnalytics.Server.Models.BodyConsentDecision", b =>
+                {
+                    b.HasOne("FitnessAnalytics.Server.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_body_consent_decisions_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("FitnessAnalytics.Server.Models.BodyEvaluation", b =>

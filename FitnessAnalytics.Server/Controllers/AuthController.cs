@@ -4,6 +4,7 @@ using FitnessAnalytics.Server.Authentication;
 using FitnessAnalytics.Server.Data;
 using FitnessAnalytics.Server.Middleware;
 using FitnessAnalytics.Server.Models;
+using FitnessAnalytics.Server.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Google;
@@ -148,6 +149,7 @@ public sealed class AuthController(
     {
         var user = await users.GetUserAsync(User);
         if (user is null) return Unauthorized(new { authenticated = false, message = "Entre para continuar." });
+        var bodyConsentGranted = await BodyConsent.IsActiveAsync(db, user.Id, HttpContext.RequestAborted);
         var photoVersion = await db.ProfilePhotos.Where(photo => photo.UserId == user.Id)
             .Select(photo => (Guid?)photo.Version).SingleOrDefaultAsync(HttpContext.RequestAborted);
         return Ok(new
@@ -158,8 +160,11 @@ public sealed class AuthController(
             avatarUrl = photoVersion is Guid version ? ProfilePhoto.Url(version) : user.AvatarUrl,
             adultConfirmed = user.AdultConfirmedAt.HasValue,
             onboardingCompleted = user.OnboardingCompleted,
-            measurementsImported = user.MeasurementsImported,
-            hasRecordedEvaluation = await db.BodyEvaluations.AnyAsync(evaluation =>
+            bodyConsentGranted,
+            bodyConsentVersion = BodyConsent.Version,
+            bodyConsentPurpose = BodyConsent.Purpose,
+            measurementsImported = bodyConsentGranted && user.MeasurementsImported,
+            hasRecordedEvaluation = bodyConsentGranted && await db.BodyEvaluations.AnyAsync(evaluation =>
                 evaluation.UserId == user.Id && !evaluation.IsProfileWeightOnly, HttpContext.RequestAborted),
             hasActiveDiet = await db.Diets.AnyAsync(diet => diet.UserId == user.Id && diet.IsActive, HttpContext.RequestAborted),
             workoutsImported = user.WorkoutsImported,

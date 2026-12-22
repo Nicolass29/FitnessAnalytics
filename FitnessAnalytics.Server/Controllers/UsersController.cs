@@ -26,6 +26,27 @@ public class UsersController : ControllerBase
         _photos = photos;
     }
 
+    [HttpPut("me/body-consent")]
+    public async Task<IActionResult> SetBodyConsent(BodyConsentRequest request,
+        [FromServices] FitnessAnalytics.Server.Data.ApiContext db,
+        [FromServices] ICurrentUserService currentUser, CancellationToken ct)
+    {
+        if (request.Version != BodyConsent.Version || request.Granted is null)
+            return BadRequest(new { message = "Recarregue a página para consultar a versão atual do consentimento." });
+        var id = await currentUser.GetUserIdAsync(ct);
+        await using var transaction = await BodyConsent.LockAsync(db, id, ct);
+        if (await BodyConsent.IsActiveAsync(db, id, ct) != request.Granted.Value)
+        {
+            db.BodyConsentDecisions.Add(new BodyConsentDecision
+            {
+                UserId = id, Version = BodyConsent.Version, Granted = request.Granted.Value, RecordedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+        }
+        if (transaction != null) await transaction.CommitAsync(ct);
+        return NoContent();
+    }
+
     // GET api/users/me
     [HttpGet("me")]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
@@ -112,3 +133,4 @@ public class UsersController : ControllerBase
 }
 
 public sealed record DeleteAccountRequest(string Confirmation);
+public sealed record BodyConsentRequest(string Version, bool? Granted);

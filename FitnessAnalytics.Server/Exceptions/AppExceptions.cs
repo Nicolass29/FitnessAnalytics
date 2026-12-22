@@ -1,5 +1,7 @@
 ﻿namespace FitnessAnalytics.Server.Exceptions;
 
+public sealed class BodyConsentRequiredException() : Exception(FitnessAnalytics.Server.Services.BodyConsent.RequiredMessage);
+
 // Recurso não existe (vira HTTP 404)
 public class NotFoundException : Exception
 {

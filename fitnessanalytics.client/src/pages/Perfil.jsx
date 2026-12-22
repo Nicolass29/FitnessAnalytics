@@ -136,6 +136,7 @@ export default function Perfil() {
                                 value={profile.contactEmail ?? profile.email} onChange={handleChange} required />
                             <span className="block wrap-anywhere font-normal text-slate-400">Você continua entrando com {profile.email}.</span>
                         </label>
+                        {user.bodyConsentGranted ? <>
                         <details onInvalidCapture={event => { event.currentTarget.open = true; }} className="rounded-xl border border-slate-700 p-3 sm:col-span-2">
                             <summary className="cursor-pointer text-sm font-semibold">Dados para estimativas corporais (opcionais)</summary>
                             <p className="mt-2 text-sm text-slate-400">Sexo e altura são usados nas fórmulas. A idade pode ser informada na avaliação.</p>
@@ -160,6 +161,7 @@ export default function Perfil() {
                             <input className={fieldClass} type="number" name="weightKg" value={profile.weightKg ?? ''} onChange={handleChange}
                                 min="20" max="400" step="0.01" />
                         </label>
+                        </> : <Link to="/peso" className="text-sm text-accent underline">Ativar peso e medidas</Link>}
                         <label className="block min-w-0 space-y-2 text-sm font-medium sm:col-span-2">
                             <span>Qual é seu objetivo?</span>
                             <select className={fieldClass} name="fitnessGoal" value={profile.fitnessGoal ?? ''} onChange={handleChange}

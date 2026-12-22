@@ -17,6 +17,7 @@ namespace FitnessAnalytics.Server.Data
         public DbSet<ProfessionalAudit> ProfessionalAudits => Set<ProfessionalAudit>();
         public DbSet<ProfilePhoto> ProfilePhotos => Set<ProfilePhoto>();
         public DbSet<BodyEvaluation> BodyEvaluations => Set<BodyEvaluation>();
+        public DbSet<BodyConsentDecision> BodyConsentDecisions => Set<BodyConsentDecision>();
 
         public DbSet<Diet> Diets => Set<Diet>();
         public DbSet<Meal> Meals => Set<Meal>();
@@ -34,6 +35,13 @@ namespace FitnessAnalytics.Server.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<BodyConsentDecision>(e =>
+            {
+                e.ToTable("body_consent_decisions", "public");
+                e.HasOne<User>().WithMany().HasForeignKey(d => d.UserId);
+                e.HasIndex(d => new { d.UserId, d.Id });
+                e.Property(d => d.Version).HasMaxLength(32);
+            });
 
             modelBuilder.Entity<IdentityRole<int>>().ToTable("identity_roles", "public");
             modelBuilder.Entity<IdentityRoleClaim<int>>().ToTable("identity_role_claims", "public");

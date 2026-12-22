@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, FileUp, Pencil, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
+import BodyConsent from '../components/peso/BodyConsent';
 import { useImportProgress } from '../auth/useImportProgress';
 import { getApiError } from '../service/Api';
 import { toLocalDate } from '../service/dates';
@@ -21,6 +23,17 @@ const sections = [
 ];
 
 export default function Peso() {
+    const { user } = useAuth();
+    if (!user.bodyConsentGranted) return (
+        <div className="page-content">
+            <PageHeading title="Peso e medidas" />
+            <BodyConsent />
+        </div>
+    );
+    return <ActiveMeasurements />;
+}
+
+function ActiveMeasurements() {
     const { user, updateUser } = useAuth();
     const userId = user.id;
     const completeImport = useImportProgress();
@@ -97,6 +110,7 @@ export default function Peso() {
                         >
                             <FileUp size={17} aria-hidden="true" /> Importar
                         </button>
+                        <Link className="text-sm text-accent underline" to="/configuracoes#permissao-corporal">Gerenciar permissão</Link>
                     </div>
                 }
             />

@@ -26,6 +26,7 @@ public class GlobalExceptionHandler : IExceptionHandler
         var (status, title) = exception switch
         {
             NotFoundException => (StatusCodes.Status404NotFound, "Não encontrado"),
+            BodyConsentRequiredException => (StatusCodes.Status403Forbidden, "Consentimento necessário"),
             ConflictException => (StatusCodes.Status409Conflict, "Conflito"),
             _ => (StatusCodes.Status500InternalServerError, "Erro interno do servidor")
         };

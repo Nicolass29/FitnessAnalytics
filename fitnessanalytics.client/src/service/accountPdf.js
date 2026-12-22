@@ -155,6 +155,16 @@ export async function buildAccountPdf(zipBytes, generatedAt = new Date()) {
         y -= dimensions.height + 12;
     }
 
+    if (archive['consentimento-corporal.json']) {
+        const decisions = read('consentimento-corporal.json');
+        section('Permissão para acompanhamento corporal', decisions);
+        for (const decision of decisions) {
+            item(decision.granted ? 'Autorizado' : 'Revogado', [
+                ['Versão', decision.version], ['Data', timestamp(decision.recordedAt)]
+            ]);
+        }
+    }
+
     const evaluations = read('avaliacoes.json');
     section('Avaliações corporais', evaluations);
     for (const entry of evaluations) {

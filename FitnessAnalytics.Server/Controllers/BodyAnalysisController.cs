@@ -7,6 +7,7 @@ namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
 [Authorize]
+[TypeFilter(typeof(FitnessAnalytics.Server.Middleware.BodyConsentFilter))]
 [Route("api/body-analysis")]
 public class BodyAnalysisController : ControllerBase
 {

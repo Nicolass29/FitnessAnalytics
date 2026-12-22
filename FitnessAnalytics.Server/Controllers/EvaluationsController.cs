@@ -11,6 +11,7 @@ namespace FitnessAnalytics.Server.Controllers;
 
 [ApiController]
 [Authorize]
+[TypeFilter(typeof(BodyConsentFilter))]
 [Route("api/evaluations")]
 public class EvaluationsController : ControllerBase
 {

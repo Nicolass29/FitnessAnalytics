@@ -27,6 +27,9 @@ public sealed class AccountDataService(ApiContext db, ICurrentUserService curren
                     LegacyBirthDate = u.BirthDate, u.CreatedAt, u.AvatarUrl
                 }).SingleAsync(ct);
                 await WriteAsync(zip, "perfil.json", profile, ct);
+                var consent = db.BodyConsentDecisions.Where(d => d.UserId == id).OrderBy(d => d.Id)
+                    .Select(d => new { d.Version, d.Granted, d.RecordedAt });
+                await WriteAsync(zip, "consentimento-corporal.json", consent.AsAsyncEnumerable(), ct);
                 var photo = await db.ProfilePhotos.AsNoTracking().SingleOrDefaultAsync(p => p.UserId == id, ct);
                 if (photo is not null)
                 {

@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AccountData from '../components/layout/AccountData';
+import BodyConsent from '../components/peso/BodyConsent';
 import PageHeading from '../components/layout/PageHeading';
 import { ThemeContext } from '../components/layout/ThemeContext';
 
@@ -17,6 +18,7 @@ export default function Configuracoes() {
         <div className="page-content">
             <PageHeading title="Configurações" />
             <AccountData />
+            <BodyConsent />
             <section className="section-panel max-w-xl space-y-3">
                 <h2 className="font-semibold">Acesso profissional</h2>
                 <p className="text-sm text-slate-400">Convide seu nutricionista ou treinador, ou acompanhe as pessoas que convidaram você.</p>

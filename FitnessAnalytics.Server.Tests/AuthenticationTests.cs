@@ -134,6 +134,8 @@ public sealed class AuthenticationTests
             (await second.PostAsJsonAsync("/api/auth/confirm-adult", new { adultConfirmed = true })).StatusCode);
         Assert.Equal(database + "second@example.test", (await second.GetFromJsonAsync<Profile>("/api/users/me"))!.Email);
         Assert.NotEqual(profile.name, (await second.GetFromJsonAsync<Profile>("/api/users/me"))!.Name);
+        await SetBodyConsent(first, true);
+        await SetBodyConsent(second, true);
         var evaluation = await first.PostAsJsonAsync("/api/evaluations", new { date = "2025-01-01", weightKg = 70 });
         Assert.Equal(HttpStatusCode.Created, evaluation.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await second.GetAsync(evaluation.Headers.Location)).StatusCode);
@@ -293,6 +295,9 @@ public sealed class AuthenticationTests
         Assert.Null(forbidden.Headers.Location);
         Assert.NotEqual(firstSession.Id, (await second.GetFromJsonAsync<Session>("/api/auth/me"))!.Id);
         Assert.Null(await second.GetFromJsonAsync<DietResponse>("/api/diet/current"));
+        await SetBodyConsent(first, true);
+        SetCsrf(second, (await second.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
+        await SetBodyConsent(second, true);
         var evaluation = await first.PostAsJsonAsync("/api/evaluations", new { date = "2025-01-01", weightKg = 70 });
         Assert.Equal(HttpStatusCode.Created, evaluation.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await second.GetAsync(evaluation.Headers.Location)).StatusCode);
@@ -338,6 +343,7 @@ public sealed class AuthenticationTests
             Assert.True(authenticated.AdultConfirmed);
             Assert.False(authenticated.OnboardingCompleted);
             SetCsrf(client, authenticated.CsrfToken);
+            await SetBodyConsent(client, true);
         }
 
         await SignIn(first, $"{id}-first@example.test");
@@ -462,6 +468,7 @@ public sealed class AuthenticationTests
             (await client.PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode);
         var session = (await client.GetFromJsonAsync<Session>("/api/auth/me"))!;
         SetCsrf(client, session.CsrfToken);
+        await SetBodyConsent(client, true);
         using var profile = await client.PutAsJsonAsync("/api/users/me",
             new { name = "Pessoa" });
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
@@ -600,6 +607,7 @@ public sealed class AuthenticationTests
             UseTestDatabase(host, id, ignoreInMemoryTransactions: true);
         });
         using var client = await CreateSignedInClient(factory, id);
+        await SetBodyConsent(client, true);
         foreach (var (template, preview) in new[]
         {
             ("/api/DietSpreadsheet/template", "/api/DietSpreadsheet/import/preview"),
@@ -692,6 +700,7 @@ public sealed class AuthenticationTests
         });
         using var client = await CreateSignedInClient(factory, id);
         using var file = UploadForm([], "teste.xlsx");
+        await SetBodyConsent(client, true);
         using var response = await client.PostAsync("/api/evaluations/import", file);
         Assert.Equal(HttpStatusCode.GatewayTimeout, response.StatusCode);
         Assert.Contains("15 segundos", (await response.Content.ReadFromJsonAsync<ApiMessage>())!.Message);
@@ -734,6 +743,7 @@ public sealed class AuthenticationTests
         await RegistrationMailbox.CreateAccountAsync(factory.Services, client, credentials.email, credentials.name, credentials.password);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/login", credentials)).StatusCode);
         SetCsrf(client, (await client.GetFromJsonAsync<Session>("/api/auth/me"))!.CsrfToken);
+        await SetBodyConsent(client, true);
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/users/me",
             new { name = "Pessoa", sex, heightM = height })).StatusCode);
 
@@ -894,6 +904,55 @@ public sealed class AuthenticationTests
         Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/diet/import", revokedWrite)).StatusCode);
         using var revokedFile = UploadForm([], "dieta.xlsx");
         Assert.Equal(HttpStatusCode.NotFound, (await professional.PostAsync(path + "/diet/import/preview", revokedFile)).StatusCode);
+    }
+
+    private static async Task SetBodyConsent(HttpClient client, bool granted)
+    {
+        using var result = await client.PutAsJsonAsync("/api/users/me/body-consent", new { version = "corporal-v1", granted });
+        Assert.Equal(HttpStatusCode.NoContent, result.StatusCode);
+    }
+
+    [Fact]
+    public void Body_consent_migration_matches_the_postgres_model()
+    {
+        AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+        using var db = new ApiContext(new DbContextOptionsBuilder<ApiContext>()
+            .UseNpgsql("Host=unused").UseSnakeCaseNamingConvention().Options);
+        Assert.False(db.Database.HasPendingModelChanges());
+        var script = db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>()
+            .GenerateScript("20261215180015_AddProfessionalAccess", "20261222132620_AddBodyConsent");
+        Assert.Contains("CREATE TABLE public.body_consent_decisions", script);
+        Assert.Contains("ON DELETE CASCADE", script);
+    }
+
+    [Fact]
+    public async Task Body_consent_is_optional_versioned_and_revocable_without_losing_export()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Testing");
+            UseTestDatabase(host, id);
+        });
+        using var client = await CreateSignedInClient(factory, id);
+        var measurement = new { name = "Teste", weightKg = 71 };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/users/me/body-consent",
+            new { version = "obsoleta", granted = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync("/api/users/me", measurement)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/api/evaluations/import/preview", null)).StatusCode);
+        await SetBodyConsent(client, true);
+        await SetBodyConsent(client, true);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/users/me", measurement)).StatusCode);
+        await SetBodyConsent(client, false);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/body-analysis")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/evaluations")).StatusCode);
+        Assert.Null((await client.GetFromJsonAsync<Profile>("/api/users/me"))!.WeightKg);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/users/me", new { name = "Alterado" })).StatusCode);
+        using var zip = new ZipArchive(await client.GetStreamAsync("/api/users/me/export"));
+        using var decisions = await JsonDocument.ParseAsync(zip.GetEntry("consentimento-corporal.json")!.Open());
+        Assert.Equal(new[] { true, false }, decisions.RootElement.EnumerateArray().Select(d => d.GetProperty("granted").GetBoolean()));
+        using var history = await JsonDocument.ParseAsync(zip.GetEntry("avaliacoes.json")!.Open());
+        Assert.Equal(71m, history.RootElement[0].GetProperty("weightKg").GetDecimal());
     }
 
     private static async Task AddCsrfAsync(HttpClient client)
