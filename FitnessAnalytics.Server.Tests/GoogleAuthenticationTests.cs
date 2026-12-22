@@ -273,6 +273,17 @@ public sealed class GoogleAuthenticationTests
             });
         });
 
+    [Fact]
+    public async Task Disabled_google_is_unavailable_even_with_configured_credentials()
+    {
+        using var factory = CreateFactory(Guid.NewGuid().ToString("N"), new GoogleBackchannel())
+            .WithWebHostBuilder(host => host.UseSetting("Authentication:Google:Enabled", "false"));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://fitness.example"), AllowAutoRedirect = false });
+        Assert.False((await client.GetFromJsonAsync<Providers>("/api/auth/providers"))!.GoogleLoginAvailable);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/auth/google/login")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/auth/google/callback")).StatusCode);
+    }
+
     private sealed record Providers(bool GoogleLoginAvailable);
     private sealed record Session(int Id, string Email, string Nome, string? AvatarUrl, bool Authenticated, bool GoogleLinked, string CsrfToken, bool AdultConfirmed);
     private sealed record Csrf(string CsrfToken);

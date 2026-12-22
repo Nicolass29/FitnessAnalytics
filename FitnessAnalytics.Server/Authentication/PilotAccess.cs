@@ -20,7 +20,8 @@ public sealed class PilotAccess
             _allowedEmails.Any(email => email.Length is 0 or > 200 || !validator.IsValid(email)))
             throw new InvalidOperationException("Configure Pilot:AllowedEmails com os e-mails dos convidados.");
 
-        if (string.IsNullOrWhiteSpace(configuration["Authentication:Google:ClientId"]) ||
+        if (!configuration.GetValue("Authentication:Google:Enabled", true) ||
+            string.IsNullOrWhiteSpace(configuration["Authentication:Google:ClientId"]) ||
             string.IsNullOrWhiteSpace(configuration["Authentication:Google:ClientSecret"]))
             throw new InvalidOperationException("Configure o login com Google para ativar Pilot:Enabled.");
     }

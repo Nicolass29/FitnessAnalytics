@@ -19,6 +19,7 @@ internal static class FitnessGoogleAuthentication
     {
         services.AddScoped<GoogleAccounts>();
         var section = config.GetSection("Authentication:Google");
+        if (!section.GetValue("Enabled", true)) return;
         var clientId = section["ClientId"];
         var clientSecret = section["ClientSecret"];
         if (string.IsNullOrWhiteSpace(clientId) && string.IsNullOrWhiteSpace(clientSecret)) return;
